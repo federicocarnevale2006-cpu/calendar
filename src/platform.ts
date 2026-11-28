@@ -212,7 +212,7 @@ const CalWidgets = registerPlugin<{
 }>("CalWidgets");
 export interface PushStatus {
   pending?: number; scheduled?: boolean; hasKey?: boolean;
-  sched?: string; sched_t?: number; sched2?: string; sched2_t?: number; run?: string; run_t?: number; ok?: string; ok_t?: number;
+  sched?: string; sched_t?: number; wdiag?: string; wnote?: string; sched2?: string; sched2_t?: number; run?: string; run_t?: number; ok?: string; ok_t?: number;
 }
 /** Stato dell'invio ad app chiusa (Impostazioni). */
 export async function nativePushStatus(): Promise<PushStatus | null> {

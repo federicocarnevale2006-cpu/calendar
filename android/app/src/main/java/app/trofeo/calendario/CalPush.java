@@ -126,6 +126,8 @@ public final class CalPush {
                 o.put(k + "_t", p.getLong(k + "_t", 0));
             }
             o.put("hasKey", !CalWidgets.prefs(ctx).getString("key", "").isEmpty());
+            o.put("wdiag", CalWidgets.prefs(ctx).getString("wdiag", ""));
+            o.put("wnote", CalWidgets.prefs(ctx).getString("fetch_note", ""));
         } catch (Exception ignored) { }
         return o;
     }

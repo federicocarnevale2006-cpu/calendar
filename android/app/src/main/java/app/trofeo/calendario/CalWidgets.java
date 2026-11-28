@@ -213,10 +213,10 @@ public final class CalWidgets {
     }
 
     /** Il widget per una misura precisa (in dp): immagine disegnata a quella misura + sfondo + tocchi. */
-    static RemoteViews buildViews(Context ctx, int type, float wdp, float hdp, float budget) {
+    static RemoteViews buildViews(Context ctx, int type, float wdp, float hdp, float kScale) {
         float d = ctx.getResources().getDisplayMetrics().density;
         float w = wdp * d, h = hdp * d;
-        float k = (float) Math.min(1.0, Math.sqrt(budget / (w * h * 4)));        // limite di memoria delle immagini dei widget
+        float k = Math.min(1f, kScale);
         Bitmap bmp = Bitmap.createBitmap(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)), Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(bmp);
         Painter pt = new Painter(ctx, cv, bmp.getWidth(), bmp.getHeight(), d * k);
@@ -234,38 +234,107 @@ public final class CalWidgets {
         return rv;
     }
 
+    /**
+     * Le misure per cui si disegna il widget (in dp). Da Android 12 il launcher sceglie da solo, fra queste, quella che entra
+     * nel riquadro vero; ma LA CERCA CON UN CONFRONTO RIGIDO: se nessuna misura entra (anche solo per 1 dp di differenza fra
+     * la misura dichiarata e quella vera) prende la PIU' PICCOLA, che e' quella «orizzontale» (larga e bassa) e il widget si
+     * vede rimpicciolito con le righe schiacciate. Per questo non si manda la misura dichiarata ma una scala di misure un po'
+     * piu' piccole con le stesse proporzioni: una entra sempre, e anche l'ultima scelta possibile ha le proporzioni giuste.
+     */
+    static List<float[]> candidates(Bundle o, int type) {
+        float pw = 0, ph = 0, lw = 0, lh = 0;
+        if (o != null && android.os.Build.VERSION.SDK_INT >= 31) {
+            try {
+                ArrayList<android.util.SizeF> list = o.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES);
+                if (list != null) {
+                    for (android.util.SizeF s : list) {
+                        if (s == null || s.getWidth() < 40 || s.getHeight() < 40) continue;
+                        float r = s.getHeight() / s.getWidth();
+                        if (pw <= 0 || r > ph / pw) { pw = s.getWidth(); ph = s.getHeight(); }
+                        if (lw <= 0 || r < lh / lw) { lw = s.getWidth(); lh = s.getHeight(); }
+                    }
+                }
+            } catch (Exception ignored) { pw = ph = lw = lh = 0; }
+        }
+        if (pw <= 0 && o != null) {
+            pw = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+            ph = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
+            lw = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0);
+            lh = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0);
+            if (pw < 40 || ph < 40) { pw = 0; ph = 0; }
+            if (lw < 40 || lh < 40) { lw = 0; lh = 0; }
+        }
+        if (pw <= 0) { pw = type == TODAY ? 170 : 320; ph = type == MONTH ? 330 : (type == AGENDA ? 220 : 170); }
+        List<float[]> out = new ArrayList<>();
+        for (float f : new float[]{0.97f, 0.9f, 0.8f, 0.6f}) addSize(out, pw * f, ph * f);
+        // orizzontale (solo se e' davvero un'altra forma): una sola misura
+        if (lw > 0 && Math.abs(lh / lw - ph / pw) > 0.08f) addSize(out, lw * 0.97f, lh * 0.97f);
+        return out;
+    }
+
+    private static void addSize(List<float[]> out, float w, float h) {
+        float fw = Math.max(40f, (float) Math.floor(w)), fh = Math.max(40f, (float) Math.floor(h));
+        for (float[] x : out) if (Math.abs(x[0] - fw) < 1 && Math.abs(x[1] - fh) < 1) return;
+        out.add(new float[]{fw, fh});
+    }
+
+    /** Ultime righe del registro del widget (si vedono nelle Impostazioni): una riga nuova solo se qualcosa cambia. */
+    static void logWidget(Context ctx, String line) {
+        try {
+            SharedPreferences p = prefs(ctx);
+            String old = p.getString("wdiag", "");
+            String[] lines = old.isEmpty() ? new String[0] : old.split("\n");
+            if (lines.length > 0 && lines[0].substring(Math.min(lines[0].length(), 9)).equals(line)) return;
+            StringBuilder sb = new StringBuilder(new SimpleDateFormat("dd HH:mm", Locale.ITALY).format(new Date())).append(' ').append(line);
+            for (int i = 0; i < Math.min(lines.length, 9); i++) sb.append('\n').append(lines[i]);
+            p.edit().putString("wdiag", sb.toString()).apply();
+        } catch (Exception ignored) { }
+    }
+
+    static String fmtSizes(List<float[]> l) {
+        StringBuilder sb = new StringBuilder();
+        for (float[] x : l) sb.append(sb.length() > 0 ? " " : "").append((int) x[0]).append('x').append((int) x[1]);
+        return sb.toString();
+    }
+
     static void updateOne(Context ctx, AppWidgetManager mgr, int id, int type) {
+        String what = "";
         try {
             Bundle o = mgr.getAppWidgetOptions(id);
-            RemoteViews rv = null;
-            // Android 12+: si danno al launcher TUTTE le misure possibili (verticale e orizzontale) e sceglie lui quella giusta
-            // al momento, anche dopo una rotazione o un riavvio: il disegno non puo' piu' restare della misura sbagliata
-            if (o != null && android.os.Build.VERSION.SDK_INT >= 31) {
-                try {
-                    ArrayList<android.util.SizeF> list = o.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES);
-                    if (list != null && !list.isEmpty()) {
-                        List<android.util.SizeF> uniq = new ArrayList<>();
-                        for (android.util.SizeF s : list) {
-                            if (s == null || s.getWidth() <= 0 || s.getHeight() <= 0) continue;
-                            boolean dup = false;
-                            for (android.util.SizeF u : uniq) if (Math.abs(u.getWidth() - s.getWidth()) < 1 && Math.abs(u.getHeight() - s.getHeight()) < 1) dup = true;
-                            if (!dup && uniq.size() < 4) uniq.add(s);
-                        }
-                        if (!uniq.isEmpty()) {
-                            Map<android.util.SizeF, RemoteViews> map = new HashMap<>();
-                            float budget = 5_500_000f / uniq.size();
-                            for (android.util.SizeF s : uniq) map.put(s, buildViews(ctx, type, s.getWidth(), s.getHeight(), budget));
-                            rv = new RemoteViews(map);
-                        }
-                    }
-                } catch (Exception ignored) { rv = null; }
+            String raw = "";
+            try {
+                ArrayList<android.util.SizeF> list = android.os.Build.VERSION.SDK_INT >= 31 && o != null ? o.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES) : null;
+                if (list != null) for (android.util.SizeF s : list) raw += (int) s.getWidth() + "x" + (int) s.getHeight() + " ";
+            } catch (Exception ignored) { }
+            what = "w" + type + " dichiarate=" + raw.trim() + (o == null ? "" : " min=" + o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) + "x" + o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0));
+            RemoteViews rv;
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                List<float[]> sizes = candidates(o, type);
+                float d = ctx.getResources().getDisplayMetrics().density;
+                android.util.DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
+                double total = 3.0 * dm.widthPixels * dm.heightPixels;           // meta' del limite di memoria dei widget
+                double sum = 0;
+                for (float[] x : sizes) sum += x[0] * d * x[1] * d * 4.0;
+                float k = (float) Math.min(1.0, Math.sqrt(total / sum));
+                RuntimeException last = null;
+                rv = null;
+                for (int attempt = 0; attempt < 3; attempt++) {                  // se Android rifiuta per la memoria, si riprova piu' piccoli
+                    Map<android.util.SizeF, RemoteViews> map = new HashMap<>();
+                    for (float[] x : sizes) map.put(new android.util.SizeF(x[0], x[1]), buildViews(ctx, type, x[0], x[1], k));
+                    rv = new RemoteViews(map);
+                    try { mgr.updateAppWidget(id, rv); last = null; break; } catch (RuntimeException ex) { last = ex; k *= 0.65f; }
+                }
+                if (last != null) throw last;
+                logWidget(ctx, what + " -> " + fmtSizes(sizes) + (k < 1f ? String.format(Locale.ROOT, " q=%.2f", k) : ""));
+                return;
             }
-            if (rv == null) {
-                float[] sz = widgetSize(ctx, o, type);
-                rv = buildViews(ctx, type, sz[0], sz[1], 5_500_000f);
-            }
+            float[] sz = widgetSize(ctx, o, type);
+            rv = buildViews(ctx, type, sz[0], sz[1], (float) Math.min(1.0, Math.sqrt(5_500_000.0 / (sz[0] * sz[1] * Math.pow(ctx.getResources().getDisplayMetrics().density, 2) * 4))));
             mgr.updateAppWidget(id, rv);
-        } catch (Exception ignored) { }
+            logWidget(ctx, what + " -> " + (int) sz[0] + "x" + (int) sz[1]);
+        } catch (Exception ex) {
+            logWidget(ctx, what + " ERRORE " + ex.getClass().getSimpleName() + ": " + String.valueOf(ex.getMessage()).replace('\n', ' '));
+        }
     }
 
     /**

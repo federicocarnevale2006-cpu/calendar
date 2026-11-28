@@ -397,6 +397,7 @@ function PushStatusRow() {
   return (
     <div class="card">
       <div class="row"><Icon n="sync" /><div class="grow"><div class="lab">Invio ad app chiusa</div><div class="val">{txt}</div></div></div>
+      {st.wdiag && <div class="row"><Icon n="sync" /><div class="grow"><div class="lab">Widget: misure usate (per la diagnostica)</div><div class="val" style={{ whiteSpace: "pre-wrap", fontSize: "11px", wordBreak: "break-word" }}>{st.wdiag}{st.wnote ? `\nlettura da internet: ${st.wnote}` : ""}</div></div></div>}
     </div>
   );
 }
