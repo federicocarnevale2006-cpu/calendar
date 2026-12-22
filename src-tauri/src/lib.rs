@@ -39,6 +39,32 @@ fn write_trofeo_events(json: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Copia di sicurezza settimanale, SOLO sul PC: Documenti\Calendario backup\calendario-AAAA-Wss.json. Il nome e' controllato (niente
+/// percorsi), il contenuto deve essere un JSON; l'app non cancella mai nessun file: in una stessa settimana riscrive lo stesso file.
+#[tauri::command]
+fn write_backup(name: String, json: String) -> Result<String, String> {
+    let ok_name = name.starts_with("calendario-")
+        && name.ends_with(".json")
+        && name.len() <= 40
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.')
+        && !name.contains("..");
+    if !ok_name {
+        return Err("nome del file non valido".into());
+    }
+    if json.len() > 60 * 1024 * 1024 {
+        return Err("copia troppo grande".into());
+    }
+    serde_json::from_str::<serde_json::Value>(&json).map_err(|e| format!("dati non validi: {e}"))?;
+    let home = std::env::var("USERPROFILE").map_err(|_| "cartella utente non trovata".to_string())?;
+    let dir = PathBuf::from(home).join("Documents").join("Calendario backup");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let p = dir.join(&name);
+    let tmp = dir.join(format!("{name}.tmp"));
+    std::fs::write(&tmp, json).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, &p).map_err(|e| e.to_string())?;
+    Ok(p.to_string_lossy().to_string())
+}
+
 /// L'account del calendario puo' cambiare indirizzo (ora si accede con un nome utente): si aggiorna solo il campo «email»
 /// del collegamento di Trofeo (la chiave resta la stessa), cosi' Trofeo continua a leggere subito gli eventi dall'app per PC.
 #[tauri::command]
@@ -275,6 +301,7 @@ pub fn run() {
             read_trofeo_link,
             set_trofeo_link_email,
             write_trofeo_events,
+            write_backup,
             install_update,
             restart_app,
             confirm_update

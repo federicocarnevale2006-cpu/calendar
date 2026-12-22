@@ -3,7 +3,8 @@ import { addDays, addMonths, cap, fmtLongDay, MONTHS, MONTHS_SHORT, startOfDay, 
 import { APP_VERSION, SUPABASE_KEY, SUPABASE_URL } from "../config";
 import { calById, cals, createDeviceKey, enableDeviceWrite, evColor, evMap, occurrences, pendingCount, pushKeyBad, ready, scheduleSync, sentSignal, session, settings, setSettings, syncState } from "../store";
 import { holidaysRange } from "../holidays";
-import { autoUpdatePC, checkUpdate, confirmUpdate, isAndroid, isTauri, onBack, onDeepLink, onResume, pushWidgets, writeTrofeoEvents, setTrofeoLinkEmail, openUrl, readTrofeoLink, remindersFor, scheduleAndroid, statusBar, pcUpdate, restartApp, tickTauri, update, writeTrofeoLink } from "../platform";
+import { weeklyBackup } from "../backup";
+import { autoUpdatePC, checkUpdate, confirmUpdate, isAndroid, isTauri, onBack, onDeepLink, onResume, pushWidgets, writeTrofeoEvents, setTrofeoLinkEmail, openUrl, readTrofeoLink, remindersFor, scheduleAndroid, statusBar, pcUpdate, restartApp, tickTauri, update, writeBackupPC, writeTrofeoLink } from "../platform";
 import { closeAll, cursor, overlays, pop, push, selDay, showToast, toast, width, now } from "./state";
 import { Icon } from "./icons";
 import { Login } from "./Login";
@@ -25,6 +26,18 @@ function useTheme() {
     mq.addEventListener("change", apply);
     return () => mq.removeEventListener("change", apply);
   }, [t]);
+}
+
+/** App per PC: una copia di sicurezza a settimana sul computer (Documenti\\Calendario backup), dopo che i dati sono stati caricati. */
+function useWeeklyBackup() {
+  const r = ready.value;
+  useEffect(() => {
+    if (!isTauri || !r) return;
+    let stop = false;
+    const run = () => { if (!stop) void weeklyBackup(writeBackupPC).catch(() => { /* si riprova all'ora dopo */ }); };
+    const t0 = setTimeout(run, 30000), t1 = setInterval(run, 3600000);
+    return () => { stop = true; clearTimeout(t0); clearInterval(t1); };
+  }, [r]);
 }
 
 function useReminders() {
@@ -313,6 +326,7 @@ function Desk() {
 export function App() {
   useTheme();
   useReminders();
+  useWeeklyBackup();
   useTrofeoAutoLink();
   useWidgets();
   useTrofeoEvents();

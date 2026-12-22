@@ -8,11 +8,12 @@ import {
   cals, createDeviceKey, createShiftKey, deleteEvent, events, lastSync, pendingCount, saveCal, session, setSettings,
   settings, signOut, supabase, syncError, syncState, scheduleSync, visibleCals, setMultiMark, type MultiMark,
 } from "../store";
-import { autostart, autoUpdatePC, isAndroid, isTauri, nativePushStatus, openUrl, pcUpdate, readTrofeoLink, restartApp, update, writeTrofeoLink, type PushStatus } from "../platform";
+import { autostart, autoUpdatePC, isAndroid, isTauri, nativePushStatus, openUrl, pcUpdate, readTrofeoLink, restartApp, update, writeBackupPC, writeTrofeoLink, type PushStatus } from "../platform";
 import { pop, push, showToast, closeAll } from "./state";
 import { Icon } from "./icons";
 import { GMAIL_MANIFEST, gmailScript, SENDER_RE } from "../gmailScript";
 import { accountName } from "../account";
+import { backupNow, lastBackup, restoreMissing } from "../backup";
 
 import { Choice, Page, Switch, remLabel } from "./common";
 
@@ -402,6 +403,37 @@ function PushStatusRow() {
   );
 }
 
+/** Copia di sicurezza: un file solo tuo (PC: ogni settimana da sola in Documenti\\Calendario backup). Il ripristino aggiunge, non cancella. */
+function BackupCard() {
+  const [last, setLast] = useState(lastBackup());
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try { const p = await backupNow(isTauri ? writeBackupPC : null); setLast(lastBackup()); showToast(isTauri ? `Copia salvata: ${p}` : "Copia pronta: tienila solo tu"); }
+    catch (e: any) { if (e?.name !== "AbortError") showToast(`Copia non riuscita: ${String(e?.message || e)}`); }
+    setBusy(false);
+  };
+  const pick = async (ev: Event) => {
+    const input = ev.target as HTMLInputElement, f = input.files?.[0];
+    input.value = "";
+    if (!f) return;
+    setBusy(true);
+    try {
+      const r = await restoreMissing(await f.text());
+      showToast(r.addedEvents || r.addedCals ? `Ripristinati ${r.addedEvents} eventi${r.addedCals ? ` e ${r.addedCals} calendari` : ""} (già presenti: ${r.alreadyThere}${r.skipped ? `, scartati: ${r.skipped}` : ""})` : `Niente da ripristinare: c'è già tutto (${r.alreadyThere} eventi)`);
+    } catch (e: any) { showToast(`Ripristino non riuscito: ${String(e?.message || e)}`); }
+    setBusy(false);
+  };
+  return (
+    <div class="card">
+      <button class="row click" disabled={busy} onClick={() => void save()}><Icon n="folder" /><div class="grow"><div class="lab">Copia di sicurezza</div>
+        <div class="val">{last ? `Ultima: ${new Date(last.at).toLocaleDateString("it-IT")} · ${last.n} eventi` : "Nessuna ancora"}{isTauri ? " · una a settimana, da sola, sul PC" : ""} · tocca per farla ora</div></div></button>
+      <label class="row click"><Icon n="sync" /><div class="grow"><div class="lab">Ripristina da una copia</div><div class="val">Aggiunge solo ciò che manca, non cancella nulla</div></div>
+        <input type="file" accept=".json,application/json" aria-label="Ripristina da una copia" style={{ display: "none" }} onChange={(e) => void pick(e)} /></label>
+    </div>
+  );
+}
+
 /** PC: stato dell'aggiornamento automatico (tocca per controllare subito o per riavviare con la versione nuova). */
 function PcUpdateRow() {
   const u = pcUpdate.value;
@@ -533,6 +565,7 @@ export function SettingsPage() {
             options={[15, 30, 45, 60, 90, 120, 180, 240].map((m): [string, string] => [String(m), m < 60 ? `${m} minuti` : m === 60 ? "1 ora" : m % 60 ? `${Math.floor(m / 60)} ${m < 120 ? "ora" : "ore"} e ${m % 60} min` : `${m / 60} ore`])} /></div>
         {isTauri && auto !== null && <div class="row"><Icon n="monitor" /><div class="grow"><div class="lab">Avvia con Windows</div><div class="val">Nell'area di notifica, per i promemoria</div></div><Switch on={auto} onChange={(v) => void autostart(v).then(setAuto)} /></div>}
       </div>
+      <BackupCard />
       {isTauri && <PcUpdateRow />}
       {isAndroid && <PushStatusRow />}
       {update.value && (

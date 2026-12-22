@@ -265,17 +265,7 @@ public final class CalWidgets {
             if (lw < 40 || lh < 40) { lw = 0; lh = 0; }
         }
         if (pw <= 0) { pw = type == TODAY ? 170 : 320; ph = type == MONTH ? 330 : (type == AGENDA ? 220 : 170); }
-        List<float[]> out = new ArrayList<>();
-        for (float f : new float[]{0.97f, 0.9f, 0.8f, 0.6f}) addSize(out, pw * f, ph * f);
-        // orizzontale (solo se e' davvero un'altra forma): una sola misura
-        if (lw > 0 && Math.abs(lh / lw - ph / pw) > 0.08f) addSize(out, lw * 0.97f, lh * 0.97f);
-        return out;
-    }
-
-    private static void addSize(List<float[]> out, float w, float h) {
-        float fw = Math.max(40f, (float) Math.floor(w)), fh = Math.max(40f, (float) Math.floor(h));
-        for (float[] x : out) if (Math.abs(x[0] - fw) < 1 && Math.abs(x[1] - fh) < 1) return;
-        out.add(new float[]{fw, fh});
+        return WidgetSizes.ladder(pw, ph, lw, lh);
     }
 
     /** Ultime righe del registro del widget (si vedono nelle Impostazioni): una riga nuova solo se qualcosa cambia. */

@@ -82,6 +82,11 @@ export async function writeTrofeoEvents(json: string): Promise<void> {
   const { invoke } = await import("@tauri-apps/api/core");
   await invoke("write_trofeo_events", { json });
 }
+export async function writeBackupPC(name: string, json: string): Promise<string> {
+  if (!isTauri) throw new Error("solo dall'app per PC");
+  const { invoke } = await import("@tauri-apps/api/core");
+  return (await invoke("write_backup", { name, json })) as string;
+}
 export async function setTrofeoLinkEmail(email: string): Promise<boolean> {
   if (!isTauri) return false;
   const { invoke } = await import("@tauri-apps/api/core");
