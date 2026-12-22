@@ -55,6 +55,47 @@ public class WidgetsPlugin extends Plugin {
         }, "apk-update").start();
     }
 
+    /** Sessioni da Discord: stato (permesso dato? canale?), scelta del canale, apertura del permesso, prova con un testo. */
+    @PluginMethod
+    public void discordStatus(PluginCall call) {
+        Context ctx = getContext().getApplicationContext();
+        JSObject o = new JSObject();
+        o.put("access", androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.getPackageName()));
+        o.put("channel", DiscordSessions.channelName(ctx));
+        o.put("enabled", DiscordSessions.enabled(ctx));
+        call.resolve(o);
+    }
+
+    @PluginMethod
+    public void discordConfig(PluginCall call) {
+        Context ctx = getContext().getApplicationContext();
+        SharedPreferences.Editor e = DiscordSessions.prefs(ctx).edit();
+        if (call.hasOption("channel")) {
+            String c = call.getString("channel", "");
+            e.putString("canale", c == null ? "" : c.trim().substring(0, Math.min(60, c.trim().length())));
+        }
+        if (call.hasOption("enabled")) e.putBoolean("attivo", Boolean.TRUE.equals(call.getBoolean("enabled", true)));
+        e.apply();
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void discordOpenAccess(PluginCall call) {
+        android.content.Intent i = new android.content.Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS");
+        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(i);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void discordTest(PluginCall call) {
+        Context ctx = getContext().getApplicationContext();
+        boolean shown = DiscordSessions.handle(ctx, call.getString("text", ""), System.currentTimeMillis(), true);
+        JSObject o = new JSObject();
+        o.put("shown", shown);
+        call.resolve(o);
+    }
+
     /** Copia delle modifiche in attesa: le invia Android anche ad app chiusa (vedi CalPush). */
     @PluginMethod
     public void setPending(PluginCall call) {

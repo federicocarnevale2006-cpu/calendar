@@ -1,10 +1,10 @@
 import { useEffect } from "preact/hooks";
 import { addDays, addMonths, cap, fmtLongDay, MONTHS, MONTHS_SHORT, startOfDay, startOfWeek } from "../date";
 import { APP_VERSION, SUPABASE_KEY, SUPABASE_URL } from "../config";
-import { calById, cals, createDeviceKey, enableDeviceWrite, evColor, evMap, occurrences, pendingCount, pushKeyBad, ready, scheduleSync, sentSignal, session, settings, setSettings, syncState } from "../store";
+import { newEvent, calById, cals, createDeviceKey, enableDeviceWrite, evColor, evMap, occurrences, pendingCount, pushKeyBad, ready, scheduleSync, sentSignal, session, settings, setSettings, syncState } from "../store";
 import { holidaysRange } from "../holidays";
 import { weeklyBackup } from "../backup";
-import { autoUpdatePC, checkUpdate, installUpdateAndroid, apkState, confirmUpdate, isAndroid, isTauri, onBack, onDeepLink, onResume, pushWidgets, writeTrofeoEvents, setTrofeoLinkEmail, openUrl, readTrofeoLink, remindersFor, scheduleAndroid, statusBar, pcUpdate, restartApp, tickTauri, update, writeBackupPC, writeTrofeoLink } from "../platform";
+import { autoUpdatePC, checkUpdate, installUpdateAndroid, apkState, confirmUpdate, isAndroid, isTauri, onBack, onDeepLink, onResume, parseSessionLink, pushWidgets, writeTrofeoEvents, setTrofeoLinkEmail, openUrl, readTrofeoLink, remindersFor, scheduleAndroid, statusBar, pcUpdate, restartApp, tickTauri, update, writeBackupPC, writeTrofeoLink } from "../platform";
 import { closeAll, cursor, overlays, pop, push, selDay, showToast, toast, width, now } from "./state";
 import { Icon } from "./icons";
 import { Login } from "./Login";
@@ -337,7 +337,18 @@ export function App() {
   const sent = sentSignal.value;
   useEffect(() => { if (sent) showToast("Modifiche inviate: ora si vedono anche sugli altri dispositivi"); }, [sent]);
   useEffect(() => {
-    void onDeepLink((url) => { if (url.startsWith("calendario://nuovo")) { closeAll(); openNew(new Date()); } });
+    void onDeepLink((url) => {
+      if (url.startsWith("calendario://nuovo")) { closeAll(); openNew(new Date()); }
+      else if (url.startsWith("calendario://sessione")) {                  // annuncio di sessione da Discord: editor gia' compilato
+        const s = parseSessionLink(url);
+        if (!s) return;
+        closeAll();
+        const ev = newEvent(s.start ?? new Date());
+        ev.title = s.title;
+        if (s.start && s.end) ev.end_at = s.end.toISOString();
+        push({ t: "editor", ev, isNew: true });
+      }
+    });
   }, []);
   useEffect(() => {
     if (isTauri) return;                                       // il PC si aggiorna da solo (sotto)

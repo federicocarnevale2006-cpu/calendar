@@ -8,7 +8,7 @@ import {
   cals, createDeviceKey, createShiftKey, deleteEvent, events, lastSync, pendingCount, saveCal, session, setSettings,
   settings, signOut, supabase, syncError, syncState, scheduleSync, visibleCals, setMultiMark, type MultiMark,
 } from "../store";
-import { autostart, autoUpdatePC, apkState, installUpdateAndroid, isAndroid, isTauri, nativePushStatus, openUrl, pcUpdate, readTrofeoLink, restartApp, update, writeBackupPC, writeTrofeoLink, type PushStatus } from "../platform";
+import { autostart, autoUpdatePC, apkState, discord, installUpdateAndroid, isAndroid, isTauri, nativePushStatus, openUrl, pcUpdate, readTrofeoLink, restartApp, update, writeBackupPC, writeTrofeoLink, type PushStatus } from "../platform";
 import { pop, push, showToast, closeAll } from "./state";
 import { Icon } from "./icons";
 import { GMAIL_MANIFEST, gmailScript, SENDER_RE } from "../gmailScript";
@@ -403,6 +403,29 @@ function PushStatusRow() {
   );
 }
 
+/** Android: annunci di sessione da Discord letti dalla notifica, tutto sul telefono (nessun dato esce). */
+function DiscordCard() {
+  const [st, setSt] = useState<{ access: boolean; channel: string; enabled: boolean } | null>(null);
+  const [ch, setCh] = useState("");
+  const [test, setTest] = useState("");
+  const load = () => void discord.status().then((x) => { if (x) { setSt(x); setCh(x.channel); } }).catch(() => {});
+  useEffect(() => { load(); const f = () => load(); document.addEventListener("visibilitychange", f); return () => document.removeEventListener("visibilitychange", f); }, []);
+  if (!st) return null;
+  return (
+    <div class="card">
+      <div class="row"><Icon n="bell" /><div class="grow"><div class="lab">Sessioni da Discord</div>
+        <div class="val">Legge solo le notifiche di Discord del canale scelto, sul telefono: niente esce. Ti propone di salvare la sessione nel calendario.</div></div></div>
+      <button class="row click" onClick={() => void discord.openAccess()}><Icon n="settings" /><div class="grow"><div class="lab">Permesso di leggere le notifiche</div>
+        <div class="val">{st.access ? "Attivo (si toglie da Android → Accesso alle notifiche)" : "Non attivo: tocca e abilita Calendario"}</div></div><Icon n="right" /></button>
+      <div class="row"><Icon n="list" /><div class="grow"><div class="lab">Canale da guardare</div>
+        <input class="inp" value={ch} aria-label="Canale Discord" maxLength={60} onInput={(e) => setCh((e.target as HTMLInputElement).value)} onBlur={() => void discord.config({ channel: ch }).then(load)} /></div></div>
+      <div class="row"><Icon n="check" /><div class="grow"><div class="lab">Prova con un testo</div>
+        <textarea class="inp" rows={3} value={test} aria-label="Testo di prova" placeholder="Incolla qui un annuncio di sessione" onInput={(e) => setTest((e.target as HTMLTextAreaElement).value)} />
+        <button class="btn" disabled={!test.trim()} onClick={() => void discord.test(test).then((ok) => showToast(ok ? "Controlla la notifica «Prova: sessione trovata»" : "Niente da proporre"))}>Prova</button></div></div>
+    </div>
+  );
+}
+
 /** Copia di sicurezza: un file solo tuo (PC: ogni settimana da sola in Documenti\\Calendario backup). Il ripristino aggiunge, non cancella. */
 function BackupCard() {
   const [last, setLast] = useState(lastBackup());
@@ -565,6 +588,7 @@ export function SettingsPage() {
             options={[15, 30, 45, 60, 90, 120, 180, 240].map((m): [string, string] => [String(m), m < 60 ? `${m} minuti` : m === 60 ? "1 ora" : m % 60 ? `${Math.floor(m / 60)} ${m < 120 ? "ora" : "ore"} e ${m % 60} min` : `${m / 60} ore`])} /></div>
         {isTauri && auto !== null && <div class="row"><Icon n="monitor" /><div class="grow"><div class="lab">Avvia con Windows</div><div class="val">Nell'area di notifica, per i promemoria</div></div><Switch on={auto} onChange={(v) => void autostart(v).then(setAuto)} /></div>}
       </div>
+      {isAndroid && <DiscordCard />}
       <BackupCard />
       {isTauri && <PcUpdateRow />}
       {isAndroid && <PushStatusRow />}
