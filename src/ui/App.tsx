@@ -4,7 +4,7 @@ import { APP_VERSION, SUPABASE_KEY, SUPABASE_URL } from "../config";
 import { calById, cals, createDeviceKey, enableDeviceWrite, evColor, evMap, occurrences, pendingCount, pushKeyBad, ready, scheduleSync, sentSignal, session, settings, setSettings, syncState } from "../store";
 import { holidaysRange } from "../holidays";
 import { weeklyBackup } from "../backup";
-import { autoUpdatePC, checkUpdate, confirmUpdate, isAndroid, isTauri, onBack, onDeepLink, onResume, pushWidgets, writeTrofeoEvents, setTrofeoLinkEmail, openUrl, readTrofeoLink, remindersFor, scheduleAndroid, statusBar, pcUpdate, restartApp, tickTauri, update, writeBackupPC, writeTrofeoLink } from "../platform";
+import { autoUpdatePC, checkUpdate, installUpdateAndroid, apkState, confirmUpdate, isAndroid, isTauri, onBack, onDeepLink, onResume, pushWidgets, writeTrofeoEvents, setTrofeoLinkEmail, openUrl, readTrofeoLink, remindersFor, scheduleAndroid, statusBar, pcUpdate, restartApp, tickTauri, update, writeBackupPC, writeTrofeoLink } from "../platform";
 import { closeAll, cursor, overlays, pop, push, selDay, showToast, toast, width, now } from "./state";
 import { Icon } from "./icons";
 import { Login } from "./Login";
@@ -343,7 +343,14 @@ export function App() {
     if (isTauri) return;                                       // il PC si aggiorna da solo (sotto)
     const t = setTimeout(() => {
       void checkUpdate().then((u) => {
-        if (u && update.value) showToast(`Nuova versione ${update.value.version} disponibile`, { label: "Scarica", run: () => void openUrl(update.value!.url) });
+        if (u && update.value) {
+          const v = update.value.version;
+          push({ t: "confirm", title: "Nuovo aggiornamento", text: `È disponibile la versione ${v}. Si scarica qui dentro, viene controllata e poi Android ti chiede di installarla. I tuoi dati restano.`, ok: "Scarica aggiornamento", onOk: () => void installUpdateAndroid().then(() => {
+            const s = apkState.value;
+            if (s === "permesso") showToast("Attiva «Consenti da questa fonte» e poi tocca di nuovo l'aggiornamento nelle Impostazioni");
+            else if (s.startsWith("Non riuscito")) showToast(s);
+          }) });
+        }
       });
     }, 4000);
     return () => clearTimeout(t);

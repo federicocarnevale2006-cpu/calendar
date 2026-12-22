@@ -37,6 +37,24 @@ public class WidgetsPlugin extends Plugin {
         call.resolve();
     }
 
+    /** Aggiornamento dell'app: scarica l'APK, controlla l'impronta SHA-256 e apre l'installazione di Android. */
+    @PluginMethod
+    public void installApk(final PluginCall call) {
+        final Context ctx = getContext().getApplicationContext();
+        final String url = call.getString("url", ""), sha = call.getString("sha256", "");
+        new Thread(() -> {
+            try {
+                java.io.File f = ApkUpdater.download(ctx, url, sha);
+                boolean opened = ApkUpdater.install(ctx, f);
+                JSObject o = new JSObject();
+                o.put("opened", opened);
+                call.resolve(o);
+            } catch (Exception e) {
+                call.reject(e.getMessage() == null ? "non riuscito" : e.getMessage());
+            }
+        }, "apk-update").start();
+    }
+
     /** Copia delle modifiche in attesa: le invia Android anche ad app chiusa (vedi CalPush). */
     @PluginMethod
     public void setPending(PluginCall call) {

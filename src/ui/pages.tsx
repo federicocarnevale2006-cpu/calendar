@@ -8,7 +8,7 @@ import {
   cals, createDeviceKey, createShiftKey, deleteEvent, events, lastSync, pendingCount, saveCal, session, setSettings,
   settings, signOut, supabase, syncError, syncState, scheduleSync, visibleCals, setMultiMark, type MultiMark,
 } from "../store";
-import { autostart, autoUpdatePC, isAndroid, isTauri, nativePushStatus, openUrl, pcUpdate, readTrofeoLink, restartApp, update, writeBackupPC, writeTrofeoLink, type PushStatus } from "../platform";
+import { autostart, autoUpdatePC, apkState, installUpdateAndroid, isAndroid, isTauri, nativePushStatus, openUrl, pcUpdate, readTrofeoLink, restartApp, update, writeBackupPC, writeTrofeoLink, type PushStatus } from "../platform";
 import { pop, push, showToast, closeAll } from "./state";
 import { Icon } from "./icons";
 import { GMAIL_MANIFEST, gmailScript, SENDER_RE } from "../gmailScript";
@@ -570,7 +570,7 @@ export function SettingsPage() {
       {isAndroid && <PushStatusRow />}
       {update.value && (
         <div class="card">
-          <button class="row click" onClick={() => void openUrl(update.value!.url)}><Icon n="sync" /><div class="grow"><div class="lab">Aggiornamento disponibile</div><div class="val">Versione {update.value.version}: tocca per scaricarla e installarla</div></div><Icon n="right" /></button>
+          <button class="row click" onClick={() => void (isAndroid ? installUpdateAndroid() : openUrl(update.value!.url))}><Icon n="sync" /><div class="grow"><div class="lab">Aggiornamento disponibile</div><div class="val">{apkState.value === "download" ? "Scaricamento e controllo…" : apkState.value === "permesso" ? "Consenti l'installazione da questa app, poi tocca di nuovo" : apkState.value === "aperto" ? "Conferma l'installazione nella schermata di Android" : apkState.value ? apkState.value : `Versione ${update.value.version}: tocca per scaricarla e installarla`}</div></div><Icon n="right" /></button>
         </div>
       )}
       {!isAndroid && !isTauri && (

@@ -1,7 +1,7 @@
 // Differenze fra telefono (Capacitor, Android) e PC (Tauri, Windows). Nel browser semplice tutto questo non fa niente.
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { signal } from "@preact/signals";
-import { APK_URL, APP_BUILD, APP_VERSION, EXE_RAW_URL, EXE_URL, SUPABASE_KEY, SUPABASE_URL, VERSION_URL } from "./config";
+import { APK_RAW_URL, APK_URL, APP_BUILD, APP_VERSION, EXE_RAW_URL, EXE_URL, SUPABASE_KEY, SUPABASE_URL, VERSION_URL } from "./config";
 import { addDays, hm } from "./date";
 import type { Occ } from "./model";
 
@@ -111,7 +111,8 @@ export async function autostart(on?: boolean): Promise<boolean> {
 }
 
 // ---- aggiornamenti: l'app sul telefono e sul PC controlla se sul sito c'e' una versione piu' nuova ---------
-export const update = signal<{ version: string; url: string } | null>(null);
+export const update = signal<{ version: string; url: string; sha?: string } | null>(null);
+export const apkState = signal<"" | "download" | "permesso" | "aperto" | string>("");
 export async function checkUpdate(): Promise<boolean> {
   if (!isAndroid && !isTauri) return false;                     // la versione web e' sempre l'ultima
   try {
@@ -119,11 +120,23 @@ export async function checkUpdate(): Promise<boolean> {
     if (!r.ok) return false;
     const j = await r.json();
     if (Number(j.build) > APP_BUILD) {
-      update.value = { version: String(j.version || ""), url: isAndroid ? APK_URL : EXE_URL };
+      update.value = { version: String(j.version || ""), url: isAndroid ? APK_URL : EXE_URL, sha: typeof j.apk_sha256 === "string" ? j.apk_sha256 : undefined };
       return true;
     }
   } catch { /* senza rete: si riprova al prossimo avvio */ }
   return false;
+}
+
+// ---- Android: scarica l'APK dentro l'app, lo controlla (SHA-256) e apre l'installazione ---------------------------
+export async function installUpdateAndroid(): Promise<void> {
+  const u = update.value;
+  if (!isAndroid || !u || apkState.value === "download") return;
+  if (!u.sha) { await openUrl(u.url); return; }               // senza impronta di controllo non si installa da soli
+  apkState.value = "download";
+  try {
+    const r = await CalWidgets.installApk({ url: APK_RAW_URL, sha256: u.sha });
+    apkState.value = r.opened ? "aperto" : "permesso";
+  } catch (e: any) { apkState.value = "Non riuscito: " + String(e?.message || e); }
 }
 
 // ---- PC: aggiornamento automatico (come Trofeo LCD) ------------------------------------------------------------
@@ -214,6 +227,7 @@ const CalWidgets = registerPlugin<{
   setPending(o: { ops: unknown[]; url: string; anon: string }): Promise<void>;
   takeSent(): Promise<{ sent?: Record<string, number>; keyBad?: boolean }>;
   pushStatus(): Promise<PushStatus>;
+  installApk(o: { url: string; sha256: string }): Promise<{ opened: boolean }>;
 }>("CalWidgets");
 export interface PushStatus {
   pending?: number; scheduled?: boolean; hasKey?: boolean;
