@@ -97,6 +97,8 @@ jobs:
           echo "{\"version\":\"$VITE_APP_VERSION\"}" > src-tauri/tauri.ci.json
           npx tauri build --no-bundle --config src-tauri/tauri.ci.json
           ls -la src-tauri/target/release/*.exe
+      - name: Prova della firma degli aggiornamenti (se non passa, l'exe non esce)
+        run: cargo test --manifest-path src-tauri/Cargo.toml --lib firma
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: exe
@@ -109,10 +111,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with: { sparse-checkout: sito, persist-credentials: false }
+        with:
+          sparse-checkout: |
+            sito
+            tools
+          persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: { path: art }
       - name: Sito
+        env:
+          CAL_UPD_KEY: ${{ secrets.CAL_UPD_KEY }}
         run: |
           mkdir -p site/download
           # niente versione web: solo una pagina coi due file da scaricare
@@ -125,7 +133,11 @@ jobs:
           # impronte SHA-256: l'app per PC controlla il file scaricato prima di mettersi al posto del vecchio
           EXE_SHA=$(sha256sum site/download/Calendario.exe | cut -d' ' -f1)
           APK_SHA=$(sha256sum site/download/Calendario.apk | cut -d' ' -f1)
-          echo "{\"version\":\"$VITE_APP_VERSION\",\"build\":$VITE_BUILD,\"exe_sha256\":\"$EXE_SHA\",\"apk_sha256\":\"$APK_SHA\"}" > site/version.json
+          # firma Ed25519 dell'exe (chiave privata solo nei Secrets): il PC non installa un exe senza firma valida
+          if [ -z "$CAL_UPD_KEY" ]; then echo "::error::Manca il Secret CAL_UPD_KEY: l'exe non viene firmato ne' pubblicato"; exit 1; fi
+          pip install --quiet cryptography
+          EXE_SIG=$(python3 tools/firma_aggiornamento.py "$VITE_BUILD" site/download/Calendario.exe)
+          echo "{\"version\":\"$VITE_APP_VERSION\",\"build\":$VITE_BUILD,\"exe_sha256\":\"$EXE_SHA\",\"exe_firma\":\"$EXE_SIG\",\"apk_sha256\":\"$APK_SHA\"}" > site/version.json
           cat site/version.json
           ls -la site site/download
       # prima la Release, poi il sito con version.json: quando le app vedono la versione nuova, i file ci sono gia'

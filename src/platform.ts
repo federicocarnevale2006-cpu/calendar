@@ -159,7 +159,7 @@ export async function autoUpdatePC(): Promise<"none" | "ready" | "restarting" | 
     const j = await r.json();
     if (!(Number(j.build) > APP_BUILD)) return "none";
     const version = String(j.version || "");
-    if (!j.exe_sha256 || typeof crypto === "undefined" || !crypto.subtle) {
+    if (!j.exe_sha256 || !j.exe_firma || typeof crypto === "undefined" || !crypto.subtle) {      // senza firma non si installa da soli
       update.value = { version, url: EXE_URL };
       return "manual";
     }
@@ -170,7 +170,7 @@ export async function autoUpdatePC(): Promise<"none" | "ready" | "restarting" | 
     if ((await sha256hex(ab)) !== String(j.exe_sha256).toLowerCase()) throw new Error("file non ancora pronto sul server");
     const buf = new Uint8Array(ab);
     const { invoke } = await import("@tauri-apps/api/core");
-    const visible = (await invoke("install_update", buf)) as boolean;
+    const visible = (await invoke("install_update", buf, { headers: { "x-build": String(Number(j.build)), "x-firma": String(j.exe_firma) } })) as boolean;
     pcUpdate.value = { version, state: "ready" };
     return visible ? "ready" : "restarting";
   } catch (e: any) {

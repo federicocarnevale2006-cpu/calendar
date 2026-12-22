@@ -6,12 +6,12 @@ const SUPA = "https://ittsmkvywqnoqyugfckh.supabase.co";
 const UID = "11111111-1111-4111-8111-111111111111";
 const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".svg": "image/svg+xml", ".json": "application/json", ".png": "image/png", ".webmanifest": "application/manifest+json" };
 
-function staticServer(port) {
+function staticServer(port, csp) {
   return new Promise((ok) => {
     const srv = http.createServer((q, r) => {
       let p = path.join(DIST, decodeURIComponent(q.url.split("?")[0]));
       if (!p.startsWith(DIST) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(DIST, "index.html");
-      r.writeHead(200, { "Content-Type": TYPES[path.extname(p)] || "application/octet-stream" });
+      r.writeHead(200, { "Content-Type": TYPES[path.extname(p)] || "application/octet-stream", ...(csp ? { "Content-Security-Policy": csp } : {}) });
       r.end(fs.readFileSync(p));
     }).listen(port, () => ok(srv));
   });
@@ -22,8 +22,8 @@ const ev = (id, title, day, upd, extra = {}) => ({ id, user_id: UID, calendar_id
   deleted: false, created_at: upd, updated_at: upd, source: null, ...extra });
 
 /** Apre l'app con un utente gia' collegato. `db` e' il "server": calendari, eventi, impostazioni e le richieste ricevute. */
-async function openApp({ port = 8790, viewport = { width: 420, height: 860 }, db, loggedIn = true } = {}) {
-  const srv = await staticServer(port);
+async function openApp({ port = 8790, viewport = { width: 420, height: 860 }, db, loggedIn = true, csp } = {}) {
+  const srv = await staticServer(port, csp);
   const session = { access_token: "tok", refresh_token: "ref", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600,
     user: { id: UID, aud: "authenticated", role: "authenticated", email: "prova@example.com", app_metadata: {}, user_metadata: {}, created_at: "2026-10-01T00:00:00Z" } };
   db = db || {};
@@ -90,6 +90,8 @@ async function openApp({ port = 8790, viewport = { width: 420, height: 860 }, db
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
+  const csperr = [];
+  page.on("console", (m) => { if (/content security policy/i.test(m.text())) csperr.push(m.text().slice(0, 200)); });
   await page.goto(`http://localhost:${port}/`);
   await page.waitForTimeout(2500);
   const idb = (fn, arg) => page.evaluate(([src, a]) => new Promise((res) => {
@@ -97,7 +99,7 @@ async function openApp({ port = 8790, viewport = { width: 420, height: 860 }, db
     rq.onsuccess = () => { const db = rq.result; Promise.resolve((0, eval)(src)(db, a)).then((v) => { db.close(); res(v); }); };
   }), [fn.toString(), arg]);
   const close = async () => { await browser.close(); srv.close(); };
-  return { page, ctx, db, errors, idb, close, ev };
+  return { page, ctx, db, errors, csperr, idb, close, ev };
 }
 
 /** Piccolo registro dei risultati: stampa OK/ERR e alla fine dice se e' andato tutto bene. */

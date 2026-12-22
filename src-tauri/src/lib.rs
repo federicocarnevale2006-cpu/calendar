@@ -1,3 +1,4 @@
+mod firma;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
@@ -187,6 +188,11 @@ fn install_update(app: tauri::AppHandle, request: tauri::ipc::Request<'_>) -> Re
     if data.len() < 1_000_000 || data.len() > 200_000_000 || &data[..2] != b"MZ" {
         return Err("il file scaricato non e' un programma valido".into());
     }
+    // FIRMA: senza una firma Ed25519 valida (messaggio «Calendario|build|sha256») il file non si installa mai
+    let header = |n: &str| request.headers().get(n).and_then(|v| v.to_str().ok()).map(|s| s.to_string());
+    let build: u64 = header("x-build").and_then(|s| s.parse().ok()).ok_or("manca il numero di versione")?;
+    let sig = header("x-firma").ok_or("manca la firma dell'aggiornamento")?;
+    firma::verify(build, data, &sig)?;
     let me = exe_path().ok_or("percorso del programma sconosciuto")?;
     let (new, old, bad) = (beside(".nuovo").unwrap(), beside(".vecchio").unwrap(), beside(".guasto").unwrap());
     // la stessa versione che prima non partiva: non la si rimette
