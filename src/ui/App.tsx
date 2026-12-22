@@ -341,18 +341,23 @@ export function App() {
   }, []);
   useEffect(() => {
     if (isTauri) return;                                       // il PC si aggiorna da solo (sotto)
-    const t = setTimeout(() => {
+    // controlla all'apertura e ogni volta che si torna nell'app (senza doverla chiudere del tutto); al massimo una domanda ogni 10 minuti
+    let last = 0;
+    const offer = () => {
+      if (Date.now() - last < 10 * 60000) return;
       void checkUpdate().then((u) => {
-        if (u && update.value) {
-          const v = update.value.version;
-          push({ t: "confirm", title: "Nuovo aggiornamento", text: `È disponibile la versione ${v}. Si scarica qui dentro, viene controllata e poi Android ti chiede di installarla. I tuoi dati restano.`, ok: "Scarica aggiornamento", onOk: () => void installUpdateAndroid().then(() => {
-            const s = apkState.value;
-            if (s === "permesso") showToast("Attiva «Consenti da questa fonte» e poi tocca di nuovo l'aggiornamento nelle Impostazioni");
-            else if (s.startsWith("Non riuscito")) showToast(s);
-          }) });
-        }
+        if (!u || !update.value || Date.now() - last < 10 * 60000) return;
+        last = Date.now();
+        const v = update.value.version;
+        push({ t: "confirm", title: "Nuovo aggiornamento", text: `È disponibile la versione ${v}. Si scarica qui dentro, viene controllata e poi Android ti chiede di installarla. I tuoi dati restano.`, ok: "Scarica aggiornamento", onOk: () => void installUpdateAndroid().then(() => {
+          const st = apkState.value;
+          if (st === "permesso") showToast("Attiva «Consenti da questa fonte» e poi tocca di nuovo l'aggiornamento nelle Impostazioni");
+          else if (st.startsWith("Non riuscito")) showToast(st);
+        }) });
       });
-    }, 4000);
+    };
+    const t = setTimeout(offer, 4000);
+    void onResume(() => setTimeout(offer, 1500));
     return () => clearTimeout(t);
   }, []);
   useEffect(() => {
