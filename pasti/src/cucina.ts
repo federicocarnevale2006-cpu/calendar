@@ -43,7 +43,7 @@ export function nominato(nome: string, reparto: string, passo: string): boolean 
   if (nome === "Farina" && /\binfarin/.test(testo)) return true;
   if (nome.endsWith("a fette") && /\b(fetta|fette|fettine)\b/.test(testo)) return true;
   return parole.some((p) => {
-    const radice = p.replace(/(chi|che|co|ca)$/, "c").replace(/[aeio]$/, "");
+    const radice = p.replace(/[aeio]$/, "");
     return new RegExp(`\\b${radice}(a|e|i|o|io|hi|he)?\\b`).test(testo);
   });
 }

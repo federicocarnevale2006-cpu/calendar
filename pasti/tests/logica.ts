@@ -176,7 +176,7 @@ export default function (ok: (c: unknown, n: string) => void) {
   ok(comando("poi domani vediamo") === null && comando("hai fatto la spesa oggi") === null, "voce: fatto e poi nelle chiacchiere");
   ok(c("cosa serve") === e({ t: "serve" }) && c("che cosa mi serve adesso") === e({ t: "serve" }) && c("dimmi gli ingredienti") === e({ t: "ingredienti" }) && c("leggi gli ingredienti") === e({ t: "ingredienti" }), "voce: cosa serve e ingredienti");
   ok(c("quanto manca") === e({ t: "manca" }) && c("quanto tempo manca al timer") === e({ t: "manca" }), "voce: quanto manca");
-  ok(nominato("Sale", "Dispensa", "Sala a fine cottura.") && nominato("Uova", "Banco frigo", "rompi l'uovo") && nominato("Carote", "Frutta e verdura", "Pela la carota.") && !nominato("Pane", "Dispensa", "aggiungi il pangrattato") && nominato("Petto di pollo", "Carne e pesce", "rosola la carne"), "cucina: ingredienti nel passo");
+  ok(nominato("Sale", "Dispensa", "Sala a fine cottura.") && nominato("Uova", "Banco frigo", "rompi l'uovo") && nominato("Carote", "Frutta e verdura", "Pela la carota.") && !nominato("Pane", "Dispensa", "aggiungi il pangrattato") && nominato("Finocchi", "Frutta e verdura", "Lava il finocchio.") && nominato("Petto di pollo", "Carne e pesce", "rosola la carne"), "cucina: ingredienti nel passo");
   const rp = RICETTE.find((r) => r.id === "riso")!, s0 = serveDopo(rp, 0)!;
   ok(s0.passo === 1 && s0.ing.some((x) => x.n === "Riso") && serveDopo(rp, 2)!.passo === 3 && serveDopo(rp, 2)!.ing.some((x) => x.n === "Petto di pollo") && serveDopo(rp, 99) === null, "cucina: cosa serve dopo");
   ok(RICETTE.every((r) => serveDopo(r, 0) !== null), "cucina: ogni ricetta ha ingredienti riconosciuti nei passi");
