@@ -29,6 +29,8 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
     return route.fulfill({ status: stato, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
       json: stato === 200 ? [{ day: giorno(0), slots: ["08:00-12:00", "12:30-16:30"] }, { day: giorno(1), slots: ["08:00-12:00", "12:30-16:30"] }, { day: giorno(2), slots: [] }] : { message: "no" } });
   });
+  // parte Android finta per l'aggiornamento
+  await ctx.addInitScript(() => { window.chiamate = []; window.Aggiorna = { controlla: () => window.chiamate.push("controlla"), installa: () => window.chiamate.push("installa") }; });
   const pg = await ctx.newPage();
   pg.on("pageerror", (e) => errori.push(String(e)));
   pg.on("console", (m) => { if (m.type() === "error" && !/status of 400/.test(m.text())) errori.push(m.text()); });
@@ -94,6 +96,19 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   ok((await testo()).includes("CC BY-SA"), "crediti");
   const rotte = await pg.evaluate(async () => { const l = [...document.images]; l.forEach((i) => (i.loading = "eager")); await Promise.all(l.map((i) => i.decode().catch(() => {}))); return l.filter((i) => !i.naturalWidth).length; });
   ok(rotte === 0, "foto presenti");
+
+  await pg.reload();
+  ok((await pg.evaluate(() => window.chiamate.join())) === "controlla", "all'avvio controlla gli aggiornamenti");
+  await pg.evaluate(() => window.__aggiorna("aggiornata", 3));
+  ok((await pg.getByRole("dialog").count()) === 0, "gia' aggiornata: nessun avviso");
+  await pg.evaluate(() => window.__aggiorna("nuova", 9));
+  ok((await pg.getByRole("dialog").innerText()).includes("1.0.9"), "avvisa della versione nuova");
+  await pg.getByRole("button", { name: "Scarica aggiornamento" }).click();
+  ok((await pg.evaluate(() => window.chiamate.at(-1))) === "installa", "scarica su richiesta");
+  await pg.evaluate(() => window.__aggiorna("rifiutato", 0));
+  ok((await pg.getByRole("dialog").innerText()).includes("NON installato"), "file non valido: avvisa");
+  await pg.getByRole("button", { name: "Più tardi" }).click();
+  ok((await pg.getByRole("dialog").count()) === 0, "si puo' rimandare");
 
   ok(fuori.length === 0, "nessuna connessione verso altri siti: " + fuori.join(" "));
   ok(errori.length === 0, "nessun errore nel browser: " + errori.join(" | "));

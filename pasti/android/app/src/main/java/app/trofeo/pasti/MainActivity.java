@@ -19,6 +19,7 @@ import androidx.webkit.WebViewAssetLoader;
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private WebView web;
+    private Aggiornamento aggiornamento;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -46,6 +47,9 @@ public class MainActivity extends Activity {
             }
         });
 
+        aggiornamento = new Aggiornamento(this, web);
+        web.addJavascriptInterface(aggiornamento, "Aggiorna");
+
         // Android 15 disegna sotto le barre di sistema: si lascia lo spazio (anche per la tastiera)
         FrameLayout root = new FrameLayout(this);
         root.addView(web);
@@ -63,6 +67,12 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
         if (web.canGoBack()) web.goBack(); else super.onBackPressed();
+    }
+
+    @Override
+    protected void onDestroy() {
+        aggiornamento.chiudi();
+        super.onDestroy();
     }
 
     @Override

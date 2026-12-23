@@ -6,6 +6,7 @@ import { analizza, ymd, piu } from "./shifts";
 import { completa, cambia, perId, permesse, spesa, quantita, Quale } from "./plan";
 import { persone, esclusi, chiave, piano, turni, presi, errore, leggiTurni, CHIAVE_OK } from "./store";
 import FOTO from "./foto.json";
+import { agg, rimandato, controllaAggiornamento, installa, TESTO } from "./aggiorna";
 import "./style.css";
 
 type Vista = { t: "oggi" | "settimana" | "ricette" | "spesa" | "opzioni" | "crediti" } | { t: "ricetta"; id: string } | { t: "idea" };
@@ -202,8 +203,21 @@ function Opzioni() {
       </div>
       <div class="carta"><h3>Porzioni per la spesa</h3><div class="porzioni"><span><button onClick={() => { persone.value = Math.max(1, persone.value - 1); }}>−</button> {persone.value} <button onClick={() => { persone.value = Math.min(12, persone.value + 1); }}>+</button></span></div></div>
       <div class="carta"><h3>Cosa non mangio</h3><div class="chip">{NON_MANGIO.map(([t, n]) => <button aria-pressed={esclusi.value.includes(t)} class={esclusi.value.includes(t) ? "on" : ""} onClick={() => escludi(t)}>{n}</button>)}</div></div>
+      <div class="carta"><h3>Aggiornamenti</h3><button class="leggero" onClick={() => { rimandato.value = false; controllaAggiornamento(true); }}>Controlla ora</button>{agg.value.stato && <p class="nota">{agg.value.nuova ? `Disponibile la versione 1.0.${agg.value.nuova}.` : TESTO[agg.value.stato]}</p>}</div>
       <div class="carta"><p class="nota">Menu, gusti e spesa restano solo su questo telefono. Le ricette sono indicazioni per variare, non una dieta medica.</p><button class="link" onClick={() => apri({ t: "crediti" })}>Crediti foto ›</button></div>
     </>
+  );
+}
+
+function Aggiornamento() {
+  const a = agg.value;
+  if (!a.nuova || rimandato.value) return null;
+  return (
+    <div class="velo"><div class="carta" role="dialog" aria-label="Nuovo aggiornamento">
+      <h3>Nuovo aggiornamento</h3><p>È disponibile la versione 1.0.{a.nuova}.</p><p class="nota">{TESTO[a.stato]}</p>
+      <button class="pieno" disabled={a.stato === "scarico"} onClick={installa}>Scarica aggiornamento</button>
+      <button class="leggero" onClick={() => { rimandato.value = true; }}>Più tardi</button>
+    </div></div>
   );
 }
 
@@ -221,7 +235,8 @@ function App() {
   useEffect(() => {
     aggiorna();
     void sincronizza();
-    const f = () => { if (!document.hidden) void sincronizza(); };
+    controllaAggiornamento();
+    const f = () => { if (!document.hidden) { void sincronizza(); controllaAggiornamento(); } };
     document.addEventListener("visibilitychange", f);
     return () => document.removeEventListener("visibilitychange", f);
   }, []);
@@ -238,6 +253,7 @@ function App() {
         {v.t === "idea" && <Idea />}
         {v.t === "ricetta" && <Scheda key={v.id} id={v.id} />}
       </main>
+      <Aggiornamento />
       <nav>{([["oggi", "Oggi"], ["settimana", "Settimana"], ["ricette", "Ricette"], ["spesa", "Spesa"]] as const).map(([t, n]) => <button class={v.t === t ? "on" : ""} onClick={() => scheda({ t })}>{n}</button>)}</nav>
     </>
   );

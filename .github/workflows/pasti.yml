@@ -35,6 +35,11 @@ jobs:
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - name: Prove dell'aggiornamento (se non passano, l'APK non esce)
+        working-directory: pasti/android
+        run: |
+          chmod +x ../../android/gradlew
+          ../../android/gradlew testReleaseUnitTest --no-daemon --stacktrace
       - name: APK firmato (chiave dai Secrets)
         working-directory: pasti/android
         env:
@@ -64,3 +69,12 @@ jobs:
           name: Pasti 1.0.${{ github.run_number }}
           make_latest: "false"
           files: Pasti.apk
+      # solo dopo che la versione c'e': il file che le app controllano per sapere se aggiornarsi
+      - name: Numero e impronta
+        run: echo "{\"build\":$BUILD_NUMBER,\"apk_sha256\":\"$(sha256sum Pasti.apk | cut -d' ' -f1)\"}" > pasti.json && cat pasti.json
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          tag_name: pasti-aggiornamento
+          name: Pasti, controllo aggiornamenti (non scaricare)
+          make_latest: "false"
+          files: pasti.json
