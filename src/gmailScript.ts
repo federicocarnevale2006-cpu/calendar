@@ -1,5 +1,5 @@
 // Script per Google (Apps Script) da incollare una volta in script.google.com: gira nell'account Gmail dell'utente,
-// ogni 10 minuti legge le mail dei turni e manda al calendario i giorni di riposo (funzione import_shifts del server).
+// ogni 10 minuti legge le mail dei turni e manda al calendario i giorni di riposo e gli orari (funzione import_shifts del server).
 // Il testo e' "raw" (String.raw): le barre delle espressioni regolari restano come sono.
 import { SUPABASE_KEY, SUPABASE_URL } from "./config";
 
@@ -9,8 +9,8 @@ export const SENDER_RE = /^[^\s"'\\<>@]+@[^\s"'\\<>@]+\.[^\s"'\\<>@]+$/;
 const TEMPLATE = String.raw`// Calendario · turni dalla mail (versione con Gmail in SOLA LETTURA)
 // Ogni 10 minuti cerca le mail dei turni e mette nel calendario i giorni di riposo, con un promemoria.
 // Privacy: lo script gira solo nel tuo account Google. Legge solo le mail del mittente dei turni (permesso di sola
-// lettura: non puo' scrivere, inviare o cancellare mail) e al calendario manda SOLO le date dei giorni di riposo:
-// niente testo della mail, oggetto, nomi o orari.
+// lettura: non puo' scrivere, inviare o cancellare mail) e al calendario manda SOLO le date, i riposi e gli orari di
+// lavoro: niente testo della mail, oggetto, nomi o sede.
 // Per attivarlo: qui sopra scegli la funzione «installa» e premi ▶ Esegui (la prima volta Google chiede il permesso).
 
 const CHIAVE = "__CHIAVE__";
@@ -30,31 +30,32 @@ function installa() {
 
 function controllaTurni() {
   var props = PropertiesService.getScriptProperties();
-  var fatte = JSON.parse(props.getProperty("fatte") || "[]");
+  var fatte = JSON.parse(props.getProperty("fatte2") || "[]");
   var elenco = Gmail.Users.Messages.list("me", { q: "from:" + MITTENTE + " newer_than:120d", maxResults: 40 });
   var msgs = (elenco.messages || [])
     .filter(function (m) { return fatte.indexOf(m.id) < 0; })
     .map(function (m) { return Gmail.Users.Messages.get("me", m.id, { format: "full" }); });
   msgs.sort(function (a, b) { return Number(a.internalDate) - Number(b.internalDate); });   // dalla piu' vecchia: vince l'ultima
   var n = 0;
-  msgs.forEach(function (m) {
-    if (intestazione(m, "From").toLowerCase().indexOf(MITTENTE.toLowerCase()) < 0) { fatte.push(m.id); return; }
+  msgs.every(function (m) {                                              // al primo errore si ferma: l'ordine conta
+    if (intestazione(m, "From").toLowerCase().indexOf(MITTENTE.toLowerCase()) < 0) { fatte.push(m.id); return true; }
     var corpo = testoMail(m.payload);
-    var giorni = leggiTurni(corpo.html, corpo.text).map(function (g) { return { date: g.date, rest: g.rest }; });
-    if (!giorni.length) { fatte.push(m.id); return; }                   // mail senza la tabella dei turni
+    var giorni = leggiTurni(corpo.html, corpo.text).map(function (g) { return { date: g.date, rest: g.rest, slots: g.slots }; });
+    if (!giorni.length) { fatte.push(m.id); return true; }                 // mail senza la tabella dei turni
     var r = UrlFetchApp.fetch(SERVER, {
       method: "post", contentType: "application/json", headers: { apikey: APIKEY }, muteHttpExceptions: true,
       payload: JSON.stringify({ p_key: CHIAVE, p_days: giorni, p_reminder: PROMEMORIA })
     });
     if (r.getResponseCode() !== 200) {                                  // si riprova al prossimo giro
       Logger.log("Non riuscito (" + r.getResponseCode() + "): " + r.getContentText());
-      return;
+      return false;
     }
     Logger.log("Turni letti: " + r.getContentText());
     fatte.push(m.id);
     n++;
+    return true;
   });
-  props.setProperty("fatte", JSON.stringify(fatte.slice(-300)));
+  props.setProperty("fatte2", JSON.stringify(fatte.slice(-300)));
   return n;
 }
 
@@ -121,9 +122,22 @@ function righe(t) {
     var data = p.y + "-" + (p.mo < 10 ? "0" : "") + p.mo + "-" + (p.d < 10 ? "0" : "") + p.d;
     if (visti[data]) continue;
     visti[data] = 1;
-    out.push({ date: data, rest: riposo, shift: orario ? orario[1] + "-" + orario[2] : null });
+    out.push({ date: data, rest: riposo, slots: riposo ? [] : fasce(seg) });
   }
   return out;
+}
+
+// Tutte le fasce orarie della riga (es. «14:00-18:00 09:30-13:30»), in ordine, come "HH:MM-HH:MM".
+// Si ferma se fra una fascia e l'altra c'e' altro testo (es. orari scritti in fondo alla mail).
+function fasce(seg) {
+  var re = /(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})/g, out = [], fine = -1, m;
+  while (out.length < 3 && (m = re.exec(seg))) {
+    if (fine >= 0 && m.index - fine > 12) break;
+    fine = re.lastIndex;
+    if (+m[1] > 23 || +m[3] > 23 || +m[2] > 59 || +m[4] > 59) continue;
+    out.push(("0" + m[1]).slice(-2) + ":" + m[2] + "-" + ("0" + m[3]).slice(-2) + ":" + m[4]);
+  }
+  return out.sort();
 }
 `;
 

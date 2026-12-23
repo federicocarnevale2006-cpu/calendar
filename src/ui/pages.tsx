@@ -248,8 +248,8 @@ export function ShiftsPage() {
           <li>Lo script gira <b>solo nel tuo account Google</b>: nessun altro legge la tua posta.</li>
           <li>Ha il permesso di Gmail in <b>sola lettura</b> e cerca solo le mail del mittente dei turni: non può scrivere, inviare o cancellare mail.</li>
           <li>L'indirizzo dei turni è salvato <b>solo nel tuo account</b>, non nel codice dell'app (che è pubblico).</li>
-          <li>Al calendario arrivano <b>solo le date dei riposi</b>: niente testo, oggetto, nomi o orari della mail.</li>
-          <li>La chiave dello script può <b>solo aggiungere riposi</b>: non legge e non modifica gli altri eventi.</li>
+          <li>Al calendario arrivano <b>solo date, riposi e orari di lavoro</b>: niente testo, oggetto, nomi o sede della mail.</li>
+          <li>La chiave dello script può <b>solo importare i turni</b>: non legge e non modifica gli altri eventi.</li>
           <li>Il calendario sta sul tuo spazio Supabase in Europa (Francoforte), con connessione cifrata, visibile solo dal tuo account.</li>
         </ul>
       </div>
