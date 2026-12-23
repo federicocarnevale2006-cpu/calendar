@@ -98,6 +98,7 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   ok(rotte === 0, "foto presenti");
 
   await pg.reload();
+  await pg.waitForFunction(() => window.chiamate.length > 0, null, { timeout: 5000 }).catch(() => {});
   ok((await pg.evaluate(() => window.chiamate.join())) === "controlla", "all'avvio controlla gli aggiornamenti");
   await pg.evaluate(() => window.__aggiorna("aggiornata", 3));
   ok((await pg.getByRole("dialog").count()) === 0, "gia' aggiornata: nessun avviso");
@@ -106,8 +107,10 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   await pg.getByRole("button", { name: "Scarica aggiornamento" }).click();
   ok((await pg.evaluate(() => window.chiamate.at(-1))) === "installa", "scarica su richiesta");
   await pg.evaluate(() => window.__aggiorna("rifiutato", 0));
+  await pg.getByText("NON installato").waitFor({ timeout: 5000 }).catch(() => {});
   ok((await pg.getByRole("dialog").innerText()).includes("NON installato"), "file non valido: avvisa");
   await pg.getByRole("button", { name: "Più tardi" }).click();
+  await pg.getByRole("dialog").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   ok((await pg.getByRole("dialog").count()) === 0, "si puo' rimandare");
 
   ok(fuori.length === 0, "nessuna connessione verso altri siti: " + fuori.join(" "));
