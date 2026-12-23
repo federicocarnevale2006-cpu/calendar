@@ -19,11 +19,14 @@ export default function (ok: (c: unknown, n: string) => void) {
   ok(RICETTE.every((r) => !r.ing.some((x) => x.n.startsWith("Riso")) || r.frigo <= 1), "riso: al massimo 1 giorno in frigo");
   ok(RICETTE.every((r) => r.ing.length > 1 && r.passi.length > 1), "ricette complete");
   ok(Object.keys(FOTO).every((id) => perId(id)), "ogni foto ha la sua ricetta");
+  const prive = RICETTE.filter((r) => !(r.id in FOTO)).map((r) => r.id);
+  ok(!prive.length, "ogni ricetta ha la sua foto, mancano: " + prive.join(" "));
+  ok(RICETTE.every((r) => !r.ing.some((x) => /^Pomodor/i.test(x.n))), "niente pomodori crudi: solo passata");
   const conTag = (t: string, parole: RegExp) => RICETTE.filter((r) => r.ing.some((x) => parole.test(x.n))).every((r) => r.tag.includes(t as never));
-  ok(conTag("latte", /Latte|Burro|Parmigiano|Mozzarella|Pecorino|Formaggio|Yogurt/), "esclusioni: latte");
+  ok(conTag("latte", /Latte|Burro|Parmigiano|Mozzarella|Pecorino|Formaggio|Yogurt|Ricotta/), "esclusioni: latte");
   ok(conTag("uova", /Uova|Tuorli/), "esclusioni: uova");
   ok(conTag("maiale", /Prosciutto|Guanciale|maiale/), "esclusioni: maiale");
-  ok(conTag("cipolla", /Cipolla/) && conTag("pomodoro", /pomodoro/) && conTag("glutine", /^(Pasta|Pane|Farina|Farro|Orzo|Cous|Piadina|Spaghetti|Trofie|Sfoglia|Panini|Pangrattato|Gnocchi)/), "esclusioni: cipolla, pomodoro, glutine");
+  ok(conTag("cipolla", /Cipolla/) && conTag("pomodoro", /pomodoro/) && conTag("glutine", /^(Pasta|Pane|Farina|Farro|Orzo|Cous|Piadina|Spaghetti|Trofie|Sfoglia|Panini|Pangrattato|Gnocchi|Tagliatelle|Cannelloni|Bucatini)/), "esclusioni: cipolla, pomodoro, glutine");
 
   // menu
   const giorni = Array.from({ length: 7 }, (_, n) => piu("2026-12-28", n));

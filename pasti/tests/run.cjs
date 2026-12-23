@@ -10,6 +10,9 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   const out = path.join(os.tmpdir(), "pasti-logica.mjs");
   await build({ input: path.join(__dirname, "logica.ts"), output: { file: out, format: "esm" }, logLevel: "warn" });
   (await import("file://" + out)).default(ok);
+  // il file di ogni foto c'e' davvero nell'app compilata
+  const elenco = Object.keys(require("../src/foto.json"));
+  ok(elenco.every((id) => fs.existsSync(path.join(DIST, "foto", id + ".jpg")) && fs.statSync(path.join(DIST, "foto", id + ".jpg")).size > 3000), "file delle foto presenti");
 
   const TIPI = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".jpg": "image/jpeg" };
   const srv = http.createServer((q, r) => {

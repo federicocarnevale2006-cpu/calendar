@@ -1,13 +1,13 @@
 {
  "riso": {
-  "autore": "Nilanjan Sasmal",
-  "licenza": "CC BY-SA 4.0",
-  "file": "Chicken Curry Rice.jpg"
+  "autore": "rovingI",
+  "licenza": "CC BY 2.0",
+  "file": "Chicken Curry (490198749).jpg"
  },
  "pasta": {
-  "autore": "Katrin Gilger",
-  "licenza": "CC BY-SA 2.0",
-  "file": "Pasta, Tomato Sauce, Red Lentils & Sprouts (4368525956).jpg"
+  "autore": "Rosmarie Voegtli",
+  "licenza": "CC BY 2.0",
+  "file": "Find Beauty in the Mundane - Flickr - Rosmarie Voegtli.jpg"
  },
  "frittata": {
   "autore": "Juan Mejuto",
@@ -15,24 +15,24 @@
   "file": "Tortilla de patatas - 2009.jpg"
  },
  "pesce": {
-  "autore": "LordT",
+  "autore": "Benreis",
   "licenza": "CC BY-SA 4.0",
-  "file": "Salmon al horno.jpg"
+  "file": "Brachsenfilet Katoffelsalat Sonne Bischberg.jpg"
  },
  "pollo": {
-  "autore": "Biso",
-  "licenza": "CC BY 3.0",
-  "file": "Roasted chicken and potatoes.JPG"
+  "autore": "Vauia Rex",
+  "licenza": "CC0",
+  "file": "Chicken leg quarter 20260412 145308.jpg"
  },
  "farro": {
-  "autore": "Sarah Stierch",
-  "licenza": "CC0",
-  "file": "Farro salad at Fort Ross.jpg"
+  "autore": "ohbernadine",
+  "licenza": "CC BY-SA 2.0",
+  "file": "Wheatberry salad.jpg"
  },
  "pasta-tonno": {
-  "autore": "Brynn",
-  "licenza": "CC BY-SA 3.0",
-  "file": "Pasta salad closeup.JPG"
+  "autore": "Adry0104",
+  "licenza": "CC BY-SA 4.0",
+  "file": "Spaghetti with tuna.jpg"
  },
  "cous-pollo": {
   "autore": "Ypsilon from Finland",
@@ -40,9 +40,9 @@
   "file": "Chicken couscous in Tangier.jpg"
  },
  "patate-tonno": {
-  "autore": "Geoff Peters",
-  "licenza": "CC BY 2.0",
-  "file": "La Petite Salad Niçoise (3383454011).jpg"
+  "autore": "Gran",
+  "licenza": "CC BY-SA 3.0",
+  "file": "Potatoes and eggs salad.jpg"
  },
  "polpette-tacchino": {
   "autore": "Catherine Mongina",
@@ -55,9 +55,9 @@
   "file": "Homemade fried rice at home.jpg"
  },
  "piadina": {
-  "autore": "Cristian Ungureanu",
-  "licenza": "CC0",
-  "file": "Piadina Sandwich Breakfast with Salad and Tomatoes.jpg"
+  "autore": "Lasagnolo9 (Wikipedia in italiano)",
+  "licenza": "CC BY-SA 4.0",
+  "file": "Piadina prosciutto e Asiago DOP.jpg"
  },
  "gnocchi-pomodoro": {
   "autore": "Davide Zambelli",
@@ -85,9 +85,9 @@
   "file": "Zuni ricotta gnocchi with browned butter and sage.jpg"
  },
  "pizza": {
-  "autore": "Wheeler Cowperthwaite",
-  "licenza": "CC BY 2.0",
-  "file": "Whole wheat pizza - September 2013 07.jpg"
+  "autore": "Mario56",
+  "licenza": "CC BY-SA 3.0",
+  "file": "Margherita Originale.JPG"
  },
  "carbonara": {
   "autore": "Tamorlan",
@@ -105,9 +105,9 @@
   "file": "Polpette Al Sugo - Nanninella.jpg"
  },
  "cotoletta": {
-  "autore": "Ocdp",
-  "licenza": "CC0",
-  "file": "Chicken Cutlet 001.jpg"
+  "autore": "mteson Marcelo Teson",
+  "licenza": "CC BY 2.0",
+  "file": "Milanesa.jpg"
  },
  "parmigiana-patate": {
   "autore": "Stefania Curci",
@@ -132,7 +132,7 @@
  "orata-sale": {
   "autore": "DinaBenedettoFerrandina",
   "licenza": "CC BY-SA 4.0",
-  "file": "Orata al Forno.jpg"
+  "file": "Orata al Forno con Patate.jpg"
  },
  "crepes": {
   "autore": "Ciskje",
@@ -143,5 +143,115 @@
   "autore": "cyclonebill",
   "licenza": "CC BY-SA 2.0",
   "file": "Flickr - cyclonebill - Bresaola.jpg"
+ },
+ "insalatona": {
+  "autore": "Arnaud 25",
+  "licenza": "CC BY-SA 3.0",
+  "file": "Salade lyonnaise.JPG"
+ },
+ "pasta-pomodoro": {
+  "autore": "Catia Giaccherini",
+  "licenza": "CC BY-SA 3.0",
+  "file": "Pasta 10.jpg"
+ },
+ "pasta-fagioli": {
+  "autore": "Spinoziano",
+  "licenza": "CC BY-SA 4.0",
+  "file": "Pasta e fagioli cannellini.jpg"
+ },
+ "zuppa-lenticchie": {
+  "autore": "Whoisjohngalt",
+  "licenza": "CC BY-SA 4.0",
+  "file": "Bowl of lentil soup with green and red lentils.jpg"
+ },
+ "insalata-riso": {
+  "autore": "Karen and Brad Emerson",
+  "licenza": "CC BY 2.0",
+  "file": "Rice salad (3513765313).jpg"
+ },
+ "pollo-limone": {
+  "autore": "Luca Nebuloni",
+  "licenza": "CC BY 2.0",
+  "file": "Chicken breast with lemon sauce (17238222455).jpg"
+ },
+ "omelette": {
+  "autore": "John Freeman",
+  "licenza": "CC BY 2.0",
+  "file": "Ham & Cheddar Omelet (6) (26497671609).jpg"
+ },
+ "torta-salata": {
+  "autore": "Infrogmation of New Orleans",
+  "licenza": "CC BY-SA 4.0",
+  "file": "Bywater Bakery Quiche New Orleans April 2018.jpg"
+ },
+ "merluzzo-sugo": {
+  "autore": "Italy Chronicles Photos",
+  "licenza": "CC BY 2.0",
+  "file": "Baccalà e pomodoro.jpg"
+ },
+ "salsiccia-fagioli": {
+  "autore": "PROPOLI87",
+  "licenza": "CC BY-SA 4.0",
+  "file": "Salsicce con fagioli all'uccelletto - piatto tipico toscano.jpg"
+ },
+ "polpette-tonno": {
+  "autore": "Ser Amantio di Nicolao",
+  "licenza": "CC BY-SA 4.0",
+  "file": "Tod moon goong with shredded carrot garnish and dipping sauce, Rice & Spice.jpg"
+ },
+ "pollo-riso-bianco": {
+  "autore": "Neville Wang",
+  "licenza": "CC BY-SA 4.0",
+  "file": "Chiayi turkey pilaf.jpg"
+ },
+ "tagliatelle-ragu": {
+  "autore": "Alex Sirac",
+  "licenza": "CC BY 4.0",
+  "file": "Tagliatelle al ragù Trattoria Tony.jpg"
+ },
+ "cacciatora": {
+  "autore": "pocketcultures",
+  "licenza": "CC BY 2.0",
+  "file": "Hunter's chicken (2).jpg"
+ },
+ "saltimbocca": {
+  "autore": "Arnaud 25",
+  "licenza": "CC BY-SA 4.0",
+  "file": "Saltimbocca 01.jpg"
+ },
+ "cannelloni": {
+  "autore": "Gerda Arendt",
+  "licenza": "CC BY-SA 4.0",
+  "file": "Baked cannelloni, Rauenthal.jpg"
+ },
+ "amatriciana": {
+  "autore": "stu_spivack",
+  "licenza": "CC BY-SA 2.0",
+  "file": "Bucatini (amatriciana rossa).jpg"
+ },
+ "focaccia": {
+  "autore": "Alessio Sbarbaro (Yoggysot)",
+  "licenza": "CC BY-SA 3.0",
+  "file": "Focacette Crevari 01.jpg"
+ },
+ "vongole": {
+  "autore": "utente Flickr, ritocco di AM",
+  "licenza": "CC BY 2.0",
+  "file": "Spaghetti alle vongole.jpg"
+ },
+ "bastoncini": {
+  "autore": "Superbass",
+  "licenza": "CC BY-SA 3.0",
+  "file": "Fishfinger1.jpg"
+ },
+ "arancini": {
+  "autore": "Gme",
+  "licenza": "Pubblico dominio",
+  "file": "Arancini 002.jpg"
+ },
+ "uova-pomodoro": {
+  "autore": "Andy Li",
+  "licenza": "CC0",
+  "file": "Shakshouka - Jonny's 2026-01-06.jpg"
  }
 }
