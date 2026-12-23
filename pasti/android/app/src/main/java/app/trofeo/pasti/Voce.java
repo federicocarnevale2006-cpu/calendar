@@ -1,7 +1,10 @@
 package app.trofeo.pasti;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
 
 import java.util.Locale;
@@ -14,19 +17,32 @@ import java.util.function.Consumer;
 final class Voce {
     private final Context c;
     private final Consumer<Boolean> esito;
+    private final Consumer<Boolean> parlando;
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private int frase;
     private TextToSpeech tts;
     private boolean pronta;
     private String inAttesa;
 
-    Voce(Context c, Consumer<Boolean> esito) { this.c = c.getApplicationContext(); this.esito = esito; }
+    Voce(Context c, Consumer<Boolean> esito, Consumer<Boolean> parlando) {
+        this.c = c.getApplicationContext(); this.esito = esito; this.parlando = parlando;
+    }
 
     /** Solo dal thread principale. */
     void leggi(String testo) {
         inAttesa = testo;
+        parlando.accept(true);
         if (tts == null) {
             tts = new TextToSpeech(c, stato -> {
                 pronta = stato == TextToSpeech.SUCCESS;
-                if (pronta) parla(); else { esito.accept(false); chiudi(); }
+                if (pronta) {
+                    tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                        @Override public void onStart(String id) {}
+                        @Override public void onDone(String id) { finita(id); }
+                        @Override @SuppressWarnings("deprecation") public void onError(String id) { finita(id); }
+                    });
+                    parla();
+                } else { esito.accept(false); chiudi(); parlando.accept(false); }
             });
         } else if (pronta) parla();
     }
@@ -43,13 +59,19 @@ final class Voce {
         } catch (RuntimeException ignored) { /* motore vocale difettoso: niente lettura */ }
         boolean ok = scelta != null && tts.setVoice(scelta) == TextToSpeech.SUCCESS;
         esito.accept(ok);
-        if (ok) tts.speak(inAttesa, TextToSpeech.QUEUE_FLUSH, null, "passo");
+        if (!ok || tts.speak(inAttesa, TextToSpeech.QUEUE_FLUSH, null, "f" + (++frase)) != TextToSpeech.SUCCESS) parlando.accept(false);
         inAttesa = null;
     }
 
     void taci() {
         inAttesa = null;
         if (tts != null) tts.stop();
+        parlando.accept(false);
+    }
+
+    /** Arriva da un thread della sintesi; conta solo la fine dell'ultima frase chiesta. */
+    private void finita(String id) {
+        h.post(() -> { if (("f" + frase).equals(id)) parlando.accept(false); });
     }
 
     void chiudi() {

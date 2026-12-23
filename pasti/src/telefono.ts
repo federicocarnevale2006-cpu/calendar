@@ -2,8 +2,8 @@
 import { signal } from "@preact/signals";
 import { RICETTE } from "./edizione";
 
-interface Ponte { condividi(testo: string): void; promemoria(elenco: string): void; notificheOk(): boolean; chiediNotifiche(): void; schermoAcceso(si: boolean): void; timer(id: number, fine: number, nome: string): void; annullaTimer(id: number): void; leggi(testo: string): void; taci(): void }
-const w = window as unknown as { Telefono?: Ponte; __notifiche?: (ok: boolean) => void; __voce?: (ok: boolean) => void };
+interface Ponte { condividi(testo: string): void; promemoria(elenco: string): void; notificheOk(): boolean; chiediNotifiche(): void; schermoAcceso(si: boolean): void; timer(id: number, fine: number, nome: string): void; annullaTimer(id: number): void; leggi(testo: string): void; taci(): void; ascolta(si: boolean): void }
+const w = window as unknown as { Telefono?: Ponte; __notifiche?: (ok: boolean) => void; __voce?: (ok: boolean) => void; __ascolto?: (s: string) => void; __sentito?: (s: string) => void };
 export const notificheOk = signal(w.Telefono ? w.Telefono.notificheOk() : true);
 w.__notifiche = (ok) => { notificheOk.value = ok; };
 export const rileggiPermesso = () => { if (w.Telefono) notificheOk.value = w.Telefono.notificheOk(); };
@@ -49,4 +49,14 @@ export function leggi(testo: string) {
 export function taci() {
   if (w.Telefono) w.Telefono.taci();
   else (window as unknown as { speechSynthesis?: SpeechSynthesis }).speechSynthesis?.cancel();
+}
+/** Comandi a voce: solo Android (edizione normale), con il riconoscimento del telefono che non usa la rete. */
+export const ascoltoPossibile = !RICETTE && !!w.Telefono;
+export const statoAscolto = signal("");            // "", "ascolto", "permesso", "manca", "lingua", "errore"
+w.__ascolto = (s) => { statoAscolto.value = s; };
+export function ascolta(sentito: (frasi: string[]) => void): () => void {
+  if (!ascoltoPossibile) return () => {};
+  w.__sentito = (s) => sentito(String(s).split("\n"));
+  w.Telefono?.ascolta(true);
+  return () => { w.__sentito = undefined; statoAscolto.value = ""; w.Telefono?.ascolta(false); };
 }

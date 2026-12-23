@@ -6,6 +6,7 @@ import { promemoria } from "../src/promemoria";
 import { tempi, restano, passiCucina } from "../src/cucina";
 import { metti, mangia, togli, daGiorni, porzioni } from "../src/freezer";
 import { cosaCucino, scelte, nomeBase } from "../src/dispensa";
+import { comando } from "../src/comandi";
 import FOTO from "../src/foto.json";
 
 export default function (ok: (c: unknown, n: string) => void) {
@@ -161,5 +162,13 @@ export default function (ok: (c: unknown, n: string) => void) {
   ok(cosaCucino(RICETTE, [], []).length === 0, "dispensa: senza scelta niente");
   const tr = cosaCucino(RICETTE, ["Pasta", "Tonno sott'olio sgocciolato", "Mozzarella"], []);
   ok(tr[0].r.id === "pasta-tonno" && tr[0].manca.length === 0 && tr.every((x) => x.manca.length <= 3) && tr.every((x, i) => !i || x.manca.length >= tr[i - 1].manca.length), "dispensa: prima quelle complete");
-}
 
+  // comandi a voce
+  const c = (s: string) => JSON.stringify(comando(s));
+  const e = (x: unknown) => JSON.stringify(x);
+  ok(["avanti", "Vai avanti", "prossimo passo"].every((s) => c(s) === e({ t: "avanti" })) && c("torna indietro") === e({ t: "indietro" }) && ["rileggi", "Ripeti", "leggi di nuovo"].every((s) => c(s) === e({ t: "rileggi" })), "voce: avanti, indietro, rileggi");
+  ok(c("timer 5 minuti") === e({ t: "timer", min: 5 }) && c("metti un timer di dieci minuti") === e({ t: "timer", min: 10 }) && c("timer ventotto minuti") === e({ t: "timer", min: 28 }) && c("un minuto") === e({ t: "timer", min: 1 }), "voce: timer con i minuti");
+  ok(c("timer mezz'ora") === e({ t: "timer", min: 30 }) && c("timer un quarto d'ora") === e({ t: "timer", min: 15 }) && c("timer 1 ora e mezza") === e({ t: "timer", min: 90 }) && c("metti un timer") === e({ t: "timer" }), "voce: ore e timer del passo");
+  ok(c("ferma il timer") === e({ t: "ferma", tutti: false }) && c("stop") === e({ t: "ferma", tutti: false }) && c("ferma tutti i timer") === e({ t: "ferma", tutti: true }), "voce: ferma");
+  ok(comando("domani dobbiamo andare avanti con quella cosa del lavoro") === null && comando("che buon profumo") === null && comando("") === null && comando("timer 900 minuti") === null, "voce: chiacchiere ignorate");
+}

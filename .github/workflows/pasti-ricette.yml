@@ -60,7 +60,7 @@ jobs:
           AAPT=$(ls $ANDROID_HOME/build-tools/*/aapt2 | sort -V | tail -1)
           $AAPT dump permissions PastiRicette.apk | tee perm.txt
           grep -q "^package: app.trofeo.pasti.ricette$" perm.txt || { echo "::error::Nome dell'app sbagliato"; exit 1; }
-          for p in INTERNET REQUEST_INSTALL_PACKAGES POST_NOTIFICATIONS RECEIVE_BOOT_COMPLETED USE_EXACT_ALARM SCHEDULE_EXACT_ALARM; do
+          for p in INTERNET REQUEST_INSTALL_PACKAGES POST_NOTIFICATIONS RECEIVE_BOOT_COMPLETED USE_EXACT_ALARM SCHEDULE_EXACT_ALARM RECORD_AUDIO; do
             if grep -q "android.permission.$p" perm.txt; then echo "::error::Permesso non ammesso: $p"; exit 1; fi
           done
           # nel codice non c'e' nessun indirizzo di server

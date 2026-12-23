@@ -15,8 +15,15 @@ public final class Telefono {
     private final Activity app;
 
     private final Voce voce;
+    private final Ascolto ascolto;
 
-    Telefono(Activity app, Voce voce) { this.app = app; this.voce = voce; }
+    Telefono(Activity app, Voce voce, Ascolto ascolto) { this.app = app; this.voce = voce; this.ascolto = ascolto; }
+
+    /** Comandi a voce in cucina: nell'edizione «Ricette» non esistono. */
+    @JavascriptInterface
+    public void ascolta(boolean si) {
+        if (!app.getResources().getBoolean(R.bool.solo_ricette)) app.runOnUiThread(() -> ascolto.ascolta(si));
+    }
 
     @JavascriptInterface
     public void timer(int id, double fine, String nome) { TimerCucina.programma(app.getApplicationContext(), id, (long) fine, nome); }

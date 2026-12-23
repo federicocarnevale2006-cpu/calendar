@@ -9,7 +9,11 @@ function salvati(): Timer[] {
 }
 export const timers = signal<Timer[]>(salvati());
 const ora = signal(Date.now());
-let giro = 0, audio: AudioContext | undefined;
+let giro = 0, audio: AudioContext | undefined, tocchi = 0, rado = false;
+/** Mentre il telefono ascolta i comandi, l'allarme suona ogni 4 secondi: cosi' si riesce a dire «ferma». */
+export const suonaRado = (si: boolean) => { rado = si; };
+/** L'audio si puo' accendere solo mentre si tocca un tasto: lo si prepara al primo tocco, per i timer avviati a voce. */
+export function preparaAudio() { try { audio = audio || new AudioContext(); void audio.resume(); } catch { /* senza suono: restano vibrazione e scritta */ } }
 
 function cambia(l: Timer[]) {
   timers.value = l;
@@ -28,11 +32,10 @@ function suona() {
 }
 function tic() {
   ora.value = Date.now();
-  if (timers.value.some((t) => t.fine <= ora.value)) suona();
+  if (timers.value.some((t) => t.fine <= ora.value) && (!rado || tocchi++ % 4 === 0)) suona();
 }
 export function avvia(nome: string, minuti: number) {
-  // l'audio si puo' accendere solo mentre si tocca un tasto
-  try { audio = audio || new AudioContext(); void audio.resume(); } catch { /* senza suono: restano vibrazione e scritta */ }
+  preparaAudio();
   ora.value = Date.now();
   const t = { id: (timers.value.reduce((m, x) => Math.max(m, x.id), Math.floor(ora.value / 1000) % 1000000000)) + 1, nome, fine: ora.value + minuti * 60000 };
   cambia([...timers.value, t]);

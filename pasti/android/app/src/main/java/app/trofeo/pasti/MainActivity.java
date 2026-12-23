@@ -15,12 +15,15 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.webkit.WebViewAssetLoader;
 
+import org.json.JSONObject;
+
 /** Mostra le schermate contenute nell'APK. Nessuna pagina esterna si puo' aprire qui dentro. */
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private WebView web;
     private Aggiornamento aggiornamento;
     private Voce voce;
+    private Ascolto ascolto;
     /** Pasti e' davanti: il timer lo suona la pagina, non serve la notifica. */
     static volatile boolean davanti;
 
@@ -53,8 +56,11 @@ public class MainActivity extends Activity {
         aggiornamento = new Aggiornamento(this, web);
         // edizione «Ricette»: nessun collegamento per scaricare o installare aggiornamenti
         if (!getResources().getBoolean(R.bool.solo_ricette)) web.addJavascriptInterface(aggiornamento, "Aggiorna");
-        voce = new Voce(this, ok -> runOnUiThread(() -> web.evaluateJavascript("window.__voce&&window.__voce(" + ok + ")", null)));
-        web.addJavascriptInterface(new Telefono(this, voce), "Telefono");
+        ascolto = new Ascolto(this,
+                stato -> pagina("window.__ascolto&&window.__ascolto(" + JSONObject.quote(stato) + ")"),
+                frasi -> pagina("window.__sentito&&window.__sentito(" + JSONObject.quote(frasi) + ")"));
+        voce = new Voce(this, ok -> pagina("window.__voce&&window.__voce(" + ok + ")"), ascolto::sospendi);
+        web.addJavascriptInterface(new Telefono(this, voce, ascolto), "Telefono");
 
         // Android 15 disegna sotto le barre di sistema: si lascia lo spazio (anche per la tastiera)
         FrameLayout root = new FrameLayout(this);
@@ -69,6 +75,8 @@ public class MainActivity extends Activity {
         web.loadUrl("https://" + HOST + "/index.html");
     }
 
+    private void pagina(String js) { runOnUiThread(() -> web.evaluateJavascript(js, null)); }
+
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
@@ -78,6 +86,7 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int richiesta, String[] permessi, int[] esiti) {
         super.onRequestPermissionsResult(richiesta, permessi, esiti);
+        if (richiesta == Ascolto.RICHIESTA) ascolto.permesso(esiti.length > 0 && esiti[0] == android.content.pm.PackageManager.PERMISSION_GRANTED);
         if (richiesta == Telefono.RICHIESTA) {
             boolean ok = esiti.length > 0 && esiti[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
             web.evaluateJavascript("window.__notifiche&&window.__notifiche(" + ok + ")", null);
@@ -88,6 +97,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         aggiornamento.chiudi();
         voce.chiudi();
+        ascolto.chiudi();
         super.onDestroy();
     }
 
@@ -95,6 +105,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         davanti = false;
         voce.taci();
+        ascolto.pausa(true);
         web.onPause();
         super.onPause();
     }
@@ -103,6 +114,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         davanti = true;
+        ascolto.pausa(false);
         web.onResume();
     }
 }

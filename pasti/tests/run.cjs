@@ -36,8 +36,8 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   });
   // parte Android finta per l'aggiornamento
   await ctx.addInitScript(() => { window.chiamate = []; window.Aggiorna = { controlla: () => window.chiamate.push("controlla"), installa: () => window.chiamate.push("installa") };
-    window.tel = { condiviso: [], avvisi: [], chiesto: 0, schermo: [], timer: [], annullati: [], letti: [] };
-    window.Telefono = { condividi: (t) => window.tel.condiviso.push(t), promemoria: (e) => window.tel.avvisi.push(e), notificheOk: () => false, chiediNotifiche: () => { window.tel.chiesto++; window.__notifiche(true); }, schermoAcceso: (s) => window.tel.schermo.push(s), timer: (id, fine, nome) => window.tel.timer.push([id, fine, nome]), annullaTimer: (id) => window.tel.annullati.push(id), leggi: (t) => window.tel.letti.push(t), taci: () => {} }; });
+    window.tel = { condiviso: [], avvisi: [], chiesto: 0, schermo: [], timer: [], annullati: [], letti: [], ascolto: [] };
+    window.Telefono = { condividi: (t) => window.tel.condiviso.push(t), promemoria: (e) => window.tel.avvisi.push(e), notificheOk: () => false, chiediNotifiche: () => { window.tel.chiesto++; window.__notifiche(true); }, schermoAcceso: (s) => window.tel.schermo.push(s), timer: (id, fine, nome) => window.tel.timer.push([id, fine, nome]), annullaTimer: (id) => window.tel.annullati.push(id), leggi: (t) => window.tel.letti.push(t), taci: () => {}, ascolta: (s) => { window.tel.ascolto.push(s); if (s) window.__ascolto("ascolto"); } }; });
   const pg = await ctx.newPage();
   pg.on("pageerror", (e) => errori.push(String(e)));
   pg.on("console", (m) => { if (m.type() === "error" && !/status of 400/.test(m.text())) errori.push(m.text()); });
@@ -157,7 +157,24 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   ok(/passo 2 di/i.test(await testo()) && (await pg.locator(".timer").filter({ hasText: "10:00" }).count()) === 1, "il timer resta cambiando passo");
   await pg.waitForFunction(() => window.tel.letti.length >= 3, null, { timeout: 5000 }).catch(() => {});
   ok(await pg.evaluate(() => window.tel.letti.length === 3 && window.tel.letti[2] !== window.tel.letti[1]), "legge da solo il passo nuovo");
+  // comandi a voce (con «Leggi da solo» acceso)
+  await pg.waitForFunction(() => window.tel.ascolto.at(-1) === true, null, { timeout: 5000 }).catch(() => {});
+  ok((await testo()).includes("Ti ascolto"), "con «Leggi da solo» ascolta");
+  const di = async (frase) => { await pg.evaluate((f) => window.__sentito(f), frase); await pg.waitForTimeout(150); };
+  await di("indietro");
+  ok(/passo 1 di/i.test(await testo()), "voce: indietro");
+  await di("bla bla\navanti");
+  ok(/passo 2 di/i.test(await testo()), "voce: avanti (anche dalla seconda ipotesi)");
+  const n = await pg.evaluate(() => window.tel.letti.length);
+  await di("rileggi");
+  ok(await pg.evaluate((n) => window.tel.letti.length === n + 1, n), "voce: rileggi");
+  await di("timer tre minuti");
+  ok((await pg.locator(".timer").filter({ hasText: "3:00" }).count()) === 1 && (await pg.evaluate(() => window.tel.timer.at(-1)[1] - Date.now() === 180000 && window.tel.letti.at(-1).includes("3 minuti"))), "voce: timer");
+  await di("ferma il timer");
+  ok((await pg.locator(".timer").count()) === 1 && (await pg.evaluate(() => window.tel.annullati.at(-1) === window.tel.timer.at(-1)[0])), "voce: ferma l'ultimo timer");
   await pg.getByRole("button", { name: "Leggi da solo" }).click();
+  await pg.waitForFunction(() => window.tel.ascolto.at(-1) === false, null, { timeout: 5000 }).catch(() => {});
+  ok((await pg.evaluate(() => window.tel.ascolto.at(-1) === false && !window.__sentito)) && !(await testo()).includes("Ti ascolto"), "spento «Leggi da solo» non ascolta piu'");
   await pg.evaluate(() => window.__voce(false));
   ok((await testo()).includes("voce italiana"), "senza voce offline: lo dice");
   await pg.evaluate(() => window.__voce(true));
@@ -172,7 +189,7 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   await pg.getByText("Tempo!").waitFor({ timeout: 5000 }).catch(() => {});
   ok((await pg.locator(".timer.finito").count()) === 1, "timer scaduto: avvisa");
   await pg.getByRole("button", { name: "Ferma" }).click();
-  ok((await pg.locator(".timer").count()) === 0 && (await pg.evaluate(() => window.tel.annullati.at(-1) === window.tel.timer.at(-1)[0])), "timer fermato anche nel telefono");
+  ok((await pg.locator(".timer").count()) === 0 && (await pg.evaluate(() => window.tel.annullati.at(-1) === window.tel.timer[0][0])), "timer fermato anche nel telefono");
   await ctx.clock.setFixedTime(mezzogiorno);
   for (let k = 0; k < 30 && !(await pg.getByRole("button", { name: "Chiudi" }).count()); k++) await pg.locator(".avanti .si").click();
   ok((await testo()).includes("Buon appetito"), "cucina: fino in fondo");

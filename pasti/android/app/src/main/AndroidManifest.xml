@@ -9,11 +9,14 @@
     <!-- solo per i timer della cucina -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- il timer della cucina deve suonare in orario anche ad app chiusa -->
+    <!-- comandi a voce in cucina, solo con «Leggi da solo» acceso e solo con il riconoscimento sul telefono -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <!-- per trovare la sintesi vocale del telefono (lettura dei passi, solo voci senza internet) -->
     <queries>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
     </queries>
     <application
         android:allowBackup="false"
