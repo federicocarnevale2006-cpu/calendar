@@ -4,6 +4,7 @@ import type { Tag } from "./recipes";
 import type { Piano } from "./plan";
 import type { Fasce } from "./shifts";
 import { RICETTE } from "./edizione";
+import type { Congelato } from "./freezer";
 import { CASA_INIZIALE, Spunta, Aggiunta } from "./spesa";
 
 export const SUPABASE_URL = "https://ittsmkvywqnoqyugfckh.supabase.co";
@@ -31,6 +32,9 @@ export const primaSpesa = salvato<number>("spesa-prima", 0);
 export const avvisi = salvato<{ on: boolean; ora: number }>("avvisi", { on: false, ora: 20 });
 export const aggiornato = salvato<number>("aggiornato", 0);
 export const errore = signal("");
+
+export const freezer = salvato<Congelato[]>("freezer", []);
+export const dispensa = salvato<string[]>("dispensa", []);
 
 export const CHIAVE_OK = /^tl_[0-9a-f]{48}$/;
 

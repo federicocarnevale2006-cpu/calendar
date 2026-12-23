@@ -1,8 +1,9 @@
 // Le due cose che fa la parte Android: condividere un testo (solo quando tocchi il tasto) e i promemoria.
 import { signal } from "@preact/signals";
+import { RICETTE } from "./edizione";
 
-interface Ponte { condividi(testo: string): void; promemoria(elenco: string): void; notificheOk(): boolean; chiediNotifiche(): void; schermoAcceso(si: boolean): void }
-const w = window as unknown as { Telefono?: Ponte; __notifiche?: (ok: boolean) => void };
+interface Ponte { condividi(testo: string): void; promemoria(elenco: string): void; notificheOk(): boolean; chiediNotifiche(): void; schermoAcceso(si: boolean): void; timer(id: number, fine: number, nome: string): void; annullaTimer(id: number): void; leggi(testo: string): void; taci(): void }
+const w = window as unknown as { Telefono?: Ponte; __notifiche?: (ok: boolean) => void; __voce?: (ok: boolean) => void };
 export const notificheOk = signal(w.Telefono ? w.Telefono.notificheOk() : true);
 w.__notifiche = (ok) => { notificheOk.value = ok; };
 export const rileggiPermesso = () => { if (w.Telefono) notificheOk.value = w.Telefono.notificheOk(); };
@@ -29,4 +30,23 @@ export function schermoAcceso(): () => void {
   document.addEventListener("visibilitychange", torna);
   void chiedi();
   return () => { finito = true; document.removeEventListener("visibilitychange", torna); void blocco?.release(); };
+}
+// timer che avvisano anche ad app chiusa: solo Android, non nell'edizione «Ricette» (che non ha notifiche)
+export const timerFuori = !RICETTE && !!w.Telefono;
+export const programmaTimer = (id: number, fine: number, nome: string) => { if (timerFuori) w.Telefono?.timer(id, fine, nome); };
+export const annullaTimer = (id: number) => { if (timerFuori) w.Telefono?.annullaTimer(id); };
+/** Lettura ad alta voce: solo voci italiane che funzionano sul telefono, senza internet. */
+export const voceOk = signal(true);
+w.__voce = (ok) => { voceOk.value = ok; };
+export function leggi(testo: string) {
+  if (w.Telefono) { w.Telefono.leggi(testo); return; }
+  const s = (window as unknown as { speechSynthesis?: SpeechSynthesis }).speechSynthesis;
+  const voce = s?.getVoices().find((v) => v.lang.toLowerCase().startsWith("it") && v.localService);
+  if (!s || !voce) { voceOk.value = false; return; }
+  voceOk.value = true; s.cancel();
+  const u = new SpeechSynthesisUtterance(testo); u.voice = voce; u.lang = voce.lang; s.speak(u);
+}
+export function taci() {
+  if (w.Telefono) w.Telefono.taci();
+  else (window as unknown as { speechSynthesis?: SpeechSynthesis }).speechSynthesis?.cancel();
 }

@@ -20,6 +20,9 @@ public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private WebView web;
     private Aggiornamento aggiornamento;
+    private Voce voce;
+    /** Pasti e' davanti: il timer lo suona la pagina, non serve la notifica. */
+    static volatile boolean davanti;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -50,7 +53,8 @@ public class MainActivity extends Activity {
         aggiornamento = new Aggiornamento(this, web);
         // edizione «Ricette»: nessun collegamento per scaricare o installare aggiornamenti
         if (!getResources().getBoolean(R.bool.solo_ricette)) web.addJavascriptInterface(aggiornamento, "Aggiorna");
-        web.addJavascriptInterface(new Telefono(this), "Telefono");
+        voce = new Voce(this, ok -> runOnUiThread(() -> web.evaluateJavascript("window.__voce&&window.__voce(" + ok + ")", null)));
+        web.addJavascriptInterface(new Telefono(this, voce), "Telefono");
 
         // Android 15 disegna sotto le barre di sistema: si lascia lo spazio (anche per la tastiera)
         FrameLayout root = new FrameLayout(this);
@@ -83,11 +87,14 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         aggiornamento.chiudi();
+        voce.chiudi();
         super.onDestroy();
     }
 
     @Override
     protected void onPause() {
+        davanti = false;
+        voce.taci();
         web.onPause();
         super.onPause();
     }
@@ -95,6 +102,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        davanti = true;
         web.onResume();
     }
 }

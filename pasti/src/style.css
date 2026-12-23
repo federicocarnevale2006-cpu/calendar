@@ -46,3 +46,4 @@ textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px;border-radiu
 .timers{position:sticky;top:8px;z-index:1;display:flex;flex-direction:column;gap:6px}
 .timer{display:flex;align-items:center;gap:10px;background:#17241d;color:#fff;border-radius:12px;padding:6px 14px}.timer small{color:#d5e2da}.timer b{display:inline;font-size:22px;font-variant-numeric:tabular-nums}.timer button{font-weight:700}
 .timer.finito{background:#a3360f}
+.ghiaccio .filtri{margin-top:8px}.chip button{min-height:44px}

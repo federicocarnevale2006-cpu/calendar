@@ -24,4 +24,16 @@ public class ElencoTest {
         for (int n = 1; n <= 30; n++) tante.append(ORA + n).append("\tx\n");
         assertEquals(Elenco.MAX, Elenco.leggi(tante.toString(), ORA).size());
     }
+
+    @Test
+    public void timer() {
+        long a = 1_000_000L;
+        org.junit.Assert.assertTrue(Elenco.timerOk(1, a + 60_000, a, "Riso, passo 2"));
+        org.junit.Assert.assertTrue(Elenco.timerOk(2, a + 4L * 3600 * 1000, a, "Impasto"));
+        org.junit.Assert.assertFalse(Elenco.timerOk(0, a + 60_000, a, "x"));
+        org.junit.Assert.assertFalse(Elenco.timerOk(1, a - 1, a, "x"));
+        org.junit.Assert.assertFalse(Elenco.timerOk(1, a + 5L * 3600 * 1000, a, "x"));
+        org.junit.Assert.assertFalse(Elenco.timerOk(1, a + 60_000, a, "due\nrighe"));
+        org.junit.Assert.assertFalse(Elenco.timerOk(1, a + 60_000, a, null));
+    }
 }

@@ -14,7 +14,24 @@ public final class Telefono {
     static final int RICHIESTA = 7;
     private final Activity app;
 
-    Telefono(Activity app) { this.app = app; }
+    private final Voce voce;
+
+    Telefono(Activity app, Voce voce) { this.app = app; this.voce = voce; }
+
+    @JavascriptInterface
+    public void timer(int id, double fine, String nome) { TimerCucina.programma(app.getApplicationContext(), id, (long) fine, nome); }
+
+    @JavascriptInterface
+    public void annullaTimer(int id) { if (id > 0) TimerCucina.annulla(app.getApplicationContext(), id); }
+
+    @JavascriptInterface
+    public void leggi(String testo) {
+        if (testo == null || testo.isEmpty() || testo.length() > 3000) return;
+        app.runOnUiThread(() -> voce.leggi(testo));
+    }
+
+    @JavascriptInterface
+    public void taci() { app.runOnUiThread(voce::taci); }
 
     /** Apre il menu «Condividi» di Android: scegli tu a chi mandare il testo, l'app non manda niente da sola. */
     @JavascriptInterface

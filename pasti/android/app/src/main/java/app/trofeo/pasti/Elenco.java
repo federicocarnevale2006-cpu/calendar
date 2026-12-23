@@ -27,5 +27,11 @@ final class Elenco {
         return out;
     }
 
+    /** Un timer della cucina: fino a 4 ore, etichetta corta e senza caratteri strani. */
+    static boolean timerOk(int id, long fine, long adesso, String nome) {
+        return id > 0 && fine > adesso && fine - adesso <= 4L * 3600 * 1000 + 60_000
+                && nome != null && !nome.isEmpty() && nome.length() <= 120 && !nome.matches(".*\\p{Cntrl}.*");
+    }
+
     private Elenco() {}
 }

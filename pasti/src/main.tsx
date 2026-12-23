@@ -8,15 +8,18 @@ import { completa, cambia, perId, permesse, spesa, quantita, avanzo, doppio, dop
 import { presa, negozio, testoLista } from "./spesa";
 import { promemoria } from "./promemoria";
 import { condividi, mandaPromemoria, chiediNotifiche, notificheOk, rileggiPermesso } from "./telefono";
-import { persone, esclusi, chiave, piano, turni, errore, leggiTurni, CHIAVE_OK, spunte, casa, aggiunte, giorniSpesa, preferiti, avvisi, voti, Voto, primaSpesa } from "./store";
+import { persone, esclusi, chiave, piano, turni, errore, leggiTurni, CHIAVE_OK, spunte, casa, aggiunte, giorniSpesa, preferiti, avvisi, voti, Voto, primaSpesa, freezer } from "./store";
 import FOTO from "./foto.json";
 import { RICETTE, WEB } from "./edizione";
 import { agg, rimandato, controllaAggiornamento, installa, TESTO } from "./aggiorna";
 import { Cucina } from "./Cucina";
 import { Timers } from "./timer";
+import { Freezer } from "./Freezer";
+import { Dispensa } from "./Dispensa";
+import { metti as gela, porzioni as quante } from "./freezer";
 import "./style.css";
 
-type Vista = { t: "oggi" | "settimana" | "ricette" | "spesa" | "opzioni" | "crediti" } | { t: "ricetta"; id: string; n?: number } | { t: "idea" } | { t: "cucino" } | { t: "cucina"; id: string; n: number };
+type Vista = { t: "oggi" | "settimana" | "ricette" | "spesa" | "opzioni" | "crediti" } | { t: "ricetta"; id: string; n?: number } | { t: "idea" } | { t: "cucino" } | { t: "cucina"; id: string; n: number } | { t: "freezer" } | { t: "dispensa" };
 const vista = signal<Vista>({ t: "oggi" });
 const apri = (v: Vista) => { history.pushState(v, ""); vista.value = v; scrollTo(0, 0); };
 const scheda = (v: Vista) => { history.replaceState(v, ""); vista.value = v; scrollTo(0, 0); };
@@ -102,6 +105,7 @@ function Settimana() {
     <>
       <header><small>I prossimi 7 giorni</small><h1>Settimana</h1></header>
       {!RICETTE && <button class="idea" onClick={() => apri({ t: "cucino" })}><b>Cucino una volta</b><small>Cucini un giorno per tutta la settimana dopo ›</small></button>}
+      <button class="idea" onClick={() => apri({ t: "freezer" })}><b>Nel freezer</b><small>{quante(freezer.value) ? `${quante(freezer.value)} ${quante(freezer.value) === 1 ? "porzione" : "porzioni"} ›` : "Niente per ora ›"}</small></button>
       {giorni().map((d) => {
         const g = turno(d);
         return (
@@ -193,6 +197,7 @@ function Ricette() {
   return (
     <>
       <header><small>{l.length} ricette</small><h1>Ricette</h1></header>
+      <button class="idea" onClick={() => apri({ t: "dispensa" })}><b>Cucina con quello che ho</b><small>Scegli gli ingredienti ›</small></button>
       <button class="idea" onClick={() => apri({ t: "idea" })}><b>Non ho idee</b><small>Scegli tu per me, con calma ›</small></button>
       <div class="filtri">{([["tutte", "Tutte"], ["lavoro", "Da lavoro"], ["libero", "Libero"], ["preferiti", "♥"]] as const).map(([k, t]) => <button class={filtro.value === k ? "on" : ""} aria-label={k === "preferiti" ? "Preferiti" : undefined} onClick={() => { filtro.value = k; }}>{t}</button>)}</div>
       <input type="search" placeholder="Cerca piatto o ingrediente" value={cerca} onInput={(e) => setCerca((e.target as HTMLInputElement).value)} />
@@ -231,7 +236,7 @@ function ComeVenuto({ r }: { r: Ricetta }) {
 function Scheda({ id, porzioni }: { id: string; porzioni?: number }) {
   const r = perId(id);
   const [n, setN] = useState(porzioni || persone.value);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useState(""), [gelo, setGelo] = useState("");
   if (!r) return <Indietro />;
   const c = CONTORNI[r.contorno];
   const metti = (q: Quale) => {
@@ -254,6 +259,10 @@ function Scheda({ id, porzioni }: { id: string; porzioni?: number }) {
         {c && <><h3>Per il contorno: {r.contorno}</h3><ul>{c.ing.map((x) => <li>{x.n}, {x.q ? quantita(x.q * n, x.u) : "q.b."}</li>)}</ul></>}
       </div>
       <div class="carta"><h3>Come si fa, passo per passo</h3><ol class="passi">{r.passi.map((p) => <li>{p}</li>)}</ol>{c && <><h3>Il contorno</h3><p>{c.passi}</p></>}</div>
+      {r.freezer && <div class="carta"><h3>Freezer</h3>
+        <button class="leggero" onClick={() => { freezer.value = gela(freezer.value, r.id, n, oggi.value); setMsg(""); setGelo(`Segnate ${n} ${n === 1 ? "porzione" : "porzioni"} nel freezer.`); }}>Metti nel freezer {n} {n === 1 ? "porzione" : "porzioni"}</button>
+        {gelo && <p class="nota">{gelo} <button class="link" onClick={() => apri({ t: "freezer" })}>Vedi il freezer ›</button></p>}
+      </div>}
       <ComeVenuto r={r} />
       {r.lavoro && <div class="turno"><small>Al lavoro</small><span>{r.scalda}</span></div>}
       <div class="carta"><h3>Mettilo oggi</h3><div class="filtri"><button onClick={() => metti("pranzo")}>A pranzo</button><button onClick={() => metti("cena")}>A cena</button></div>{msg && <p class="nota">{msg}</p>}</div>
@@ -398,6 +407,8 @@ function App() {
         {v.t === "idea" && <Idea />}
         {v.t === "ricetta" && <Scheda key={v.id} id={v.id} porzioni={v.n} />}
         {v.t === "cucino" && <Cucino />}
+        {v.t === "freezer" && <Freezer foto={foto} apri={(id) => apri({ t: "ricetta", id })} />}
+        {v.t === "dispensa" && <Dispensa foto={foto} apri={(id) => apri({ t: "ricetta", id })} />}
       </main>
       <Aggiornamento />
       {v.t !== "cucina" && <nav>{([["oggi", "Oggi"], ["settimana", "Settimana"], ["ricette", "Ricette"], ["spesa", "Spesa"]] as const).map(([t, n]) => <button class={v.t === t ? "on" : ""} onClick={() => scheda({ t })}>{n}</button>)}</nav>}
@@ -406,7 +417,7 @@ function App() {
 }
 
 // i promemoria seguono da soli il menu, i turni e le Opzioni
-effect(() => { mandaPromemoria(!RICETTE && (avvisi.value.on || primaSpesa.value) ? promemoria(piano.value, giorni(), avvisi.value.ora, Date.now(), avvisi.value.on, primaSpesa.value) : ""); });
+effect(() => { mandaPromemoria(!RICETTE && (avvisi.value.on || primaSpesa.value) ? promemoria(piano.value, giorni(), avvisi.value.ora, Date.now(), avvisi.value.on, primaSpesa.value, freezer.value.map((x) => ({ nome: perId(x.id)?.nome || "un piatto", il: x.il }))) : ""); });
 
 // versione web per iPhone: si salva sul telefono per funzionare anche senza rete
 if (WEB && "serviceWorker" in navigator && location.protocol === "https:" || WEB && location.hostname === "localhost") void navigator.serviceWorker.register("./sw.js").catch(() => { /* senza: funziona comunque, ma solo in linea */ });

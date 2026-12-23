@@ -4,6 +4,8 @@ import { completa, cambia, perId, permesse, spesa, quantita, doppio, doppioDi, a
 import { presa, negozio, testoLista } from "../src/spesa";
 import { promemoria } from "../src/promemoria";
 import { tempi, restano, passiCucina } from "../src/cucina";
+import { metti, mangia, togli, daGiorni, porzioni } from "../src/freezer";
+import { cosaCucino, scelte, nomeBase } from "../src/dispensa";
 import FOTO from "../src/foto.json";
 
 export default function (ok: (c: unknown, n: string) => void) {
@@ -140,4 +142,24 @@ export default function (ok: (c: unknown, n: string) => void) {
   ok(t("Metti in frigo entro 2 ore.") === "" && t("Taglia a cubetti di 2 cm e scalda il forno a 200°.") === "" && t("salta 3 orate") === "", "timer: solo i tempi di cottura");
   ok(restano(65_000, 0) === "1:05" && restano(3_720_000, 0) === "1:02:00" && restano(0, 5000) === "0:00", "timer: conto alla rovescia");
   ok(RICETTE.every((r) => { const p = passiCucina(r); return p.length >= r.passi.length && p.every((x) => x.length > 3 && tempi(x).every((m) => m >= 1 && m <= 240)); }), "cucina: passi e tempi di tutte le ricette");
+
+  // freezer
+  let gelo = metti(metti([], "pasta", 3, "2026-01-01"), "pasta", 2, "2026-01-01");
+  ok(gelo.length === 1 && gelo[0].n === 5 && porzioni(gelo) === 5, "freezer: stesso piatto stesso giorno si somma");
+  gelo = metti(gelo, "riso", 1, "2026-01-02");
+  ok(gelo.length === 2 && gelo[0].k !== gelo[1].k && mangia(gelo, gelo[1].k).length === 1 && mangia(gelo, gelo[0].k)[0].n === 4 && togli(gelo, gelo[0].k).length === 1, "freezer: mangia e togli");
+  ok(metti(gelo, "riso", 0, "2026-01-02") === gelo && daGiorni("2026-01-01", "2026-03-30") === 88, "freezer: niente porzioni a zero, giorni giusti");
+  const il75 = new Date(`${piu("2026-01-01", 75)}T20:00:00`).getTime();
+  const gp = promemoria({}, [], 20, il75 - 3600000, false, 0, [{ nome: "Pasta", il: "2026-01-01" }, { nome: "Riso", il: "2026-01-01" }]);
+  ok(gp === `${il75}\tNel freezer da 75 giorni: Pasta, Riso. Da mangiare presto.`, "freezer: avviso unico dopo 75 giorni");
+  ok(promemoria({}, [], 20, il75 - 40 * 86400000, false, 0, [{ nome: "Pasta", il: "2026-01-01" }]) === "" && promemoria({}, [], 20, il75 + 1, false, 0, [{ nome: "Pasta", il: "2026-01-01" }]) === "", "freezer: niente avvisi lontani o passati");
+
+  // cucina con quello che ho
+  ok(nomeBase("Spaghetti") === "Pasta" && nomeBase("Uova") === "Uova", "dispensa: nomi uguali");
+  const gruppi = scelte(RICETTE).flatMap((x) => x[1]);
+  ok(gruppi.includes("Pasta") && !gruppi.includes("Spaghetti") && !gruppi.includes("Sale") && new Set(gruppi).size === gruppi.length, "dispensa: scelte senza doppioni");
+  ok(cosaCucino(RICETTE, [], []).length === 0, "dispensa: senza scelta niente");
+  const tr = cosaCucino(RICETTE, ["Pasta", "Tonno sott'olio sgocciolato", "Mozzarella"], []);
+  ok(tr[0].r.id === "pasta-tonno" && tr[0].manca.length === 0 && tr.every((x) => x.manca.length <= 3) && tr.every((x, i) => !i || x.manca.length >= tr[i - 1].manca.length), "dispensa: prima quelle complete");
 }
+
