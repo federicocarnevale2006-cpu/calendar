@@ -16,10 +16,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: pasti-ricette
-  cancel-in-progress: true
-
 env:
   BUILD_NUMBER: ${{ github.run_number }}
 
@@ -39,7 +35,7 @@ jobs:
           npm install --no-save --no-audit --no-fund playwright@1.63.0
           npx playwright install --with-deps chromium
           npx vite build --config pasti/vite.config.ts
-          TZ=America/Los_Angeles node pasti/tests/run.cjs
+          node pasti/tests/run.cjs
       - name: Compilazione e prove dell'edizione Ricette (se non passano, l'APK non esce)
         run: |
           VITE_RICETTE=1 npx vite build --config pasti/vite.config.ts
@@ -112,7 +108,7 @@ jobs:
           npm install --no-save --no-audit --no-fund playwright@1.63.0
           npx playwright install --with-deps chromium
           npx vite build --config pasti/vite.config.ts
-          TZ=America/Los_Angeles node pasti/tests/run.cjs
+          node pasti/tests/run.cjs
           VITE_RICETTE=1 VITE_WEB=1 npx vite build --config pasti/vite.config.ts
           node pasti/tests/ricette.cjs
           node pasti/tests/web.cjs

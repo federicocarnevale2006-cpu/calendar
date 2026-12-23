@@ -21,6 +21,8 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
     r.writeHead(200, { "Content-Type": TIPI[path.extname(p)] || "application/octet-stream" }); r.end(fs.readFileSync(p));
   }).listen(8795);
   const browser = await chromium.launch(), ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  // le prove non devono dipendere dall'ora in cui girano (i promemoria delle 20:00 sarebbero «gia' passati» dopo le 20): sempre mezzogiorno
+  { const d = new Date(); d.setHours(12, 0, 0, 0); await ctx.clock.setFixedTime(d); }
   const chiave = "tl_" + "a".repeat(48), richieste = [], fuori = [], errori = [];
   const giorno = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   let stato = 200;
