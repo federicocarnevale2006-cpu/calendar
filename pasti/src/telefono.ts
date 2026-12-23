@@ -10,5 +10,7 @@ export const chiediNotifiche = () => w.Telefono?.chiediNotifiche();
 export const mandaPromemoria = (elenco: string) => w.Telefono?.promemoria(elenco);
 export async function condividi(testo: string): Promise<string> {
   if (w.Telefono) { w.Telefono.condividi(testo); return ""; }
+  // iPhone e altri: menu «Condividi» del sistema (sceglie la persona chi tocca il tasto); altrimenti si copia
+  if (typeof navigator.share === "function") { try { await navigator.share({ text: testo }); return ""; } catch (e) { if ((e as Error).name === "AbortError") return ""; } }
   try { await navigator.clipboard.writeText(testo); return "Lista copiata."; } catch { return "Non riesco a condividere."; }
 }

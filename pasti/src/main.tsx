@@ -10,7 +10,7 @@ import { promemoria } from "./promemoria";
 import { condividi, mandaPromemoria, chiediNotifiche, notificheOk, rileggiPermesso } from "./telefono";
 import { persone, esclusi, chiave, piano, turni, errore, leggiTurni, CHIAVE_OK, spunte, casa, aggiunte, giorniSpesa, preferiti, avvisi, voti, Voto, primaSpesa } from "./store";
 import FOTO from "./foto.json";
-import { RICETTE } from "./edizione";
+import { RICETTE, WEB } from "./edizione";
 import { agg, rimandato, controllaAggiornamento, installa, TESTO } from "./aggiorna";
 import "./style.css";
 
@@ -402,5 +402,8 @@ function App() {
 
 // i promemoria seguono da soli il menu, i turni e le Opzioni
 effect(() => { mandaPromemoria(!RICETTE && (avvisi.value.on || primaSpesa.value) ? promemoria(piano.value, giorni(), avvisi.value.ora, Date.now(), avvisi.value.on, primaSpesa.value) : ""); });
+
+// versione web per iPhone: si salva sul telefono per funzionare anche senza rete
+if (WEB && "serviceWorker" in navigator && location.protocol === "https:" || WEB && location.hostname === "localhost") void navigator.serviceWorker.register("./sw.js").catch(() => { /* senza: funziona comunque, ma solo in linea */ });
 
 render(<App />, document.getElementById("app")!);

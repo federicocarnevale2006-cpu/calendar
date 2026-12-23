@@ -1,11 +1,16 @@
 # Pasti «Ricette» (solo Android): l'edizione da condividere. Solo ricette, menu e spesa: niente turni, server, internet
 # ne' aggiornamenti automatici (i nuovi file si mandano a mano). Altro nome interno: si installa accanto alla Pasti normale.
-# Parte a mano (Actions > Pasti Ricette > Run workflow) oppure quando si cambia questo file.
+# Due uscite: l'APK (parte solo a mano: Actions > Pasti Ricette > Run workflow) e la pagina web per iPhone
+# (https://<utente>.github.io/calendar/ricette/), che si ripubblica da sola quando cambia pasti/ e dopo ogni uscita del
+# Calendario (che riscrive il sito e la cancellerebbe).
 name: Pasti Ricette
 on:
   push:
     branches: [main]
-    paths: [".github/workflows/pasti-ricette.yml"]
+    paths: ["pasti/**", ".github/workflows/pasti-ricette.yml"]
+  workflow_run:
+    workflows: ["Compila"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -20,6 +25,7 @@ env:
 
 jobs:
   apk:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -84,3 +90,43 @@ jobs:
           files: |
             PastiRicette.apk
             PastiRicette.sha256
+
+  # pagina web per iPhone: stessa edizione senza turni, server e internet; dopo il primo caricamento funziona anche senza rete
+  web:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    concurrency:
+      group: pasti-web
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { ref: main, persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsc --noEmit -p pasti
+      - name: Prove (se non passano, la pagina non esce)
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+          npx vite build --config pasti/vite.config.ts
+          TZ=America/Los_Angeles node pasti/tests/run.cjs
+          VITE_RICETTE=1 VITE_WEB=1 npx vite build --config pasti/vite.config.ts
+          node pasti/tests/ricette.cjs
+          node pasti/tests/web.cjs
+      - name: Prova con il motore di Safari (solo informativa)
+        continue-on-error: true
+        run: |
+          npx playwright install --with-deps webkit
+          BROWSER=webkit node pasti/tests/ricette.cjs
+          BROWSER=webkit node pasti/tests/web.cjs
+      - uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: pasti/dist
+          destination_dir: ricette
+          keep_files: true
+          force_orphan: false
+          commit_message: "Pasti Ricette (pagina web per iPhone)"

@@ -1,7 +1,7 @@
 // Prove dell'edizione «Ricette» (quella da condividere): senza turni, server, internet e aggiornamenti. Se una non passa, l'APK non esce.
 // Si lancia dopo la compilazione con VITE_RICETTE=1 (pasti/dist).
 const http = require("http"), fs = require("fs"), path = require("path");
-const { chromium } = require("playwright");
+const pw = require("playwright"), chromium = pw[process.env.BROWSER || "chromium"];
 const DIST = path.join(__dirname, "..", "dist");
 let fallite = 0, fatte = 0;
 const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } };
