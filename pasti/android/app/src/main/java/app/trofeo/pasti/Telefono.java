@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Build;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 
 import androidx.core.app.NotificationManagerCompat;
@@ -21,6 +22,15 @@ public final class Telefono {
         if (testo == null || testo.isEmpty() || testo.length() > 8000) return;
         app.runOnUiThread(() -> app.startActivity(Intent.createChooser(
                 new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, testo), "Condividi la spesa")));
+    }
+
+    /** Modalita' cucina: lo schermo resta acceso finche' non si esce. */
+    @JavascriptInterface
+    public void schermoAcceso(boolean si) {
+        app.runOnUiThread(() -> {
+            if (si) app.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else app.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        });
     }
 
     @JavascriptInterface

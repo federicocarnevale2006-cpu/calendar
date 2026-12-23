@@ -3,6 +3,7 @@ import { analizza, piu } from "../src/shifts";
 import { completa, cambia, perId, permesse, spesa, quantita, doppio, doppioDi, avanzo, Piano, preparaSettimana, daCucinare } from "../src/plan";
 import { presa, negozio, testoLista } from "../src/spesa";
 import { promemoria } from "../src/promemoria";
+import { tempi, restano, passiCucina } from "../src/cucina";
 import FOTO from "../src/foto.json";
 
 export default function (ok: (c: unknown, n: string) => void) {
@@ -131,4 +132,12 @@ export default function (ok: (c: unknown, n: string) => void) {
   const freddo = tutti.find((x) => x.dove === "freezer")!;
   ok(!!freddo && promemoria(prep, [piu(freddo.day, -1)], 20, 0).includes("sposta dal freezer al frigo"), "settimana: ricorda di scongelare");
   ok(promemoria(prep, [piu(freddo.day, -1)], 20, 0).includes("posate"), "promemoria: posate");
+
+  // modalita' cucina
+  const t = (s: string) => tempi(s).join();
+  ok(t("Rosola 8-10 minuti, girando.") === "8" && t("Aggiungi il curry e mescola 1 minuto.") === "1", "timer: minuti");
+  ok(t("Cuoci 1 ora, girandola ogni 15 minuti.") === "60,15" && t("cuoci almeno 1 ora e mezza") === "90" && t("lievitare 2 ore circa") === "120", "timer: ore");
+  ok(t("Metti in frigo entro 2 ore.") === "" && t("Taglia a cubetti di 2 cm e scalda il forno a 200°.") === "" && t("salta 3 orate") === "", "timer: solo i tempi di cottura");
+  ok(restano(65_000, 0) === "1:05" && restano(3_720_000, 0) === "1:02:00" && restano(0, 5000) === "0:00", "timer: conto alla rovescia");
+  ok(RICETTE.every((r) => { const p = passiCucina(r); return p.length >= r.passi.length && p.every((x) => x.length > 3 && tempi(x).every((m) => m >= 1 && m <= 240)); }), "cucina: passi e tempi di tutte le ricette");
 }

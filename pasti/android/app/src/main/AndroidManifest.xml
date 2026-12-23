@@ -6,6 +6,8 @@
     <!-- promemoria la sera prima, solo se li accendi nelle Opzioni -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- solo per i timer della cucina -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <application
         android:allowBackup="false"
         android:fullBackupContent="false"

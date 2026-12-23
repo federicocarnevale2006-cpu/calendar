@@ -12,9 +12,11 @@ import { persone, esclusi, chiave, piano, turni, errore, leggiTurni, CHIAVE_OK, 
 import FOTO from "./foto.json";
 import { RICETTE, WEB } from "./edizione";
 import { agg, rimandato, controllaAggiornamento, installa, TESTO } from "./aggiorna";
+import { Cucina } from "./Cucina";
+import { Timers } from "./timer";
 import "./style.css";
 
-type Vista = { t: "oggi" | "settimana" | "ricette" | "spesa" | "opzioni" | "crediti" } | { t: "ricetta"; id: string; n?: number } | { t: "idea" } | { t: "cucino" };
+type Vista = { t: "oggi" | "settimana" | "ricette" | "spesa" | "opzioni" | "crediti" } | { t: "ricetta"; id: string; n?: number } | { t: "idea" } | { t: "cucino" } | { t: "cucina"; id: string; n: number };
 const vista = signal<Vista>({ t: "oggi" });
 const apri = (v: Vista) => { history.pushState(v, ""); vista.value = v; scrollTo(0, 0); };
 const scheda = (v: Vista) => { history.replaceState(v, ""); vista.value = v; scrollTo(0, 0); };
@@ -244,6 +246,7 @@ function Scheda({ id, porzioni }: { id: string; porzioni?: number }) {
       <Foto r={r} c="grande" />
       <h1>{r.nome}</h1>
       <p class="nota">{durata(r)}</p>
+      <button class="pieno" onClick={() => apri({ t: "cucina", id: r.id, n })}>Cucina ora, un passo alla volta</button>
       {voti.value[r.id]?.nota && <p class="nota"><b>La tua nota:</b> {voti.value[r.id].nota}</p>}
       <div class="carta">
         <div class="porzioni"><h3>Ingredienti</h3><span><button onClick={() => setN(Math.max(1, n - 1))} aria-label="Meno porzioni">−</button> {n} {n === 1 ? "porzione" : "porzioni"} <button onClick={() => setN(Math.min(12, n + 1))} aria-label="Più porzioni">+</button></span></div>
@@ -384,6 +387,8 @@ function App() {
   return (
     <>
       <main>
+        <Timers />
+        {v.t === "cucina" && <Cucina key={v.id} id={v.id} n={v.n} />}
         {v.t === "oggi" && <><button class="ingr" onClick={() => apri({ t: "opzioni" })} aria-label="Opzioni">⚙</button><Oggi /></>}
         {v.t === "settimana" && <Settimana />}
         {v.t === "ricette" && <Ricette />}
@@ -395,7 +400,7 @@ function App() {
         {v.t === "cucino" && <Cucino />}
       </main>
       <Aggiornamento />
-      <nav>{([["oggi", "Oggi"], ["settimana", "Settimana"], ["ricette", "Ricette"], ["spesa", "Spesa"]] as const).map(([t, n]) => <button class={v.t === t ? "on" : ""} onClick={() => scheda({ t })}>{n}</button>)}</nav>
+      {v.t !== "cucina" && <nav>{([["oggi", "Oggi"], ["settimana", "Settimana"], ["ricette", "Ricette"], ["spesa", "Spesa"]] as const).map(([t, n]) => <button class={v.t === t ? "on" : ""} onClick={() => scheda({ t })}>{n}</button>)}</nav>}
     </>
   );
 }

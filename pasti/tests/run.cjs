@@ -36,8 +36,8 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   });
   // parte Android finta per l'aggiornamento
   await ctx.addInitScript(() => { window.chiamate = []; window.Aggiorna = { controlla: () => window.chiamate.push("controlla"), installa: () => window.chiamate.push("installa") };
-    window.tel = { condiviso: [], avvisi: [], chiesto: 0 };
-    window.Telefono = { condividi: (t) => window.tel.condiviso.push(t), promemoria: (e) => window.tel.avvisi.push(e), notificheOk: () => false, chiediNotifiche: () => { window.tel.chiesto++; window.__notifiche(true); } }; });
+    window.tel = { condiviso: [], avvisi: [], chiesto: 0, schermo: [] };
+    window.Telefono = { condividi: (t) => window.tel.condiviso.push(t), promemoria: (e) => window.tel.avvisi.push(e), notificheOk: () => false, chiediNotifiche: () => { window.tel.chiesto++; window.__notifiche(true); }, schermoAcceso: (s) => window.tel.schermo.push(s) }; });
   const pg = await ctx.newPage();
   pg.on("pageerror", (e) => errori.push(String(e)));
   pg.on("console", (m) => { if (m.type() === "error" && !/status of 400/.test(m.text())) errori.push(m.text()); });
@@ -140,6 +140,34 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   ok((await pg.locator("main .voce input:checked").count()) === 1, "spunta nella spesa della settimana");
   await pg.locator("main .piatto").first().click();
   ok((await testo()).includes("Come si fa"), "dalla cucina alla ricetta");
+  // modalita' cucina: passo dopo passo, schermo acceso, timer
+  await pg.getByRole("button", { name: /Cucina ora/ }).click();
+  await pg.waitForFunction(() => window.tel.schermo.length > 0, null, { timeout: 5000 }).catch(() => {});
+  ok((await testo()).includes("Prepara gli ingredienti") && (await pg.locator("nav").count()) === 0 && (await pg.evaluate(() => window.tel.schermo.at(-1))) === true, "cucina: ingredienti e schermo acceso");
+  await pg.getByRole("button", { name: "Comincia" }).click();
+  ok(/passo 1 di \d+/i.test(await testo()), "cucina: primo passo");
+  await pg.getByRole("button", { name: /Timer a mano/ }).click();
+  ok((await pg.locator(".timer").innerText()).includes("10:00"), "timer avviato");
+  await pg.screenshot({ path: path.join(os.tmpdir(), "p-passo.png") });
+  await pg.getByRole("button", { name: "Avanti" }).click();
+  ok(/passo 2 di/i.test(await testo()) && (await pg.locator(".timer").count()) === 1, "il timer resta cambiando passo");
+  await pg.getByRole("button", { name: "Esci dalla cucina" }).click();
+  await pg.getByRole("button", { name: /Cucina ora/ }).waitFor();
+  await pg.waitForFunction(() => window.tel.schermo.at(-1) === false, null, { timeout: 5000 }).catch(() => {});
+  ok((await pg.evaluate(() => window.tel.schermo.at(-1))) === false && (await pg.locator(".timer").count()) === 1, "uscendo lo schermo torna normale, il timer resta");
+  await pg.getByRole("button", { name: /Cucina ora/ }).click();
+  ok(/passo 2 di/i.test(await testo()), "si riparte dal passo lasciato");
+  const mezzogiorno = new Date(); mezzogiorno.setHours(12, 0, 0, 0);
+  await ctx.clock.setFixedTime(new Date(mezzogiorno.getTime() + 11 * 60000));
+  await pg.getByText("Tempo!").waitFor({ timeout: 5000 }).catch(() => {});
+  ok((await pg.locator(".timer.finito").count()) === 1, "timer scaduto: avvisa");
+  await pg.getByRole("button", { name: "Ferma" }).click();
+  ok((await pg.locator(".timer").count()) === 0, "timer fermato");
+  await ctx.clock.setFixedTime(mezzogiorno);
+  for (let k = 0; k < 30 && !(await pg.getByRole("button", { name: "Chiudi" }).count()); k++) await pg.locator(".avanti .si").click();
+  ok((await testo()).includes("Buon appetito"), "cucina: fino in fondo");
+  await pg.getByRole("button", { name: "Chiudi" }).click();
+  await pg.getByRole("button", { name: /Cucina ora/ }).waitFor();
   await pg.goBack();
   await pg.goBack();
   // promemoria: spenti di base, poi accesi
