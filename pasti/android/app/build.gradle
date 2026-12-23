@@ -1,17 +1,26 @@
 apply plugin: 'com.android.application'
 
+// Edizione «Ricette» (da condividere): compilata con -Pricette. Altro nome interno, quindi si installa accanto alla Pasti
+// di Federico e le due non si scambiano mai gli aggiornamenti. Senza internet, senza installazione di aggiornamenti.
+def ricette = project.hasProperty("ricette")
+
 android {
     namespace "app.trofeo.pasti"
     compileSdk 35
     defaultConfig {
-        applicationId "app.trofeo.pasti"
+        applicationId ricette ? "app.trofeo.pasti.ricette" : "app.trofeo.pasti"
+        resValue "bool", "solo_ricette", ricette.toString()
+        resValue "string", "nome_app", ricette ? "Pasti Ricette" : "Pasti"
         minSdk 26
         targetSdk 35
         versionCode ((System.getenv("BUILD_NUMBER") ?: "1") as Integer)
         versionName "1.0." + (System.getenv("BUILD_NUMBER") ?: "0")
     }
     // l'app web compilata (pasti/dist) finisce dentro l'APK
-    sourceSets { main { assets.srcDirs = ['../../dist'] } }
+    sourceSets {
+        main { assets.srcDirs = ['../../dist'] }
+        if (ricette) { release { manifest.srcFile 'src/ricette/AndroidManifest.xml' } }     // toglie internet e installazione
+    }
     signingConfigs {
         release {
             // stessa chiave segreta del Calendario: ricreata dai Secrets durante la compilazione, mai nel codice

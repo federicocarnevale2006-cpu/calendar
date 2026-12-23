@@ -1,0 +1,86 @@
+# Pasti «Ricette» (solo Android): l'edizione da condividere. Solo ricette, menu e spesa: niente turni, server, internet
+# ne' aggiornamenti automatici (i nuovi file si mandano a mano). Altro nome interno: si installa accanto alla Pasti normale.
+# Parte a mano (Actions > Pasti Ricette > Run workflow) oppure quando si cambia questo file.
+name: Pasti Ricette
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/pasti-ricette.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pasti-ricette
+  cancel-in-progress: true
+
+env:
+  BUILD_NUMBER: ${{ github.run_number }}
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsc --noEmit -p pasti
+      - name: Prove della Pasti normale (la parte in comune)
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+          npx vite build --config pasti/vite.config.ts
+          TZ=America/Los_Angeles node pasti/tests/run.cjs
+      - name: Compilazione e prove dell'edizione Ricette (se non passano, l'APK non esce)
+        run: |
+          VITE_RICETTE=1 npx vite build --config pasti/vite.config.ts
+          node pasti/tests/ricette.cjs
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - name: APK firmato (chiave dai Secrets)
+        working-directory: pasti/android
+        env:
+          CAL_KS_B64: ${{ secrets.CAL_KS_B64 }}
+          CAL_KS_PASS: ${{ secrets.CAL_KS_PASS }}
+        run: |
+          if [ -z "$CAL_KS_B64" ] || [ -z "$CAL_KS_PASS" ]; then echo "::error::Mancano i Secrets di firma"; exit 1; fi
+          echo "$CAL_KS_B64" | base64 -d > calendario.keystore
+          chmod +x ../../android/gradlew
+          ../../android/gradlew assembleRelease -Pricette --no-daemon --stacktrace
+          rm -f calendario.keystore
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/PastiRicette.apk"
+      - name: Controllo dell'APK (permessi e nome)
+        run: |
+          AAPT=$(ls $ANDROID_HOME/build-tools/*/aapt2 | sort -V | tail -1)
+          $AAPT dump permissions PastiRicette.apk | tee perm.txt
+          grep -q "^package: app.trofeo.pasti.ricette$" perm.txt || { echo "::error::Nome dell'app sbagliato"; exit 1; }
+          for p in INTERNET REQUEST_INSTALL_PACKAGES POST_NOTIFICATIONS RECEIVE_BOOT_COMPLETED; do
+            if grep -q "android.permission.$p" perm.txt; then echo "::error::Permesso non ammesso: $p"; exit 1; fi
+          done
+          # nel codice non c'e' nessun indirizzo di server
+          unzip -p PastiRicette.apk 'assets/assets/*.js' | grep -qi "supabase" && { echo "::error::Indirizzo del server nel codice"; exit 1; } || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: pasti-ricette-apk, path: PastiRicette.apk }
+
+  pubblica:
+    needs: apk
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with: { name: pasti-ricette-apk }
+      - name: Impronta SHA-256
+        run: sha256sum PastiRicette.apk | tee PastiRicette.sha256
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          tag_name: pasti-ricette-1.0.${{ github.run_number }}
+          name: Pasti Ricette 1.0.${{ github.run_number }}
+          make_latest: "false"
+          files: |
+            PastiRicette.apk
+            PastiRicette.sha256

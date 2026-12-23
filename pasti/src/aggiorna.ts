@@ -1,5 +1,6 @@
 // Aggiornamento dell'app: il lavoro vero (scaricare e controllare) lo fa la parte Android.
 import { signal } from "@preact/signals";
+import { RICETTE } from "./edizione";
 
 export type Stato = "" | "nuova" | "scarico" | "permesso" | "aperto" | "aggiornata" | "senzarete" | "rifiutato" | "errore";
 export const agg = signal<{ stato: Stato; build: number; nuova: number }>({ stato: "", build: 0, nuova: 0 });
@@ -14,7 +15,7 @@ w.__aggiorna = (stato, build) => {
 };
 let ultimo = 0;
 export function controllaAggiornamento(subito = false) {
-  if (!w.Aggiorna || (!subito && Date.now() - ultimo < 600000)) return;
+  if (RICETTE || !w.Aggiorna || (!subito && Date.now() - ultimo < 600000)) return;
   ultimo = Date.now();
   w.Aggiorna.controlla();
 }

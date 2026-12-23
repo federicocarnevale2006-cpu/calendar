@@ -10,6 +10,7 @@ import { promemoria } from "./promemoria";
 import { condividi, mandaPromemoria, chiediNotifiche, notificheOk, rileggiPermesso } from "./telefono";
 import { persone, esclusi, chiave, piano, turni, errore, leggiTurni, CHIAVE_OK, spunte, casa, aggiunte, giorniSpesa, preferiti, avvisi, voti, Voto, primaSpesa } from "./store";
 import FOTO from "./foto.json";
+import { RICETTE } from "./edizione";
 import { agg, rimandato, controllaAggiornamento, installa, TESTO } from "./aggiorna";
 import "./style.css";
 
@@ -82,10 +83,10 @@ function Oggi() {
   return (
     <>
       <header><small>{nomeGiorno(d, true)}</small><h1>Oggi</h1></header>
-      {!chiave.value && <button class="avviso" onClick={() => apri({ t: "opzioni" })}>Collega il Calendario per vedere i turni ›</button>}
+      {!RICETTE && !chiave.value && <button class="avviso" onClick={() => apri({ t: "opzioni" })}>Collega il Calendario per vedere i turni ›</button>}
       {chiave.value && <div class="turno"><small>Turno dal Calendario</small><b>{g.testo}</b>{(g.pausa || g.nota) && <small>{g.pausa ? g.pausa + ", mangi al lavoro" : g.nota}</small>}</div>}
       {errore.value && <div class="nota">{errore.value}</div>}
-      {g.tipo === "riposo" && <button class="idea" onClick={() => apri({ t: "idea" })}><b>Giorno libero: non hai idee?</b><small>Ti propongo una ricetta con più calma ›</small></button>}
+      {(RICETTE || g.tipo === "riposo") && <button class="idea" onClick={() => apri({ t: "idea" })}><b>{RICETTE ? "Non hai idee?" : "Giorno libero: non hai idee?"}</b><small>Ti propongo una ricetta con più calma ›</small></button>}
       <CartaPasto key={d + "p"} d={d} q="pranzo" grande />
       <CartaPasto key={d + "c"} d={d} q="cena" />
       {prep.length > 0 && <div class="prep"><b>Stasera prepara per domani</b>{prep.map((r) => <button class="link" onClick={() => apri({ t: "ricetta", id: r.id })}>{r.nome} ›</button>)}</div>}
@@ -98,7 +99,7 @@ function Settimana() {
   return (
     <>
       <header><small>I prossimi 7 giorni</small><h1>Settimana</h1></header>
-      <button class="idea" onClick={() => apri({ t: "cucino" })}><b>Cucino una volta</b><small>Cucini un giorno per tutta la settimana dopo ›</small></button>
+      {!RICETTE && <button class="idea" onClick={() => apri({ t: "cucino" })}><b>Cucino una volta</b><small>Cucini un giorno per tutta la settimana dopo ›</small></button>}
       {giorni().map((d) => {
         const g = turno(d);
         return (
@@ -326,23 +327,23 @@ function Opzioni() {
     <>
       <Indietro />
       <header><h1>Opzioni</h1></header>
-      <div class="carta"><h3>Turni dal Calendario</h3>
+      {!RICETTE && <div class="carta"><h3>Turni dal Calendario</h3>
         {chiave.value ? <><p>Collegato: l'app legge solo giorni e orari di lavoro.</p><button class="leggero" onClick={scollega}>Scollega</button></>
           : <><p>Nel Calendario apri Impostazioni → Collega app Pasti, copia il codice e incollalo qui.</p>
             <input type="password" autocomplete="off" placeholder="Incolla il codice" value={cod} onInput={(e) => setCod((e.target as HTMLInputElement).value)} />
             <button class="pieno" onClick={collega}>Collega</button></>}
         {msg && <p class="nota">{msg}</p>}
-      </div>
+      </div>}
       <div class="carta"><h3>Porzioni per la spesa</h3><div class="porzioni"><span><button onClick={() => { persone.value = Math.max(1, persone.value - 1); }}>−</button> {persone.value} <button onClick={() => { persone.value = Math.min(12, persone.value + 1); }}>+</button></span></div></div>
       <div class="carta"><h3>Cosa non mangio</h3><div class="chip">{NON_MANGIO.map(([t, n]) => <button aria-pressed={esclusi.value.includes(t)} class={esclusi.value.includes(t) ? "on" : ""} onClick={() => escludi(t)}>{n}</button>)}</div></div>
-      <div class="carta"><h3>Promemoria la sera prima</h3>
+      {!RICETTE && <div class="carta"><h3>Promemoria la sera prima</h3>
         <p>Ti avviso se il giorno dopo mangi al lavoro. Resta tutto sul telefono.</p>
         <button class="leggero" aria-pressed={avvisi.value.on} onClick={() => { const on = !avvisi.value.on; avvisi.value = { ...avvisi.value, on }; if (on) chiediNotifiche(); }}>{avvisi.value.on ? "Spegni i promemoria" : "Attiva i promemoria"}</button>
         {avvisi.value.on && <><div class="filtri">{[18, 19, 20, 21].map((h) => <button class={avvisi.value.ora === h ? "on" : ""} onClick={() => { avvisi.value = { ...avvisi.value, ora: h }; }}>{h}:00</button>)}</div>
           {!notificheOk.value && <p class="nota">Le notifiche sono bloccate: attivale in Impostazioni → App → Pasti → Notifiche.</p>}
           <p class="nota">Apri Pasti almeno una volta a settimana: i promemoria coprono 7 giorni. L'orario può slittare di qualche minuto.</p></>}
-      </div>
-      <div class="carta"><h3>Aggiornamenti</h3><button class="leggero" onClick={() => { rimandato.value = false; controllaAggiornamento(true); }}>Controlla ora</button>{agg.value.stato && <p class="nota">{agg.value.nuova ? `Disponibile la versione 1.0.${agg.value.nuova}.` : TESTO[agg.value.stato]}</p>}</div>
+      </div>}
+      {!RICETTE && <div class="carta"><h3>Aggiornamenti</h3><button class="leggero" onClick={() => { rimandato.value = false; controllaAggiornamento(true); }}>Controlla ora</button>{agg.value.stato && <p class="nota">{agg.value.nuova ? `Disponibile la versione 1.0.${agg.value.nuova}.` : TESTO[agg.value.stato]}</p>}</div>}
       <div class="carta"><p class="nota">Menu, gusti e spesa restano solo su questo telefono. Le ricette sono indicazioni per variare, non una dieta medica.</p><button class="link" onClick={() => apri({ t: "crediti" })}>Crediti foto ›</button></div>
     </>
   );
@@ -350,7 +351,7 @@ function Opzioni() {
 
 function Aggiornamento() {
   const a = agg.value;
-  if (!a.nuova || rimandato.value) return null;
+  if (RICETTE || !a.nuova || rimandato.value) return null;
   return (
     <div class="velo"><div class="carta" role="dialog" aria-label="Nuovo aggiornamento">
       <h3>Nuovo aggiornamento</h3><p>È disponibile la versione 1.0.{a.nuova}.</p><p class="nota">{TESTO[a.stato]}</p>
@@ -374,8 +375,8 @@ function App() {
   useEffect(() => {
     aggiorna();
     void sincronizza();
-    controllaAggiornamento();
-    const f = () => { if (!document.hidden) { rileggiPermesso(); void sincronizza(); controllaAggiornamento(); } };
+    if (!RICETTE) controllaAggiornamento();
+    const f = () => { if (!document.hidden) { rileggiPermesso(); void sincronizza(); if (!RICETTE) controllaAggiornamento(); } };
     document.addEventListener("visibilitychange", f);
     return () => document.removeEventListener("visibilitychange", f);
   }, []);
@@ -400,6 +401,6 @@ function App() {
 }
 
 // i promemoria seguono da soli il menu, i turni e le Opzioni
-effect(() => { mandaPromemoria(avvisi.value.on || primaSpesa.value ? promemoria(piano.value, giorni(), avvisi.value.ora, Date.now(), avvisi.value.on, primaSpesa.value) : ""); });
+effect(() => { mandaPromemoria(!RICETTE && (avvisi.value.on || primaSpesa.value) ? promemoria(piano.value, giorni(), avvisi.value.ora, Date.now(), avvisi.value.on, primaSpesa.value) : ""); });
 
 render(<App />, document.getElementById("app")!);

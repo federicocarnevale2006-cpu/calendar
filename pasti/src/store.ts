@@ -3,6 +3,7 @@ import { signal } from "@preact/signals";
 import type { Tag } from "./recipes";
 import type { Piano } from "./plan";
 import type { Fasce } from "./shifts";
+import { RICETTE } from "./edizione";
 import { CASA_INIZIALE, Spunta, Aggiunta } from "./spesa";
 
 export const SUPABASE_URL = "https://ittsmkvywqnoqyugfckh.supabase.co";
@@ -34,6 +35,7 @@ export const errore = signal("");
 export const CHIAVE_OK = /^tl_[0-9a-f]{48}$/;
 
 export async function leggiTurni(da: string, a: string): Promise<boolean> {
+  if (RICETTE) return false;                                                         // edizione condivisa: nessun collegamento
   const k = chiave.value;
   if (!k) return false;
   try {

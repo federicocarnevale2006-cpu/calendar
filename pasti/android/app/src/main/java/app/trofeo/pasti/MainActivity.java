@@ -48,7 +48,8 @@ public class MainActivity extends Activity {
         });
 
         aggiornamento = new Aggiornamento(this, web);
-        web.addJavascriptInterface(aggiornamento, "Aggiorna");
+        // edizione «Ricette»: nessun collegamento per scaricare o installare aggiornamenti
+        if (!getResources().getBoolean(R.bool.solo_ricette)) web.addJavascriptInterface(aggiornamento, "Aggiorna");
         web.addJavascriptInterface(new Telefono(this), "Telefono");
 
         // Android 15 disegna sotto le barre di sistema: si lascia lo spazio (anche per la tastiera)
