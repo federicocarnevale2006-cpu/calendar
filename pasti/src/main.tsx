@@ -1,7 +1,7 @@
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { signal } from "@preact/signals";
-import { Ricetta, Tag } from "./recipes";
+import { Ricetta, Tag, CONTORNI } from "./recipes";
 import { analizza, ymd, piu } from "./shifts";
 import { completa, cambia, perId, permesse, spesa, quantita, Quale } from "./plan";
 import { persone, esclusi, chiave, piano, turni, presi, errore, leggiTurni, CHIAVE_OK } from "./store";
@@ -137,6 +137,7 @@ function Scheda({ id }: { id: string }) {
   const [n, setN] = useState(persone.value);
   const [msg, setMsg] = useState("");
   if (!r) return <Indietro />;
+  const c = CONTORNI[r.contorno];
   const metti = (q: Quale) => {
     const d = oggi.value, w = q === "pranzo" ? turno(d).pranzoAlLavoro : turno(d).cenaAlLavoro;
     if (w && !(r.lavoro && r.frigo >= 1)) { setMsg("Oggi lo mangeresti al lavoro: questo piatto non è adatto."); return; }
@@ -151,9 +152,10 @@ function Scheda({ id }: { id: string }) {
       <p class="nota">{durata(r)}</p>
       <div class="carta">
         <div class="porzioni"><h3>Ingredienti</h3><span><button onClick={() => setN(Math.max(1, n - 1))} aria-label="Meno porzioni">−</button> {n} {n === 1 ? "porzione" : "porzioni"} <button onClick={() => setN(Math.min(12, n + 1))} aria-label="Più porzioni">+</button></span></div>
-        <ul>{r.ing.map((x) => <li>{x.n}{x.q ? `, ${quantita(x.q * n, x.u)}` : ""}</li>)}</ul>
+        <ul>{r.ing.map((x) => <li>{x.n}, {x.q ? quantita(x.q * n, x.u) : "q.b."}</li>)}</ul>
+        {c && <><h3>Per il contorno: {r.contorno}</h3><ul>{c.ing.map((x) => <li>{x.n}, {x.q ? quantita(x.q * n, x.u) : "q.b."}</li>)}</ul></>}
       </div>
-      <div class="carta"><h3>Come si fa</h3><ol>{r.passi.map((p) => <li>{p}</li>)}</ol>{r.contorno && <p>Contorno: {r.contorno}</p>}</div>
+      <div class="carta"><h3>Come si fa, passo per passo</h3><ol class="passi">{r.passi.map((p) => <li>{p}</li>)}</ol>{c && <><h3>Il contorno</h3><p>{c.passi}</p></>}</div>
       {r.lavoro && <div class="turno"><small>Al lavoro</small><span>{r.scalda}</span></div>}
       <div class="carta"><h3>Mettilo oggi</h3><div class="filtri"><button onClick={() => metti("pranzo")}>A pranzo</button><button onClick={() => metti("cena")}>A cena</button></div>{msg && <p class="nota">{msg}</p>}</div>
     </>

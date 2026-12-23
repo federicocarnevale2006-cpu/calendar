@@ -1,5 +1,5 @@
 // Menu: sceglie i piatti variando le fonti di proteine e rispettando quello che non si mangia.
-import { RICETTE, Ricetta, Tag, Proteina } from "./recipes";
+import { RICETTE, Ricetta, Tag, Proteina, CONTORNI } from "./recipes";
 import { Giorno, piu } from "./shifts";
 
 export interface Pasto { id: string; w: boolean }                     // w = pensato per il lavoro
@@ -66,7 +66,8 @@ export function spesa(piano: Piano, giorni: string[], persone: number): Voce[] {
   const m = new Map<string, Voce>();
   for (const d of giorni) for (const p of [piano[d]?.pranzo, piano[d]?.cena]) {
     const r = p && perId(p.id);
-    if (r) for (const x of r.ing) {
+    if (r) for (const x of [...r.ing, ...(CONTORNI[r.contorno]?.ing || [])]) {
+      if (x.n === "Acqua") continue;
       const chiave = `${x.n}|${x.u || ""}`;
       const v = m.get(chiave) || { chiave, n: x.n, q: 0, u: x.u || "", reparto: x.r };
       v.q += (x.q || 0) * persone; m.set(chiave, v);
@@ -75,8 +76,11 @@ export function spesa(piano: Piano, giorni: string[], persone: number): Voce[] {
   return [...m.values()].sort((a, b) => a.reparto.localeCompare(b.reparto) || a.n.localeCompare(b.n));
 }
 
+const UNO: Record<string, string> = { cucchiai: "cucchiaio", cucchiaini: "cucchiaino", spicchi: "spicchio", foglie: "foglia", rametti: "rametto", rotoli: "rotolo", bustine: "bustina", ciuffi: "ciuffo" };
+
 export function quantita(q: number | undefined, u: string | undefined): string {
   if (!q) return "";
   const n = u === "g" || u === "ml" ? Math.round(q) : Math.ceil(q * 2) / 2;
-  return `${String(n).replace(".", ",")}${u ? " " + u : ""}`;
+  const unita = u && n <= 1 ? UNO[u] || u : u;
+  return `${String(n).replace(".", ",")}${unita ? " " + unita : ""}`;
 }

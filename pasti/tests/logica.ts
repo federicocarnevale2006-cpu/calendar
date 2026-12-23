@@ -1,4 +1,4 @@
-import { RICETTE } from "../src/recipes";
+import { RICETTE, CONTORNI } from "../src/recipes";
 import { analizza, piu } from "../src/shifts";
 import { completa, cambia, perId, permesse, spesa, quantita } from "../src/plan";
 import FOTO from "../src/foto.json";
@@ -22,6 +22,12 @@ export default function (ok: (c: unknown, n: string) => void) {
   const prive = RICETTE.filter((r) => !(r.id in FOTO)).map((r) => r.id);
   ok(!prive.length, "ogni ricetta ha la sua foto, mancano: " + prive.join(" "));
   ok(RICETTE.every((r) => !r.ing.some((x) => /^Pomodor/i.test(x.n))), "niente pomodori crudi: solo passata");
+  ok(RICETTE.every((r) => r.passi.length >= 5), "ogni ricetta spiegata passo per passo");
+  ok(RICETTE.every((r) => r.ing.every((x) => x.q! > 0 || x.n === "Sale" || x.n === "Pepe")), "ogni ingrediente ha la quantità (sale e pepe q.b.)");
+  ok(RICETTE.every((r) => !r.contorno || CONTORNI[r.contorno]), "ogni contorno ha ingredienti e passaggi");
+  const citati: [RegExp, RegExp][] = [[/(?<!senza )\bolio\b|\bungi/i, /Olio|Burro/], [/\bsal[ai]\b|\bsale\b|salat[ao]/i, /^Sale/], [/\baceto\b/i, /Aceto/], [/\bfarina\b/i, /Farina/], [/\bburro\b/i, /Burro/], [/\bpepe\b/i, /Pepe/], [/\baglio\b/i, /Aglio/]];
+  const mancanti = RICETTE.flatMap((r) => citati.filter(([detto, nome]) => r.passi.some((p) => detto.test(p)) && !r.ing.some((x) => nome.test(x.n))).map(([d]) => r.id + " " + d.source));
+  ok(!mancanti.length, "nei passaggi niente ingredienti fuori elenco: " + mancanti.join("; "));
   const conTag = (t: string, parole: RegExp) => RICETTE.filter((r) => r.ing.some((x) => parole.test(x.n))).every((r) => r.tag.includes(t as never));
   ok(conTag("latte", /Latte|Burro|Parmigiano|Mozzarella|Pecorino|Formaggio|Yogurt|Ricotta/), "esclusioni: latte");
   ok(conTag("uova", /Uova|Tuorli/), "esclusioni: uova");
@@ -51,5 +57,7 @@ export default function (ok: (c: unknown, n: string) => void) {
   // spesa
   const s = spesa({ x: { pranzo: { id: "riso", w: true }, cena: { id: "riso", w: false } } }, ["x"], 2);
   ok(s.find((v) => v.n === "Riso")!.q === 320, "spesa sommata per porzioni");
+  ok(spesa({ x: { pranzo: { id: "pizza", w: false } } }, ["x"], 1).every((v) => v.n !== "Acqua") && s.some((v) => v.n === "Carote" && v.q === 400), "spesa: contorno sì, acqua no");
+  ok(quantita(1, "cucchiai") === "1 cucchiaio" && quantita(3, "cucchiai") === "3 cucchiai", "singolare e plurale");
   ok(quantita(320, "g") === "320 g" && quantita(0.25, "") === "0,5" && quantita(undefined, "") === "", "quantita' leggibili");
 }
