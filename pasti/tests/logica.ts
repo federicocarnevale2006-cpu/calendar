@@ -27,7 +27,7 @@ export default function (ok: (c: unknown, n: string) => void) {
   ok(RICETTE.every((r) => r.passi.length >= 5), "ogni ricetta spiegata passo per passo");
   ok(RICETTE.every((r) => r.ing.every((x) => x.q! > 0 || x.n === "Sale" || x.n === "Pepe")), "ogni ingrediente ha la quantità (sale e pepe q.b.)");
   ok(RICETTE.every((r) => !r.contorno || CONTORNI[r.contorno]), "ogni contorno ha ingredienti e passaggi");
-  const citati: [RegExp, RegExp][] = [[/(?<!senza )\bolio\b|\bungi/i, /Olio|Burro/], [/\bsal[ai]\b|\bsale\b|salat[ao]/i, /^Sale/], [/\baceto\b/i, /Aceto/], [/\bfarina\b/i, /Farina/], [/\bburro\b/i, /Burro/], [/\bpepe\b/i, /Pepe/], [/\baglio\b/i, /Aglio/]];
+  const citati: [RegExp, RegExp][] = [[/(?<!senza )\bolio\b|\bungi/i, /Olio|Burro/], [/\bsal[ai]\b|\bsale\b|\bsalat[ao]/i, /^Sale/], [/\baceto\b/i, /Aceto/], [/\bfarina\b/i, /Farina/], [/\bburro\b/i, /Burro/], [/\bpepe\b/i, /Pepe/], [/\baglio\b/i, /Aglio/]];
   const mancanti = RICETTE.flatMap((r) => citati.filter(([detto, nome]) => r.passi.some((p) => detto.test(p)) && !r.ing.some((x) => nome.test(x.n))).map(([d]) => r.id + " " + d.source));
   ok(!mancanti.length, "nei passaggi niente ingredienti fuori elenco: " + mancanti.join("; "));
   const conTag = (t: string, parole: RegExp) => RICETTE.filter((r) => r.ing.some((x) => parole.test(x.n))).every((r) => r.tag.includes(t as never));
@@ -97,4 +97,14 @@ export default function (ok: (c: unknown, n: string) => void) {
   ok(el[0].startsWith(String(new Date("2026-12-28T20:00:00").getTime()) + "\t") && el[0].includes("porta Farro"), "promemoria la sera prima, con l'avanzo");
   ok(promemoria(base, giorni, 20, adesso).includes("prepara Riso con pollo al curry"), "promemoria: cosa preparare");
   ok(promemoria({}, giorni, 20, adesso) === "" && !promemoria(base, giorni, 20, adesso + 86400000).includes("Riso"), "niente avvisi vuoti o passati");
+
+  // voto «mai piu'»
+  const primo = completa({}, giorni, turno, []);
+  const via = primo[giorni[1]].cena!.id;
+  const dopo = completa(primo, giorni, turno, [], [], [via]);
+  ok(giorni.slice(1).every((d) => dopo[d].pranzo!.id !== via && dopo[d].cena!.id !== via), "mai piu': non torna nel menu");
+  const oggiId = primo[giorni[0]].cena!.id;
+  ok(completa(primo, giorni, turno, [], [], [oggiId])[giorni[0]].cena!.id === oggiId, "mai piu': il piatto di oggi resta");
+  ok(permesse([], [via]).every((r) => r.id !== via) && cambia(primo, giorni[1], "cena", turno(giorni[1]), [], [via])[giorni[1]].cena!.id !== via, "mai piu': fuori anche da idee e cambia piatto");
+  ok(RICETTE.length >= 75, "almeno 75 ricette");
 }

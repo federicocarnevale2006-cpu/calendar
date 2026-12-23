@@ -35,3 +35,4 @@ ol.passi li { margin-bottom: 10px; line-height: 1.45; }
 .aggiungi{display:flex;gap:8px;margin-top:8px}.aggiungi input{flex:1;min-width:0;font:inherit;padding:10px;border-radius:12px;border:1px solid #c4d3ca}.aggiungi button{color:#1e6b47;font-weight:700}
 summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}
 .cuore{border:1px solid #1e6b47;border-radius:22px;color:#1e6b47;font-weight:600}.cuore.on{color:#fff}
+textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px;border-radius:12px;border:1px solid #c4d3ca;resize:vertical}

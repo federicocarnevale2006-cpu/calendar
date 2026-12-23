@@ -8,7 +8,7 @@ import { completa, cambia, perId, permesse, spesa, quantita, avanzo, doppio, dop
 import { presa, negozio, testoLista } from "./spesa";
 import { promemoria } from "./promemoria";
 import { condividi, mandaPromemoria, chiediNotifiche, notificheOk, rileggiPermesso } from "./telefono";
-import { persone, esclusi, chiave, piano, turni, errore, leggiTurni, CHIAVE_OK, spunte, casa, aggiunte, giorniSpesa, preferiti, avvisi } from "./store";
+import { persone, esclusi, chiave, piano, turni, errore, leggiTurni, CHIAVE_OK, spunte, casa, aggiunte, giorniSpesa, preferiti, avvisi, voti, Voto } from "./store";
 import FOTO from "./foto.json";
 import { agg, rimandato, controllaAggiornamento, installa, TESTO } from "./aggiorna";
 import "./style.css";
@@ -26,7 +26,7 @@ const nomeGiorno = (d: string, lungo = false) => { const s = new Date(d + "T12:0
 
 /** Completa il menu dei prossimi 7 giorni (solo se qualcosa e' cambiato, per non ridisegnare a vuoto). */
 function aggiorna() {
-  const n = completa(piano.value, giorni(), turno, esclusi.value, preferiti.value);
+  const n = completa(piano.value, giorni(), turno, esclusi.value, preferiti.value, mai());
   if (JSON.stringify(n) !== JSON.stringify(piano.value)) piano.value = n;
 }
 async function sincronizza() {
@@ -40,7 +40,7 @@ function Foto({ r, c }: { r: Ricetta; c: string }) {
   const src = foto(r.id);
   return src ? <img class={c} src={src} alt="" loading="lazy" /> : <div class={c + " nofoto"} aria-hidden="true">{r.nome[0]}</div>;
 }
-const durata = (r: Ricetta) => `${r.min} minuti · ${r.frigo ? `in frigo ${r.frigo} ${r.frigo === 1 ? "giorno" : "giorni"}` : "da mangiare subito"}${r.freezer ? " · si può congelare" : ""}`;
+const durata = (r: Ricetta) => `${voti.value[r.id]?.min || r.min} minuti${voti.value[r.id]?.mai ? " · mai più" : ""} · ${r.frigo ? `in frigo ${r.frigo} ${r.frigo === 1 ? "giorno" : "giorni"}` : "da mangiare subito"}${r.freezer ? " · si può congelare" : ""}`;
 
 function Riga({ r, sopra, destra }: { r: Ricetta; sopra?: string; destra?: string }) {
   return (
@@ -70,7 +70,7 @@ function CartaPasto({ d, q, grande }: { d: string; q: Quale; grande?: boolean })
       {(p.w || av) && <p class="nota">{r.scalda}</p>}
       {!av && !dp && r.frigo >= 1 && <button class="leggero" onClick={raddoppia}>Cucina doppio</button>}
       {msg && <p class="nota">{msg}</p>}
-      <button class="leggero" onClick={() => { piano.value = cambia(piano.value, d, q, turno(d), esclusi.value); }}>Cambia piatto</button>
+      <button class="leggero" onClick={() => { piano.value = cambia(piano.value, d, q, turno(d), esclusi.value, mai()); }}>Cambia piatto</button>
     </div>
   );
 }
@@ -111,7 +111,7 @@ function Settimana() {
 }
 
 function Idea() {
-  const [giro] = useState(() => permesse(esclusi.value).filter((r) => r.libero).sort(() => Math.random() - 0.5));
+  const [giro] = useState(() => permesse(esclusi.value, mai()).filter((r) => r.libero).sort(() => Math.random() - 0.5));
   const [n, setN] = useState(0);
   const r = giro[n % Math.max(1, giro.length)];
   return (
@@ -137,13 +137,37 @@ function Ricette() {
       <button class="idea" onClick={() => apri({ t: "idea" })}><b>Non ho idee</b><small>Scegli tu per me, con calma ›</small></button>
       <div class="filtri">{([["tutte", "Tutte"], ["lavoro", "Da lavoro"], ["libero", "Libero"], ["preferiti", "♥"]] as const).map(([k, t]) => <button class={filtro.value === k ? "on" : ""} aria-label={k === "preferiti" ? "Preferiti" : undefined} onClick={() => { filtro.value = k; }}>{t}</button>)}</div>
       <input type="search" placeholder="Cerca piatto o ingrediente" value={cerca} onInput={(e) => setCerca((e.target as HTMLInputElement).value)} />
-      {filtro.value === "preferiti" && !l.length && <div class="nota">Tocca ♡ in una ricetta per salvarla qui.</div>}
+      {filtro.value === "preferiti" && !l.length && <div class="nota">Tocca ♡ Buono in fondo a una ricetta per salvarla qui.</div>}
       {l.map((r) => <Riga r={r} />)}
     </>
   );
 }
 
 const Indietro = () => <button class="link indietro" onClick={() => history.back()}>‹ Indietro</button>;
+
+const mai = () => Object.keys(voti.value).filter((id) => voti.value[id].mai);
+/** Il tuo giudizio sul piatto: resta sul telefono. */
+function ComeVenuto({ r }: { r: Ricetta }) {
+  const v = voti.value[r.id] || {}, buono = preferiti.value.includes(r.id);
+  const salva = (x: Voto) => { voti.value = { ...voti.value, [r.id]: { ...voti.value[r.id], ...x } }; };
+  const toglib = () => { preferiti.value = preferiti.value.filter((x) => x !== r.id); };
+  const piaciuto = () => { if (buono) toglib(); else { preferiti.value = [...preferiti.value, r.id]; if (v.mai) { salva({ mai: false }); aggiorna(); } } };
+  const maiPiu = () => { if (!v.mai) toglib(); salva({ mai: !v.mai }); aggiorna(); };
+  const tempo = v.min || r.min;
+  return (
+    <div class="carta"><h3>Com'è venuto?</h3>
+      <div class="filtri">
+        <button class={buono ? "on" : ""} aria-pressed={buono} onClick={piaciuto}>{buono ? "♥" : "♡"} Buono</button>
+        <button class={v.mai ? "on" : ""} aria-pressed={!!v.mai} onClick={maiPiu}>✕ Mai più</button>
+      </div>
+      {buono && <p class="nota">Te lo propongo più spesso.</p>}
+      {v.mai && <p class="nota">Non te lo propongo più. Tocca di nuovo «Mai più» per ripensarci.</p>}
+      <p>Quanto ci hai messo?</p>
+      <div class="porzioni"><button aria-label="5 minuti in meno" onClick={() => salva({ min: Math.max(5, tempo - 5) })}>−</button><b>{tempo} min</b><button aria-label="5 minuti in più" onClick={() => salva({ min: Math.min(600, tempo + 5) })}>+</button></div>
+      <textarea maxLength={200} rows={2} placeholder="Nota per la prossima volta: più sale, meno forno…" value={v.nota || ""} onInput={(e) => salva({ nota: (e.target as HTMLTextAreaElement).value.slice(0, 200) })} />
+    </div>
+  );
+}
 
 function Scheda({ id }: { id: string }) {
   const r = perId(id);
@@ -163,13 +187,14 @@ function Scheda({ id }: { id: string }) {
       <Foto r={r} c="grande" />
       <h1>{r.nome}</h1>
       <p class="nota">{durata(r)}</p>
-      <button class={preferiti.value.includes(r.id) ? "cuore on" : "cuore"} aria-pressed={preferiti.value.includes(r.id)} onClick={() => { preferiti.value = preferiti.value.includes(r.id) ? preferiti.value.filter((x) => x !== r.id) : [...preferiti.value, r.id]; }}>{preferiti.value.includes(r.id) ? "♥ Tra i preferiti" : "♡ Aggiungi ai preferiti"}</button>
+      {voti.value[r.id]?.nota && <p class="nota"><b>La tua nota:</b> {voti.value[r.id].nota}</p>}
       <div class="carta">
         <div class="porzioni"><h3>Ingredienti</h3><span><button onClick={() => setN(Math.max(1, n - 1))} aria-label="Meno porzioni">−</button> {n} {n === 1 ? "porzione" : "porzioni"} <button onClick={() => setN(Math.min(12, n + 1))} aria-label="Più porzioni">+</button></span></div>
         <ul>{r.ing.map((x) => <li>{x.n}, {x.q ? quantita(x.q * n, x.u) : "q.b."}</li>)}</ul>
         {c && <><h3>Per il contorno: {r.contorno}</h3><ul>{c.ing.map((x) => <li>{x.n}, {x.q ? quantita(x.q * n, x.u) : "q.b."}</li>)}</ul></>}
       </div>
       <div class="carta"><h3>Come si fa, passo per passo</h3><ol class="passi">{r.passi.map((p) => <li>{p}</li>)}</ol>{c && <><h3>Il contorno</h3><p>{c.passi}</p></>}</div>
+      <ComeVenuto r={r} />
       {r.lavoro && <div class="turno"><small>Al lavoro</small><span>{r.scalda}</span></div>}
       <div class="carta"><h3>Mettilo oggi</h3><div class="filtri"><button onClick={() => metti("pranzo")}>A pranzo</button><button onClick={() => metti("cena")}>A cena</button></div>{msg && <p class="nota">{msg}</p>}</div>
     </>

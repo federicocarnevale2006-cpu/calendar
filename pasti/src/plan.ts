@@ -9,12 +9,12 @@ export type Quale = "pranzo" | "cena";
 const MAX: Record<Proteina, number> = { legumi: 4, pesce: 3, bianca: 3, rossa: 2, uova: 3, latticini: 3 };
 
 export const perId = (id: string) => RICETTE.find((r) => r.id === id);
-export const permesse = (esclusi: Tag[]) => RICETTE.filter((r) => !r.tag.some((t) => esclusi.includes(t)));
+export const permesse = (esclusi: Tag[], mai: string[] = []) => RICETTE.filter((r) => !mai.includes(r.id) && !r.tag.some((t) => esclusi.includes(t)));
 const hash = (s: string) => { let h = 2166136261; for (let k = 0; k < s.length; k++) h = Math.imul(h ^ s.charCodeAt(k), 16777619); return (h >>> 0) % 100; };
 
-function adatte(q: Quale, g: Giorno, esclusi: Tag[]): { lista: Ricetta[]; w: boolean } {
+function adatte(q: Quale, g: Giorno, esclusi: Tag[], mai: string[]): { lista: Ricetta[]; w: boolean } {
   const w = q === "pranzo" ? g.pranzoAlLavoro : g.cenaAlLavoro;
-  const tutte = permesse(esclusi);
+  const tutte = permesse(esclusi, mai);
   let lista = w ? tutte.filter((r) => r.lavoro && r.frigo >= 1)
     : g.tipo === "riposo" && q === "pranzo" ? tutte.filter((r) => r.libero)          // giorno libero: piatto piu' ricco
     : tutte.filter((r) => !r.libero);                                                // gli altri: piatti semplici
@@ -36,15 +36,16 @@ function scegli(piano: Piano, day: string, lista: Ricetta[], w: boolean, preferi
 }
 
 /** Completa il piano per i giorni dati; tiene le scelte ancora valide. Non modifica l'originale. */
-export function completa(vecchio: Piano, giorni: string[], turno: (d: string) => Giorno, esclusi: Tag[], preferiti: string[] = []): Piano {
+export function completa(vecchio: Piano, giorni: string[], turno: (d: string) => Giorno, esclusi: Tag[], preferiti: string[] = [], mai: string[] = []): Piano {
   const piano: Piano = {};
   for (const [d, m] of Object.entries(vecchio)) if (d >= piu(giorni[0], -14)) piano[d] = { ...m };
   for (const d of giorni) {
     const g = turno(d), m: Menu = (piano[d] = piano[d] || {});
     for (const q of ["pranzo", "cena"] as Quale[]) {
-      const { lista, w } = adatte(q, g, esclusi);
+      const { lista, w } = adatte(q, g, esclusi, mai);
       const c = m[q] && perId(m[q]!.id);
-      const valido = c && m[q]!.w === w && !c.tag.some((t) => esclusi.includes(t)) && (!w || (c.lavoro && c.frigo >= 1));
+      // «mai piu'» vale dal giorno dopo: quello di oggi puo' essere gia' cucinato
+      const valido = c && (d === giorni[0] || !mai.includes(c.id)) && m[q]!.w === w && !c.tag.some((t) => esclusi.includes(t)) && (!w || (c.lavoro && c.frigo >= 1));
       if (valido) continue;
       const r = scegli(piano, d, lista, w, preferiti);
       if (r) m[q] = { id: r.id, w }; else delete m[q];
@@ -54,8 +55,8 @@ export function completa(vecchio: Piano, giorni: string[], turno: (d: string) =>
 }
 
 /** Un altro piatto al posto di quello proposto. */
-export function cambia(piano: Piano, day: string, q: Quale, g: Giorno, esclusi: Tag[]): Piano {
-  const { lista, w } = adatte(q, g, esclusi);
+export function cambia(piano: Piano, day: string, q: Quale, g: Giorno, esclusi: Tag[], mai: string[] = []): Piano {
+  const { lista, w } = adatte(q, g, esclusi, mai);
   const ora = piano[day]?.[q]?.id, i = lista.findIndex((r) => r.id === ora);
   const r = lista[(i + 1) % lista.length];
   return r ? { ...piano, [day]: { ...piano[day], [q]: { id: r.id, w } } } : piano;

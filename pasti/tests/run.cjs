@@ -108,7 +108,15 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   // preferiti
   await pg.locator("nav").getByText("Ricette").click();
   await pg.getByText("Pasta e fagioli").first().click();
-  await pg.getByRole("button", { name: "Aggiungi ai preferiti" }).click();
+  await pg.getByRole("button", { name: /Buono/ }).click();
+  await pg.getByRole("button", { name: "5 minuti in più" }).click();
+  await pg.locator("textarea").fill("più sale <i>x</i>");
+  ok((await testo()).includes("La tua nota: più sale <i>x</i>") && (await pg.locator("main i").count()) === 0 && (await testo()).includes("40 minuti"), "voto: tempo e nota come testo");
+  await pg.getByRole("button", { name: /Mai più/ }).click();
+  ok((await testo()).includes("Non te lo propongo più") && (await pg.getByRole("button", { name: /Buono/ }).getAttribute("aria-pressed")) === "false", "mai piu' toglie buono");
+  await pg.getByRole("button", { name: /Mai più/ }).click();
+  await pg.getByRole("button", { name: /Buono/ }).click();
+  await pg.screenshot({ path: path.join(os.tmpdir(), "p-voto.png"), fullPage: true });
   await pg.goBack();
   await pg.getByRole("button", { name: "Preferiti", exact: true }).click();
   ok((await pg.locator("main .riga").count()) === 1, "filtro preferiti");
