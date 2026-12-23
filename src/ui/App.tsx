@@ -4,6 +4,7 @@ import { APP_VERSION, SUPABASE_KEY, SUPABASE_URL } from "../config";
 import { newEvent, calById, cals, createDeviceKey, enableDeviceWrite, evColor, evMap, occurrences, pendingCount, pushKeyBad, ready, scheduleSync, sentSignal, session, settings, setSettings, syncState } from "../store";
 import { holidaysRange } from "../holidays";
 import { weeklyBackup } from "../backup";
+import { sessionReminders } from "../sessions";
 import { autoUpdatePC, checkUpdate, installUpdateAndroid, apkState, confirmUpdate, isAndroid, isTauri, onBack, onDeepLink, onResume, parseSessionLink, discord, pushWidgets, writeTrofeoEvents, setTrofeoLinkEmail, openUrl, readTrofeoLink, remindersFor, scheduleAndroid, statusBar, pcUpdate, restartApp, tickTauri, update, writeBackupPC, writeTrofeoLink } from "../platform";
 import { closeAll, cursor, overlays, pop, push, selDay, showToast, toast, width, now } from "./state";
 import { Icon } from "./icons";
@@ -346,6 +347,7 @@ export function App() {
         const ev = newEvent(s.start ?? new Date());
         ev.title = s.title;
         if (s.start && s.end) ev.end_at = s.end.toISOString();
+        if (s.start) ev.reminders = sessionReminders(s.start);          // sessioni D&D: giorno prima alle 8, 8 ore, 4 ore, 1 ora, 15 minuti
         push({ t: "editor", ev, isNew: true });
         if (s.pid != null) {                                              // salvato davvero: niente piu' promemoria «da confermare»
           const pid = s.pid;
