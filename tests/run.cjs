@@ -1,5 +1,5 @@
 // Tutte le prove dell'app (npm test). Su GitHub girano prima di compilare: se una fallisce, APK ed exe non escono.
-const tests = ["t_base", "t_account", "t_pages", "t_privacy", "t_devices", "t_sync", "t_multi", "t_principale", "t_backup", "t_csp", "t_sessioni"];
+const tests = ["t_base", "t_account", "t_pages", "t_privacy", "t_devices", "t_sync", "t_multi", "t_principale", "t_backup", "t_csp", "t_sessioni", "t_speciale"];
 (async () => {
   let ok = true;
   for (const t of tests) {

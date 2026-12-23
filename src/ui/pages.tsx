@@ -405,10 +405,11 @@ function PushStatusRow() {
 
 /** Android: annunci di sessione da Discord letti dalla notifica, tutto sul telefono (nessun dato esce). */
 function DiscordCard() {
-  const [st, setSt] = useState<{ access: boolean; channel: string; enabled: boolean } | null>(null);
+  const [st, setSt] = useState<{ access: boolean; channel: string; keyword?: string; enabled: boolean } | null>(null);
   const [ch, setCh] = useState("");
+  const [kw, setKw] = useState("sessione");
   const [test, setTest] = useState("");
-  const load = () => void discord.status().then((x) => { if (x) { setSt(x); setCh(x.channel); } }).catch(() => {});
+  const load = () => void discord.status().then((x) => { if (x) { setSt(x); setCh(x.channel); setKw(x.keyword || "sessione"); } }).catch(() => {});
   useEffect(() => { load(); const f = () => load(); document.addEventListener("visibilitychange", f); return () => document.removeEventListener("visibilitychange", f); }, []);
   if (!st) return null;
   return (
@@ -419,6 +420,9 @@ function DiscordCard() {
         <div class="val">{st.access ? "Attivo (si toglie da Android → Accesso alle notifiche)" : "Non attivo: tocca e abilita Calendario"}</div></div><Icon n="right" /></button>
       <div class="row"><Icon n="list" /><div class="grow"><div class="lab">Canale da guardare</div>
         <input class="inp" value={ch} aria-label="Canale Discord" maxLength={60} onInput={(e) => setCh((e.target as HTMLInputElement).value)} onBlur={() => void discord.config({ channel: ch }).then(load)} /></div></div>
+      <div class="row"><Icon n="list" /><div class="grow"><div class="lab">Parola nel titolo delle sessioni</div>
+        <div class="val">Il widget «Prossima sessione» mostra il primo evento con questa parola nel titolo</div>
+        <input class="inp" value={kw} aria-label="Parola delle sessioni" maxLength={40} onInput={(e) => setKw((e.target as HTMLInputElement).value)} onBlur={() => void discord.config({ keyword: kw })} /></div></div>
       <div class="row"><Icon n="check" /><div class="grow"><div class="lab">Prova con un testo</div>
         <textarea class="inp" rows={3} value={test} aria-label="Testo di prova" placeholder="Incolla qui un annuncio di sessione" onInput={(e) => setTest((e.target as HTMLTextAreaElement).value)} />
         <button class="btn" disabled={!test.trim()} onClick={() => void discord.test(test).then((ok) => showToast(ok ? "Controlla la notifica «Prova: sessione trovata»" : "Niente da proporre"))}>Prova</button></div></div>

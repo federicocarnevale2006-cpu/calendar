@@ -8,7 +8,9 @@
     <string name="widget_month">Mese</string>
     <string name="widget_agenda">Elenco eventi</string>
     <string name="widget_today">Oggi</string>
+    <string name="widget_session">Prossima sessione</string>
     <string name="widget_month_desc">Il mese con gli eventi colorati, come nel calendario Samsung</string>
     <string name="widget_agenda_desc">I prossimi eventi giorno per giorno</string>
+    <string name="widget_session_desc">Quanto manca alla prossima sessione di D&amp;D, con titolo e orario</string>
     <string name="widget_today_desc">La data di oggi e il prossimo evento</string>
 </resources>

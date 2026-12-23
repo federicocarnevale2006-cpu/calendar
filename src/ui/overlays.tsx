@@ -212,6 +212,9 @@ function endRuleBefore(ev: Ev, occStart: Date): string | null {
 // ------------------------------------------------------------------------------------------------------- editor
 const toLocalInput = (d: Date) => ({ date: ymd(d), time: hm(d) });
 
+export const SPECIAL_COLOR = "#ec4899";                     // rosa
+export const SPECIAL_REMINDERS = [0, 1440, 10080];             // alle 9 del giorno, 1 giorno prima, 1 settimana prima
+
 export function Editor({ ev, isNew, occ, scope }: { ev: Ev; isNew: boolean; occ?: Occ; scope?: "one" | "after" | "all" }) {
   const s0 = ev.all_day ? utcDateToLocal(ev.start_at) : new Date(ev.start_at);
   const e0 = ev.all_day ? utcDateToLocal(ev.end_at) : new Date(ev.end_at);
@@ -237,6 +240,7 @@ export function Editor({ ev, isNew, occ, scope }: { ev: Ev; isNew: boolean; occ?
   const shown = color || cal?.color || "#3b82f6";
   const start = allDay ? parseYmd(sd.date) : new Date(`${sd.date}T${sd.time || "00:00"}`);
   const end = allDay ? parseYmd(ed.date) : new Date(`${ed.date}T${ed.time || "00:00"}`);
+  const isSpecial = allDay && rule?.freq === "YEARLY" && color === SPECIAL_COLOR;
   const bad = !(end >= start) || isNaN(start.getTime()) || isNaN(end.getTime());
 
   const setStart = (v: { date: string; time: string }) => {           // l'inizio sposta anche la fine, mantenendo la durata
@@ -309,6 +313,10 @@ export function Editor({ ev, isNew, occ, scope }: { ev: Ev; isNew: boolean; occ?
       </div>
       <div class="card">
         <div class="row"><Icon n="clock" /><div class="grow lab">Tutto il giorno</div><Switch on={allDay} label="Tutto il giorno" onChange={setAllDay} /></div>
+        <button class="row click" aria-label="Giorno speciale" onClick={() => {                          // compleanno / anniversario: preset in un tocco
+          setAllDay(true); setRule({ freq: "YEARLY", interval: 1, byday: [], until: null, count: null }); setColor(SPECIAL_COLOR); setRem(SPECIAL_REMINDERS);
+          setEd(sd); showToast("Giorno speciale: ogni anno, colore rosa, avviso 1 settimana e 1 giorno prima");
+        }}><Icon n="bell" /><div class="grow"><div class="lab">Giorno speciale (compleanno, anniversario)</div><div class="val">{isSpecial ? "Impostato: tutto il giorno, ogni anno, colore rosa" : "Imposta tutto il giorno, ogni anno, colore e avvisi in anticipo"}</div></div>{isSpecial && <Icon n="check" />}</button>
         <div class="row"><Icon n="check" /><div class="grow"><div class="lab">Evento principale del giorno</div><div class="val">Il widget usa il suo colore per questo giorno</div></div><Switch on={main} label="Evento principale del giorno" onChange={setMain} /></div>
         <div class="row">
           <div style={{ width: "24px" }} />

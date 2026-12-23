@@ -47,7 +47,7 @@ import java.util.TimeZone;
 public final class CalWidgets {
     private CalWidgets() {}
 
-    static final int MONTH = 0, AGENDA = 1, TODAY = 2;
+    static final int MONTH = 0, AGENDA = 1, TODAY = 2, SESSION = 3;
     static final String[] MONTHS = {"gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"};
     static final String[] MON_SHORT = {"gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"};
     static final String[] DAYS = {"domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"};
@@ -184,7 +184,9 @@ public final class CalWidgets {
     }
 
     // --------------------------------------------------------------------------------------- aggiornamento
-    static final Class<?>[] PROVIDERS = {MonthWidget.class, AgendaWidget.class, TodayWidget.class};
+    static final Class<?>[] PROVIDERS = {MonthWidget.class, AgendaWidget.class, TodayWidget.class, SessionWidget.class};
+
+    static boolean small(int type) { return type == TODAY || type == SESSION; }
 
     /** Da un widget o dalla sveglia di mezzanotte: lettura da internet (se serve) e ridisegno, in un thread a parte. */
     static void refreshAsync(final Context ctx, final BroadcastReceiver.PendingResult pr, final boolean fetch) {
@@ -222,6 +224,7 @@ public final class CalWidgets {
         Painter pt = new Painter(ctx, cv, bmp.getWidth(), bmp.getHeight(), d * k);
         if (type == MONTH) pt.month();
         else if (type == AGENDA) pt.agenda();
+        else if (type == SESSION) pt.session();
         else pt.today();
         RemoteViews rv = new RemoteViews(ctx.getPackageName(), R.layout.widget_image);
         // sfondo: forma a parte che riempie sempre il widget (stesso colore e trasparenza di prima)
@@ -229,7 +232,7 @@ public final class CalWidgets {
         rv.setInt(R.id.widget_bg, "setImageAlpha", pt.bg >>> 24);
         rv.setImageViewBitmap(R.id.widget_img, bmp);
         rv.setOnClickPendingIntent(R.id.widget_img, openApp(ctx, null, 100 + type));
-        if (type == TODAY) rv.setViewVisibility(R.id.widget_add, View.GONE);
+        if (small(type)) rv.setViewVisibility(R.id.widget_add, View.GONE);
         else rv.setOnClickPendingIntent(R.id.widget_add, openApp(ctx, "calendario://nuovo", 200 + type));
         return rv;
     }
@@ -264,7 +267,7 @@ public final class CalWidgets {
             if (pw < 40 || ph < 40) { pw = 0; ph = 0; }
             if (lw < 40 || lh < 40) { lw = 0; lh = 0; }
         }
-        if (pw <= 0) { pw = type == TODAY ? 170 : 320; ph = type == MONTH ? 330 : (type == AGENDA ? 220 : 170); }
+        if (pw <= 0) { pw = small(type) ? 170 : 320; ph = type == MONTH ? 330 : (type == AGENDA ? 220 : (type == SESSION ? 120 : 170)); }
         return WidgetSizes.ladder(pw, ph, lw, lh);
     }
 
@@ -353,8 +356,8 @@ public final class CalWidgets {
                 w = o.getInt(land ? AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH : AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
                 h = o.getInt(land ? AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT : AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
             }
-            if (w <= 0) w = type == TODAY ? 170 : 320;
-            if (h <= 0) h = type == MONTH ? 330 : (type == AGENDA ? 220 : 170);
+            if (w <= 0) w = small(type) ? 170 : 320;
+            if (h <= 0) h = type == MONTH ? 330 : (type == AGENDA ? 220 : (type == SESSION ? 120 : 170));
         }
         return new float[]{w, h};
     }
@@ -904,6 +907,34 @@ public final class CalWidgets {
         }
 
         // ------------------------------------------------------------------------------------- oggi
+        /** Widget «Prossima sessione»: quanto manca, titolo, giorno e orario. */
+        void session() {
+            background();
+            float pad = 14 * d;
+            font(11, true, accent);
+            cv.drawText("PROSSIMA SESSIONE", pad + 2 * d, pad + 11 * d, p);
+            CalData.Occ o = NextSession.find(events(ctx), now.getTimeInMillis(), DiscordSessions.keyword(ctx));
+            if (o == null) {
+                font(13, false, muted);
+                cv.drawText(fit("Nessuna sessione in programma", W - pad * 2), pad + 2 * d, pad + 40 * d, p);
+                return;
+            }
+            long nowT = now.getTimeInMillis();
+            font(26, true, text);
+            cv.drawText(fit(NextSession.countdown(nowT, o.start, o.end), W - pad * 2), pad + 2 * d, pad + 46 * d, p);
+            p.setColor(o.ev.color);
+            float y = pad + 56 * d;
+            cv.drawRoundRect(new RectF(pad + 2 * d, y, pad + 5.5f * d, Math.min(H - pad, y + 34 * d)), 2 * d, 2 * d, p);
+            float tx = pad + 13 * d;
+            font(14, true, text);
+            cv.drawText(fit(o.ev.title, W - tx - pad), tx, y + 14 * d, p);
+            Calendar st = CalData.local(o.start);
+            String when = DAYS[st.get(Calendar.DAY_OF_WEEK) - 1] + " " + st.get(Calendar.DAY_OF_MONTH) + " " + MONTHS[st.get(Calendar.MONTH)].substring(0, 3)
+                + (o.allDay ? "" : " \u00b7 " + hm(o.start) + "\u2013" + hm(o.end));
+            font(12, false, muted);
+            cv.drawText(fit(when, W - tx - pad), tx, y + 31 * d, p);
+        }
+
         void today() {
             background();
             float pad = 14 * d;

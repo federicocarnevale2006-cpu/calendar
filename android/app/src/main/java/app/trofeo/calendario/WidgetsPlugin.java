@@ -62,6 +62,7 @@ public class WidgetsPlugin extends Plugin {
         JSObject o = new JSObject();
         o.put("access", androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.getPackageName()));
         o.put("channel", DiscordSessions.channelName(ctx));
+        o.put("keyword", DiscordSessions.keyword(ctx));
         o.put("enabled", DiscordSessions.enabled(ctx));
         call.resolve(o);
     }
@@ -74,8 +75,13 @@ public class WidgetsPlugin extends Plugin {
             String c = call.getString("channel", "");
             e.putString("canale", c == null ? "" : c.trim().substring(0, Math.min(60, c.trim().length())));
         }
+        if (call.hasOption("keyword")) {
+            String k = call.getString("keyword", "");
+            e.putString("parola", k == null || k.trim().isEmpty() ? "sessione" : k.trim().substring(0, Math.min(40, k.trim().length())));
+        }
         if (call.hasOption("enabled")) e.putBoolean("attivo", Boolean.TRUE.equals(call.getBoolean("enabled", true)));
         e.apply();
+        CalWidgets.refreshAsync(ctx, null, false);                       // il widget «Prossima sessione» usa la parola scelta
         call.resolve();
     }
 

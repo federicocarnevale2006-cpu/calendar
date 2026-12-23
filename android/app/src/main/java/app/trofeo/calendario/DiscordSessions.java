@@ -31,6 +31,8 @@ final class DiscordSessions {
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
     static String channelName(Context c) { return prefs(c).getString("canale", DEFAULT_CHANNEL); }
+    /** Parola che identifica le sessioni nel titolo (per il widget «Prossima sessione»). */
+    static String keyword(Context c) { return prefs(c).getString("parola", "sessione"); }
     static boolean enabled(Context c) { return prefs(c).getBoolean("attivo", true); }
 
     /** true se e' stata mostrata una proposta. test = prova dall'app: ignora il filtro del canale e non conta come «gia' visto». */

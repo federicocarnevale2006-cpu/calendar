@@ -227,8 +227,8 @@ const CalWidgets = registerPlugin<{
   setPending(o: { ops: unknown[]; url: string; anon: string }): Promise<void>;
   takeSent(): Promise<{ sent?: Record<string, number>; keyBad?: boolean }>;
   pushStatus(): Promise<PushStatus>;
-  discordStatus(): Promise<{ access: boolean; channel: string; enabled: boolean }>;
-  discordConfig(o: { channel?: string; enabled?: boolean }): Promise<void>;
+  discordStatus(): Promise<{ access: boolean; channel: string; keyword?: string; enabled: boolean }>;
+  discordConfig(o: { channel?: string; keyword?: string; enabled?: boolean }): Promise<void>;
   discordOpenAccess(): Promise<void>;
   discordDone(o: { id: number }): Promise<void>;
   discordTest(o: { text: string }): Promise<{ shown: boolean }>;
@@ -303,7 +303,7 @@ export async function statusBar(dark: boolean) {
 // ---- Sessioni da Discord (solo Android, tutto sul telefono) --------------------------------------------------------
 export const discord = {
   status: async () => (isAndroid ? await CalWidgets.discordStatus() : null),
-  config: async (o: { channel?: string; enabled?: boolean }) => { if (isAndroid) await CalWidgets.discordConfig(o); },
+  config: async (o: { channel?: string; keyword?: string; enabled?: boolean }) => { if (isAndroid) await CalWidgets.discordConfig(o); },
   openAccess: async () => { if (isAndroid) await CalWidgets.discordOpenAccess(); },
   done: async (id: number) => { if (isAndroid) await CalWidgets.discordDone({ id }); },
   test: async (text: string) => (isAndroid ? (await CalWidgets.discordTest({ text })).shown : false),
