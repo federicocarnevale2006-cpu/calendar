@@ -124,13 +124,18 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   await pg.locator("nav").getByText("Settimana").click();
   await pg.getByRole("button", { name: /Cucino una volta/ }).click();
   await pg.getByRole("button", { name: /Prepara la settimana/ }).click();
-  ok((await testo()).includes("Cosa serve per cucinare") && /Cucina \d+ porzion/.test(await testo()) && /(Frigo|Freezer):/.test(await testo()), "piano di cucina");
+  ok((await testo()).includes("Spesa per tutta la settimana") && /Cucina \d+ porzion/.test(await testo()) && /(Frigo|Freezer):/.test(await testo()), "piano di cucina");
   await pg.screenshot({ path: path.join(os.tmpdir(), "p-cucino.png"), fullPage: true });
   const primoPiatto = await pg.locator("main .piatto b").first().innerText();
   await pg.getByRole("button", { name: "Cambia i piatti" }).click();
   ok((await pg.locator("main .piatto b").first().innerText()) !== primoPiatto, "cambia i piatti");
   await pg.getByRole("button", { name: "Condividi la lista" }).click();
   ok((await pg.evaluate(() => window.tel.condiviso.at(-1))).startsWith("Spesa"), "lista per cucinare condivisa");
+  await pg.getByRole("button", { name: "3 giorni prima" }).click();
+  ok((await testo()).includes("momento dell'avviso è già passato") || (await testo()).includes("Ti avviso"), "avviso spesa impostato");
+  await pg.getByRole("button", { name: "No", exact: true }).click();
+  await pg.locator("main .voce input").first().click();
+  ok((await pg.locator("main .voce input:checked").count()) === 1, "spunta nella spesa della settimana");
   await pg.locator("main .piatto").first().click();
   ok((await testo()).includes("Come si fa"), "dalla cucina alla ricetta");
   await pg.goBack();
@@ -140,7 +145,7 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   await pg.locator("nav").getByText("Oggi").click();
   await pg.getByRole("button", { name: "Opzioni" }).click();
   await pg.getByRole("button", { name: "Attiva i promemoria" }).click();
-  ok(await pg.evaluate(() => window.tel.chiesto === 1 && window.tel.avvisi.at(-1).includes("Domani mangi al lavoro")), "promemoria accesi e programmati");
+  ok(await pg.evaluate(() => window.tel.chiesto >= 1 && window.tel.avvisi.at(-1).includes("Domani mangi al lavoro")), "promemoria accesi e programmati");
   await pg.getByRole("button", { name: "Spegni i promemoria" }).click();
   ok(await pg.evaluate(() => window.tel.avvisi.at(-1) === ""), "promemoria spenti: sveglie tolte");
   await pg.goBack();

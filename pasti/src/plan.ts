@@ -120,7 +120,7 @@ export function quantita(q: number | undefined, u: string | undefined): string {
 }
 
 /**
- * Cucino una volta a settimana: il giorno «il» prepara i pasti al lavoro di quel giorno e dei 6 dopo.
+ * Cucino una volta a settimana: il giorno «il» si cucinano i pasti al lavoro dei 7 giorni DOPO.
  * Pochi piatti diversi (al massimo 3), tutti congelabili: in frigo quelli che si mangiano in tempo, gli altri in freezer.
  */
 export function preparaSettimana(vecchio: Piano, il: string, turno: (d: string) => Giorno, esclusi: Tag[], preferiti: string[] = [], mai: string[] = []): Piano {
@@ -128,10 +128,10 @@ export function preparaSettimana(vecchio: Piano, il: string, turno: (d: string) 
   for (const [d, m] of Object.entries(vecchio)) {
     piano[d] = { ...m };
     // una preparazione precedente non ancora passata viene sostituita
-    for (const q of ["pranzo", "cena"] as Quale[]) if (d >= il && piano[d][q]?.pronto) delete piano[d][q];
+    for (const q of ["pranzo", "cena"] as Quale[]) if (d > il && piano[d][q]?.pronto) delete piano[d][q];
   }
   const posti: { d: string; q: Quale; n: number }[] = [];
-  for (let n = 0; n <= 6; n++) {
+  for (let n = 1; n <= 7; n++) {
     const d = piu(il, n), g = turno(d);
     if (g.pranzoAlLavoro) posti.push({ d, q: "pranzo", n });
     if (g.cenaAlLavoro) posti.push({ d, q: "cena", n });
@@ -158,7 +158,7 @@ export interface Cotto { id: string; pasti: { day: string; q: Quale; dove: Dove 
 /** Cosa si cucina il giorno «il» e dove va ogni porzione. */
 export function daCucinare(piano: Piano, il: string): Cotto[] {
   const out: Cotto[] = [];
-  for (let n = 0; n <= 6; n++) for (const q of ["pranzo", "cena"] as Quale[]) {
+  for (let n = 1; n <= 7; n++) for (const q of ["pranzo", "cena"] as Quale[]) {
     const day = piu(il, n), p = piano[day]?.[q];
     if (p?.pronto?.il !== il) continue;
     let c = out.find((x) => x.id === p.id);

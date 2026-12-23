@@ -8,7 +8,7 @@ import { completa, cambia, perId, permesse, spesa, quantita, avanzo, doppio, dop
 import { presa, negozio, testoLista } from "./spesa";
 import { promemoria } from "./promemoria";
 import { condividi, mandaPromemoria, chiediNotifiche, notificheOk, rileggiPermesso } from "./telefono";
-import { persone, esclusi, chiave, piano, turni, errore, leggiTurni, CHIAVE_OK, spunte, casa, aggiunte, giorniSpesa, preferiti, avvisi, voti, Voto } from "./store";
+import { persone, esclusi, chiave, piano, turni, errore, leggiTurni, CHIAVE_OK, spunte, casa, aggiunte, giorniSpesa, preferiti, avvisi, voti, Voto, primaSpesa } from "./store";
 import FOTO from "./foto.json";
 import { agg, rimandato, controllaAggiornamento, installa, TESTO } from "./aggiorna";
 import "./style.css";
@@ -67,7 +67,7 @@ function CartaPasto({ d, q, grande }: { d: string; q: Quale; grande?: boolean })
       </button>
       {av && <p class="nota"><b>Già pronto:</b> lo cucini {quando(av)}.</p>}
       {dp && <p class="nota"><b>Cucina doppio:</b> basta anche per {quando(dp)}.</p>}
-      {p.pronto && <p class="nota"><b>{p.pronto.dove === "freezer" ? "In freezer:" : "In frigo:"}</b> lo cucini {quandoCucinato(p.pronto.il)}{p.pronto.dove === "freezer" ? "; spostalo in frigo la sera prima." : "."}</p>}
+      {p.pronto && <p class="nota"><b>{p.pronto.dove === "freezer" ? "In freezer:" : "In frigo:"}</b> {p.pronto.il < oggi.value ? "cucinato" : "lo cucini"} {quandoCucinato(p.pronto.il)}{p.pronto.dove === "freezer" ? "; spostalo in frigo la sera prima." : "."}</p>}
       {(p.w || av) && <p class="nota">{r.scalda}</p>}
       {!av && !dp && !p.pronto && r.frigo >= 1 && <button class="leggero" onClick={raddoppia}>Cucina doppio</button>}
       {msg && <p class="nota">{msg}</p>}
@@ -98,7 +98,7 @@ function Settimana() {
   return (
     <>
       <header><small>I prossimi 7 giorni</small><h1>Settimana</h1></header>
-      <button class="idea" onClick={() => apri({ t: "cucino" })}><b>Cucino una volta</b><small>Prepara i pasti al lavoro di tutta la settimana ›</small></button>
+      <button class="idea" onClick={() => apri({ t: "cucino" })}><b>Cucino una volta</b><small>Cucini un giorno per tutta la settimana dopo ›</small></button>
       {giorni().map((d) => {
         const g = turno(d);
         return (
@@ -114,28 +114,42 @@ function Settimana() {
 
 const quandoCucinato = (d: string) => (d === oggi.value ? "oggi" : nomeGiorno(d).toLowerCase());
 function Cucino() {
-  const gg = giorni();
-  const fatto = gg.find((d) => daCucinare(piano.value, d).length);
-  const [il, setIl] = useState(fatto || gg.find((d) => turno(d).tipo === "riposo" && [0, 1, 2, 3, 4, 5, 6].some((n) => { const g = turno(piu(d, n)); return g.pranzoAlLavoro || g.cenaAlLavoro; })) || gg[0]);
+  const gg = Array.from({ length: 14 }, (_, n) => piu(oggi.value, n));
+  const dopo = (d: string) => [1, 2, 3, 4, 5, 6, 7].map((n) => turno(piu(d, n)));
+  const alLavoro = (d: string) => dopo(d).some((g) => g.pranzoAlLavoro || g.cenaAlLavoro);
+  const [il, setIl] = useState(() => gg.find((d) => daCucinare(piano.value, d).length) || gg.find((d) => turno(d).tipo === "riposo" && alLavoro(d)) || gg[0]);
   const [msg, setMsg] = useState("");
   const cotti = daCucinare(piano.value, il);
   const solo: typeof piano.value = {};
   for (const c of cotti) for (const x of c.pasti) solo[x.day] = { ...solo[x.day], [x.q]: piano.value[x.day]![x.q] };
   const voci = spesa(solo, Object.keys(solo), persone.value).filter((v) => !casa.value.includes(v.n));
+  const mancano = dopo(il).filter((g) => g.tipo === "ignoto").length;
+  const prima = primaSpesa.value, avviso = prima ? new Date(`${piu(il, -prima)}T${String(avvisi.value.ora).padStart(2, "0")}:00:00`).getTime() : 0;
   const prepara = () => {
     // «Cambia i piatti»: quelli di adesso restano fuori da questa scelta
     piano.value = preparaSettimana(piano.value, il, turno, esclusi.value, preferiti.value, [...mai(), ...cotti.map((c) => c.id)]);
     aggiorna();
-    setMsg(daCucinare(piano.value, il).length ? "" : "Nei 7 giorni da qui non risultano pasti al lavoro.");
+    setMsg(daCucinare(piano.value, il).length ? "" : "Nei 7 giorni dopo non risultano pasti al lavoro.");
+  };
+  const spunta = (v: Voce) => {
+    const x = { ...spunte.value };
+    if (presa(x[v.chiave], v.q, oggi.value)) delete x[v.chiave]; else x[v.chiave] = { q: v.q, fino: il };
+    spunte.value = x;
   };
   return (
     <>
       <Indietro />
-      <header><small>Solo i pasti al lavoro</small><h1>Cucino una volta</h1></header>
+      <header><small>Per i pasti al lavoro della settimana dopo</small><h1>Cucino una volta</h1></header>
       <div class="carta"><h3>Che giorno cucini?</h3>
         <div class="chip">{gg.map((d) => <button class={il === d ? "on" : ""} aria-pressed={il === d} onClick={() => { setIl(d); setMsg(""); }}>{nomeGiorno(d)}{turno(d).tipo === "riposo" ? " · libero" : ""}</button>)}</div>
+        {mancano > 0 && <p class="nota">Nel Calendario mancano i turni di {mancano} {mancano === 1 ? "giorno" : "giorni"} di quella settimana.</p>}
         <button class="pieno" onClick={prepara}>{cotti.length ? "Cambia i piatti" : "Prepara la settimana"}</button>
         {msg && <p class="nota">{msg}</p>}
+      </div>
+      <div class="carta"><h3>Avvisami di fare la spesa</h3>
+        <div class="filtri">{([[0, "No"], [2, "2 giorni prima"], [3, "3 giorni prima"]] as const).map(([k, t]) => <button class={prima === k ? "on" : ""} aria-pressed={prima === k} onClick={() => { primaSpesa.value = k; if (k) chiediNotifiche(); }}>{t}</button>)}</div>
+        {prima > 0 && !notificheOk.value && <p class="nota">Le notifiche sono bloccate: attivale in Impostazioni → App → Pasti → Notifiche.</p>}
+        {prima > 0 && cotti.length > 0 && <p class="nota">{avviso > Date.now() ? `Ti avviso ${nomeGiorno(piu(il, -prima)).toLowerCase()} alle ${avvisi.value.ora}:00.` : "Per questo giorno il momento dell'avviso è già passato: fai la spesa appena puoi."}</p>}
       </div>
       {cotti.map((c) => { const r = perId(c.id)!, n = c.pasti.length * persone.value; return (
         <div class="carta">
@@ -145,7 +159,7 @@ function Cucino() {
       ); })}
       {cotti.length > 0 && <>
         <div class="carta"><p>Metti tutto in frigo o freezer entro 2 ore. Scongela sempre in frigo, la sera prima. Insalata, carote e finocchi preparali il giorno stesso.</p></div>
-        <div class="carta"><h3>Cosa serve per cucinare</h3>{voci.map((v) => <p class="nota">{v.n}: {negozio(v).compra}</p>)}</div>
+        <div class="carta"><h3>Spesa per tutta la settimana</h3>{voci.map((v) => { const ok = presa(spunte.value[v.chiave], v.q, oggi.value); return <div class={"voce" + (ok ? " preso" : "")}><label><input type="checkbox" checked={ok} onChange={() => spunta(v)} /><span>{v.n}<small>{negozio(v).compra}</small></span></label></div>; })}</div>
         <button class="pieno" onClick={async () => setMsg(await condividi(testoLista(voci, [])))}>Condividi la lista</button>
       </>}
     </>
@@ -386,6 +400,6 @@ function App() {
 }
 
 // i promemoria seguono da soli il menu, i turni e le Opzioni
-effect(() => { mandaPromemoria(avvisi.value.on ? promemoria(piano.value, giorni(), avvisi.value.ora, Date.now()) : ""); });
+effect(() => { mandaPromemoria(avvisi.value.on || primaSpesa.value ? promemoria(piano.value, giorni(), avvisi.value.ora, Date.now(), avvisi.value.on, primaSpesa.value) : ""); });
 
 render(<App />, document.getElementById("app")!);

@@ -26,6 +26,7 @@ export const giorniSpesa = salvato<number>("giorni-spesa", 7);
 export const preferiti = salvato<string[]>("preferiti", []);
 export interface Voto { mai?: boolean; min?: number; nota?: string }
 export const voti = salvato<Record<string, Voto>>("voti", {});
+export const primaSpesa = salvato<number>("spesa-prima", 0);
 export const avvisi = salvato<{ on: boolean; ora: number }>("avvisi", { on: false, ora: 20 });
 export const aggiornato = salvato<number>("aggiornato", 0);
 export const errore = signal("");

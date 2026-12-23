@@ -112,7 +112,7 @@ export default function (ok: (c: unknown, n: string) => void) {
   const il = giorni[0];
   const prep = preparaSettimana(completa({}, giorni, turno, []), il, turno, []);
   const cotti = daCucinare(prep, il), tutti = cotti.flatMap((c) => c.pasti.map((x) => ({ ...x, r: perId(c.id)! })));
-  const alLavoro = [0, 1, 2, 3, 4, 5, 6].reduce((s, n) => s + (turno(piu(il, n)).pranzoAlLavoro ? 1 : 0) + (turno(piu(il, n)).cenaAlLavoro ? 1 : 0), 0);
+  const alLavoro = [1, 2, 3, 4, 5, 6, 7].reduce((s, n) => s + (turno(piu(il, n)).pranzoAlLavoro ? 1 : 0) + (turno(piu(il, n)).cenaAlLavoro ? 1 : 0), 0);
   ok(alLavoro > 0 && tutti.length === alLavoro && cotti.length >= 1 && cotti.length <= 3, "settimana: tutti i pasti al lavoro con pochi piatti");
   ok(tutti.every((x) => x.r.lavoro && x.r.freezer), "settimana: solo piatti congelabili");
   ok(tutti.every((x) => { let n = 0; while (piu(il, n) !== x.day) n++; return x.dove === (n <= x.r.frigo ? "frigo" : "freezer"); }), "settimana: in frigo solo se si mangia in tempo");
@@ -120,6 +120,14 @@ export default function (ok: (c: unknown, n: string) => void) {
   ok(JSON.stringify(completa(prep, giorni, turno, [], [], [cotti[0].id]).valueOf()).includes(cotti[0].id), "settimana: «mai piu'» non butta il cibo gia' cucinato");
   ok(daCucinare(preparaSettimana(prep, il, turno, []), il).reduce((s, c) => s + c.pasti.length, 0) === alLavoro, "settimana: rifatta non si raddoppia");
   ok(daCucinare(preparaSettimana({}, il, () => analizza([]), []), il).length === 0, "settimana: senza turni niente");
+  ok(tutti.every((x) => x.day > il && x.day <= piu(il, 7)), "settimana: i 7 giorni DOPO quello in cui cucino");
+  const lontano = preparaSettimana({}, piu(il, 5), turno, []);
+  if (daCucinare(lontano, piu(il, 5)).length) {
+    const sp2 = promemoria(lontano, [], 20, new Date(`${il}T12:00:00`).getTime(), false, 2);
+    ok(sp2.startsWith(String(new Date(`${piu(il, 3)}T20:00:00`).getTime()) + "\t") && sp2.includes("compra gli ingredienti") && !sp2.includes("\n"), "avviso spesa 2 giorni prima");
+    ok(promemoria(lontano, [], 20, new Date(`${il}T12:00:00`).getTime(), false, 3).startsWith(String(new Date(`${piu(il, 2)}T20:00:00`).getTime())), "avviso spesa 3 giorni prima");
+    ok(promemoria(lontano, [], 20, new Date(`${piu(il, 4)}T12:00:00`).getTime(), false, 2) === "" && promemoria(lontano, [], 20, 0, false, 0) === "", "avviso spesa: passato o spento");
+  } else ok(false, "turni di prova per la settimana lontana");
   const freddo = tutti.find((x) => x.dove === "freezer")!;
   ok(!!freddo && promemoria(prep, [piu(freddo.day, -1)], 20, 0).includes("sposta dal freezer al frigo"), "settimana: ricorda di scongelare");
   ok(promemoria(prep, [piu(freddo.day, -1)], 20, 0).includes("posate"), "promemoria: posate");

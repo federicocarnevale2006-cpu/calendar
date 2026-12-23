@@ -2,10 +2,18 @@
 import { avanzo, perId, Piano, Quale } from "./plan";
 import { piu } from "./shifts";
 
-export function promemoria(piano: Piano, giorni: string[], ora: number, adesso: number): string {
+const alle = (d: string, ora: number) => new Date(`${d}T${String(ora).padStart(2, "0")}:00:00`).getTime();
+
+/** «prima» giorni prima di un giorno di cucina: comprare gli ingredienti (0 = spento). */
+export function promemoria(piano: Piano, giorni: string[], ora: number, adesso: number, sera = true, prima = 0): string {
   const righe: string[] = [];
-  for (const d of giorni) {
-    const quando = new Date(`${d}T${String(ora).padStart(2, "0")}:00:00`).getTime(), dom = piu(d, 1);
+  const cucine = new Set(Object.values(piano).flatMap((m) => [m.pranzo?.pronto?.il, m.cena?.pronto?.il]));
+  if (prima > 0) for (const il of [...cucine].sort()) {
+    const quando = il ? alle(piu(il, -prima), ora) : 0;
+    if (quando > adesso) righe.push(`${quando}\tFra ${prima} giorni cucini: compra gli ingredienti per la settimana. La lista è in Settimana → Cucino una volta.`);
+  }
+  if (sera) for (const d of giorni) {
+    const quando = alle(d, ora), dom = piu(d, 1);
     if (!(quando > adesso)) continue;
     const prepara: string[] = [], porta: string[] = [], scongela: string[] = [];
     for (const q of ["pranzo", "cena"] as Quale[]) {
