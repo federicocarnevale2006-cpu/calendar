@@ -227,7 +227,7 @@ function Crediti() {
   return (
     <>
       <Indietro />
-      <header><small>Da Wikimedia Commons, ritagliate e ridotte</small><h1>Crediti foto</h1></header>
+      <header><small>Da Pexels e Wikimedia Commons, ritagliate e ridotte</small><h1>Crediti foto</h1></header>
       {Object.entries(FOTO as Record<string, { autore: string; licenza: string; file: string }>).map(([id, f]) => { const r = perId(id); return r && <Riga r={r} destra={`${f.autore} · ${f.licenza} · ${f.file}`} />; })}
     </>
   );
