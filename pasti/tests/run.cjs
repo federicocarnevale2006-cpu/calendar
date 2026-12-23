@@ -120,6 +120,21 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   await pg.goBack();
   await pg.getByRole("button", { name: "Preferiti", exact: true }).click();
   ok((await pg.locator("main .riga").count()) === 1, "filtro preferiti");
+  // cucino una volta a settimana
+  await pg.locator("nav").getByText("Settimana").click();
+  await pg.getByRole("button", { name: /Cucino una volta/ }).click();
+  await pg.getByRole("button", { name: /Prepara la settimana/ }).click();
+  ok((await testo()).includes("Cosa serve per cucinare") && /Cucina \d+ porzion/.test(await testo()) && /(Frigo|Freezer):/.test(await testo()), "piano di cucina");
+  await pg.screenshot({ path: path.join(os.tmpdir(), "p-cucino.png"), fullPage: true });
+  const primoPiatto = await pg.locator("main .piatto b").first().innerText();
+  await pg.getByRole("button", { name: "Cambia i piatti" }).click();
+  ok((await pg.locator("main .piatto b").first().innerText()) !== primoPiatto, "cambia i piatti");
+  await pg.getByRole("button", { name: "Condividi la lista" }).click();
+  ok((await pg.evaluate(() => window.tel.condiviso.at(-1))).startsWith("Spesa"), "lista per cucinare condivisa");
+  await pg.locator("main .piatto").first().click();
+  ok((await testo()).includes("Come si fa"), "dalla cucina alla ricetta");
+  await pg.goBack();
+  await pg.goBack();
   // promemoria: spenti di base, poi accesi
   ok((await pg.evaluate(() => window.tel.avvisi.every((e) => e === ""))), "promemoria spenti di base");
   await pg.locator("nav").getByText("Oggi").click();

@@ -2,7 +2,8 @@
 import { RICETTE, Ricetta, Tag, Proteina, CONTORNI } from "./recipes";
 import { Giorno, piu } from "./shifts";
 
-export interface Pasto { id: string; w: boolean; da?: string }        // w = pensato per il lavoro; da = "giorno pasto" in cui e' stato cucinato
+export type Dove = "frigo" | "freezer";
+export interface Pasto { id: string; w: boolean; da?: string; pronto?: { il: string; dove: Dove } }        // w = pensato per il lavoro; da = "giorno pasto" in cui e' stato cucinato
 export interface Menu { pranzo?: Pasto; cena?: Pasto }
 export type Piano = Record<string, Menu>;
 export type Quale = "pranzo" | "cena";
@@ -45,7 +46,7 @@ export function completa(vecchio: Piano, giorni: string[], turno: (d: string) =>
       const { lista, w } = adatte(q, g, esclusi, mai);
       const c = m[q] && perId(m[q]!.id);
       // «mai piu'» vale dal giorno dopo: quello di oggi puo' essere gia' cucinato
-      const valido = c && (d === giorni[0] || !mai.includes(c.id)) && m[q]!.w === w && !c.tag.some((t) => esclusi.includes(t)) && (!w || (c.lavoro && c.frigo >= 1));
+      const valido = c && (d === giorni[0] || !!m[q]!.pronto || !mai.includes(c.id)) && m[q]!.w === w && !c.tag.some((t) => esclusi.includes(t)) && (!w || (c.lavoro && c.frigo >= 1));
       if (valido) continue;
       const r = scegli(piano, d, lista, w, preferiti);
       if (r) m[q] = { id: r.id, w }; else delete m[q];
@@ -116,4 +117,53 @@ export function quantita(q: number | undefined, u: string | undefined): string {
   const n = u === "g" || u === "ml" ? Math.round(q) : Math.ceil(q * 2) / 2;
   const unita = u && n <= 1 ? UNO[u] || u : u;
   return `${String(n).replace(".", ",")}${unita ? " " + unita : ""}`;
+}
+
+/**
+ * Cucino una volta a settimana: il giorno «il» prepara i pasti al lavoro di quel giorno e dei 6 dopo.
+ * Pochi piatti diversi (al massimo 3), tutti congelabili: in frigo quelli che si mangiano in tempo, gli altri in freezer.
+ */
+export function preparaSettimana(vecchio: Piano, il: string, turno: (d: string) => Giorno, esclusi: Tag[], preferiti: string[] = [], mai: string[] = []): Piano {
+  const piano: Piano = {};
+  for (const [d, m] of Object.entries(vecchio)) {
+    piano[d] = { ...m };
+    // una preparazione precedente non ancora passata viene sostituita
+    for (const q of ["pranzo", "cena"] as Quale[]) if (d >= il && piano[d][q]?.pronto) delete piano[d][q];
+  }
+  const posti: { d: string; q: Quale; n: number }[] = [];
+  for (let n = 0; n <= 6; n++) {
+    const d = piu(il, n), g = turno(d);
+    if (g.pranzoAlLavoro) posti.push({ d, q: "pranzo", n });
+    if (g.cenaAlLavoro) posti.push({ d, q: "cena", n });
+  }
+  let lista = permesse(esclusi, mai).filter((r) => r.lavoro && r.freezer && r.frigo >= 1);
+  for (const { d, q } of posti) delete piano[d]?.[q];
+  const piatti: Ricetta[] = [];
+  const quanti = Math.min(3, Math.ceil(posti.length / 2));
+  while (piatti.length < quanti && lista.length) {
+    // scegli() varia le proteine guardando il menu intorno: il piatto appena scelto va messo nel piano
+    const prova = { ...piano };
+    piatti.forEach((r, k) => { const x = posti[k]; prova[x.d] = { ...prova[x.d], [x.q]: { id: r.id, w: true } }; });
+    const r = scegli(prova, posti[piatti.length].d, lista, true, preferiti)!;
+    piatti.push(r); lista = lista.filter((x) => x.id !== r.id && (x.p !== r.p || lista.every((y) => y.p === r.p)));
+  }
+  if (piatti.length) posti.forEach(({ d, q, n }, k) => {
+    const r = piatti[k % piatti.length];
+    piano[d] = { ...piano[d], [q]: { id: r.id, w: true, pronto: { il, dove: n <= r.frigo ? "frigo" : "freezer" } } };
+  });
+  return piano;
+}
+
+export interface Cotto { id: string; pasti: { day: string; q: Quale; dove: Dove }[] }
+/** Cosa si cucina il giorno «il» e dove va ogni porzione. */
+export function daCucinare(piano: Piano, il: string): Cotto[] {
+  const out: Cotto[] = [];
+  for (let n = 0; n <= 6; n++) for (const q of ["pranzo", "cena"] as Quale[]) {
+    const day = piu(il, n), p = piano[day]?.[q];
+    if (p?.pronto?.il !== il) continue;
+    let c = out.find((x) => x.id === p.id);
+    if (!c) out.push((c = { id: p.id, pasti: [] }));
+    c.pasti.push({ day, q, dove: p.pronto.dove });
+  }
+  return out;
 }

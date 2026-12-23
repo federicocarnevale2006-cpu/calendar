@@ -4,7 +4,7 @@ import { useEffect, useState } from "preact/hooks";
 import { signal } from "@preact/signals";
 import { Ricetta, Tag, CONTORNI } from "./recipes";
 import { analizza, ymd, piu } from "./shifts";
-import { completa, cambia, perId, permesse, spesa, quantita, avanzo, doppio, doppioDi, Quale, Voce } from "./plan";
+import { completa, cambia, perId, permesse, spesa, quantita, avanzo, doppio, doppioDi, Quale, Voce, preparaSettimana, daCucinare } from "./plan";
 import { presa, negozio, testoLista } from "./spesa";
 import { promemoria } from "./promemoria";
 import { condividi, mandaPromemoria, chiediNotifiche, notificheOk, rileggiPermesso } from "./telefono";
@@ -13,7 +13,7 @@ import FOTO from "./foto.json";
 import { agg, rimandato, controllaAggiornamento, installa, TESTO } from "./aggiorna";
 import "./style.css";
 
-type Vista = { t: "oggi" | "settimana" | "ricette" | "spesa" | "opzioni" | "crediti" } | { t: "ricetta"; id: string } | { t: "idea" };
+type Vista = { t: "oggi" | "settimana" | "ricette" | "spesa" | "opzioni" | "crediti" } | { t: "ricetta"; id: string; n?: number } | { t: "idea" } | { t: "cucino" };
 const vista = signal<Vista>({ t: "oggi" });
 const apri = (v: Vista) => { history.pushState(v, ""); vista.value = v; scrollTo(0, 0); };
 const scheda = (v: Vista) => { history.replaceState(v, ""); vista.value = v; scrollTo(0, 0); };
@@ -67,8 +67,9 @@ function CartaPasto({ d, q, grande }: { d: string; q: Quale; grande?: boolean })
       </button>
       {av && <p class="nota"><b>Già pronto:</b> lo cucini {quando(av)}.</p>}
       {dp && <p class="nota"><b>Cucina doppio:</b> basta anche per {quando(dp)}.</p>}
+      {p.pronto && <p class="nota"><b>{p.pronto.dove === "freezer" ? "In freezer:" : "In frigo:"}</b> lo cucini {quandoCucinato(p.pronto.il)}{p.pronto.dove === "freezer" ? "; spostalo in frigo la sera prima." : "."}</p>}
       {(p.w || av) && <p class="nota">{r.scalda}</p>}
-      {!av && !dp && r.frigo >= 1 && <button class="leggero" onClick={raddoppia}>Cucina doppio</button>}
+      {!av && !dp && !p.pronto && r.frigo >= 1 && <button class="leggero" onClick={raddoppia}>Cucina doppio</button>}
       {msg && <p class="nota">{msg}</p>}
       <button class="leggero" onClick={() => { piano.value = cambia(piano.value, d, q, turno(d), esclusi.value, mai()); }}>Cambia piatto</button>
     </div>
@@ -77,7 +78,7 @@ function CartaPasto({ d, q, grande }: { d: string; q: Quale; grande?: boolean })
 
 function Oggi() {
   const d = oggi.value, g = turno(d), dom = piu(d, 1), gd = turno(dom);
-  const prep = (["pranzo", "cena"] as Quale[]).filter((q) => !avanzo(piano.value, dom, q)).map((q) => piano.value[dom]?.[q]).filter((p) => p?.w).map((p) => perId(p!.id)!).filter(Boolean);
+  const prep = (["pranzo", "cena"] as Quale[]).filter((q) => !avanzo(piano.value, dom, q) && !piano.value[dom]?.[q]?.pronto).map((q) => piano.value[dom]?.[q]).filter((p) => p?.w).map((p) => perId(p!.id)!).filter(Boolean);
   return (
     <>
       <header><small>{nomeGiorno(d, true)}</small><h1>Oggi</h1></header>
@@ -97,15 +98,56 @@ function Settimana() {
   return (
     <>
       <header><small>I prossimi 7 giorni</small><h1>Settimana</h1></header>
+      <button class="idea" onClick={() => apri({ t: "cucino" })}><b>Cucino una volta</b><small>Prepara i pasti al lavoro di tutta la settimana ›</small></button>
       {giorni().map((d) => {
         const g = turno(d);
         return (
           <section>
             <h2>{nomeGiorno(d)} <small>{chiave.value ? g.testo : ""}</small></h2>
-            {(["pranzo", "cena"] as Quale[]).map((q) => { const p = piano.value[d]?.[q], r = p && perId(p.id); return r && <Riga r={r} sopra={(q === "pranzo" ? "Pranzo" : "Cena") + (p!.w ? " al lavoro" : "") + (avanzo(piano.value, d, q) ? " · già pronto" : doppioDi(piano.value, d, q) ? " · cucina doppio" : "")} />; })}
+            {(["pranzo", "cena"] as Quale[]).map((q) => { const p = piano.value[d]?.[q], r = p && perId(p.id); return r && <Riga r={r} sopra={(q === "pranzo" ? "Pranzo" : "Cena") + (p!.w ? " al lavoro" : "") + (p!.pronto ? (p!.pronto.dove === "freezer" ? " · in freezer" : " · già pronto") : avanzo(piano.value, d, q) ? " · già pronto" : doppioDi(piano.value, d, q) ? " · cucina doppio" : "")} />; })}
           </section>
         );
       })}
+    </>
+  );
+}
+
+const quandoCucinato = (d: string) => (d === oggi.value ? "oggi" : nomeGiorno(d).toLowerCase());
+function Cucino() {
+  const gg = giorni();
+  const fatto = gg.find((d) => daCucinare(piano.value, d).length);
+  const [il, setIl] = useState(fatto || gg.find((d) => turno(d).tipo === "riposo" && [0, 1, 2, 3, 4, 5, 6].some((n) => { const g = turno(piu(d, n)); return g.pranzoAlLavoro || g.cenaAlLavoro; })) || gg[0]);
+  const [msg, setMsg] = useState("");
+  const cotti = daCucinare(piano.value, il);
+  const solo: typeof piano.value = {};
+  for (const c of cotti) for (const x of c.pasti) solo[x.day] = { ...solo[x.day], [x.q]: piano.value[x.day]![x.q] };
+  const voci = spesa(solo, Object.keys(solo), persone.value).filter((v) => !casa.value.includes(v.n));
+  const prepara = () => {
+    // «Cambia i piatti»: quelli di adesso restano fuori da questa scelta
+    piano.value = preparaSettimana(piano.value, il, turno, esclusi.value, preferiti.value, [...mai(), ...cotti.map((c) => c.id)]);
+    aggiorna();
+    setMsg(daCucinare(piano.value, il).length ? "" : "Nei 7 giorni da qui non risultano pasti al lavoro.");
+  };
+  return (
+    <>
+      <Indietro />
+      <header><small>Solo i pasti al lavoro</small><h1>Cucino una volta</h1></header>
+      <div class="carta"><h3>Che giorno cucini?</h3>
+        <div class="chip">{gg.map((d) => <button class={il === d ? "on" : ""} aria-pressed={il === d} onClick={() => { setIl(d); setMsg(""); }}>{nomeGiorno(d)}{turno(d).tipo === "riposo" ? " · libero" : ""}</button>)}</div>
+        <button class="pieno" onClick={prepara}>{cotti.length ? "Cambia i piatti" : "Prepara la settimana"}</button>
+        {msg && <p class="nota">{msg}</p>}
+      </div>
+      {cotti.map((c) => { const r = perId(c.id)!, n = c.pasti.length * persone.value; return (
+        <div class="carta">
+          <button class="piatto riga0" onClick={() => apri({ t: "ricetta", id: r.id, n })}><Foto r={r} c="mini" /><span class="cresci"><b>{r.nome}</b><small>Cucina {n} {n === 1 ? "porzione" : "porzioni"} · {durata(r)}</small></span></button>
+          {c.pasti.map((x) => <p class="nota"><b>{x.dove === "freezer" ? "Freezer" : "Frigo"}:</b> {nomeGiorno(x.day)}, {x.q}</p>)}
+        </div>
+      ); })}
+      {cotti.length > 0 && <>
+        <div class="carta"><p>Metti tutto in frigo o freezer entro 2 ore. Scongela sempre in frigo, la sera prima. Insalata, carote e finocchi preparali il giorno stesso.</p></div>
+        <div class="carta"><h3>Cosa serve per cucinare</h3>{voci.map((v) => <p class="nota">{v.n}: {negozio(v).compra}</p>)}</div>
+        <button class="pieno" onClick={async () => setMsg(await condividi(testoLista(voci, [])))}>Condividi la lista</button>
+      </>}
     </>
   );
 }
@@ -169,9 +211,9 @@ function ComeVenuto({ r }: { r: Ricetta }) {
   );
 }
 
-function Scheda({ id }: { id: string }) {
+function Scheda({ id, porzioni }: { id: string; porzioni?: number }) {
   const r = perId(id);
-  const [n, setN] = useState(persone.value);
+  const [n, setN] = useState(porzioni || persone.value);
   const [msg, setMsg] = useState("");
   if (!r) return <Indietro />;
   const c = CONTORNI[r.contorno];
@@ -334,7 +376,8 @@ function App() {
         {v.t === "opzioni" && <Opzioni />}
         {v.t === "crediti" && <Crediti />}
         {v.t === "idea" && <Idea />}
-        {v.t === "ricetta" && <Scheda key={v.id} id={v.id} />}
+        {v.t === "ricetta" && <Scheda key={v.id} id={v.id} porzioni={v.n} />}
+        {v.t === "cucino" && <Cucino />}
       </main>
       <Aggiornamento />
       <nav>{([["oggi", "Oggi"], ["settimana", "Settimana"], ["ricette", "Ricette"], ["spesa", "Spesa"]] as const).map(([t, n]) => <button class={v.t === t ? "on" : ""} onClick={() => scheda({ t })}>{n}</button>)}</nav>

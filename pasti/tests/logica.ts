@@ -1,6 +1,6 @@
 import { RICETTE, CONTORNI } from "../src/recipes";
 import { analizza, piu } from "../src/shifts";
-import { completa, cambia, perId, permesse, spesa, quantita, doppio, doppioDi, avanzo, Piano } from "../src/plan";
+import { completa, cambia, perId, permesse, spesa, quantita, doppio, doppioDi, avanzo, Piano, preparaSettimana, daCucinare } from "../src/plan";
 import { presa, negozio, testoLista } from "../src/spesa";
 import { promemoria } from "../src/promemoria";
 import FOTO from "../src/foto.json";
@@ -107,4 +107,20 @@ export default function (ok: (c: unknown, n: string) => void) {
   ok(completa(primo, giorni, turno, [], [], [oggiId])[giorni[0]].cena!.id === oggiId, "mai piu': il piatto di oggi resta");
   ok(permesse([], [via]).every((r) => r.id !== via) && cambia(primo, giorni[1], "cena", turno(giorni[1]), [], [via])[giorni[1]].cena!.id !== via, "mai piu': fuori anche da idee e cambia piatto");
   ok(RICETTE.length >= 75, "almeno 75 ricette");
+
+  // cucino una volta a settimana
+  const il = giorni[0];
+  const prep = preparaSettimana(completa({}, giorni, turno, []), il, turno, []);
+  const cotti = daCucinare(prep, il), tutti = cotti.flatMap((c) => c.pasti.map((x) => ({ ...x, r: perId(c.id)! })));
+  const alLavoro = [0, 1, 2, 3, 4, 5, 6].reduce((s, n) => s + (turno(piu(il, n)).pranzoAlLavoro ? 1 : 0) + (turno(piu(il, n)).cenaAlLavoro ? 1 : 0), 0);
+  ok(alLavoro > 0 && tutti.length === alLavoro && cotti.length >= 1 && cotti.length <= 3, "settimana: tutti i pasti al lavoro con pochi piatti");
+  ok(tutti.every((x) => x.r.lavoro && x.r.freezer), "settimana: solo piatti congelabili");
+  ok(tutti.every((x) => { let n = 0; while (piu(il, n) !== x.day) n++; return x.dove === (n <= x.r.frigo ? "frigo" : "freezer"); }), "settimana: in frigo solo se si mangia in tempo");
+  ok(JSON.stringify(completa(prep, giorni, turno, [])) === JSON.stringify(prep), "settimana: il menu non la cambia");
+  ok(JSON.stringify(completa(prep, giorni, turno, [], [], [cotti[0].id]).valueOf()).includes(cotti[0].id), "settimana: «mai piu'» non butta il cibo gia' cucinato");
+  ok(daCucinare(preparaSettimana(prep, il, turno, []), il).reduce((s, c) => s + c.pasti.length, 0) === alLavoro, "settimana: rifatta non si raddoppia");
+  ok(daCucinare(preparaSettimana({}, il, () => analizza([]), []), il).length === 0, "settimana: senza turni niente");
+  const freddo = tutti.find((x) => x.dove === "freezer")!;
+  ok(!!freddo && promemoria(prep, [piu(freddo.day, -1)], 20, 0).includes("sposta dal freezer al frigo"), "settimana: ricorda di scongelare");
+  ok(promemoria(prep, [piu(freddo.day, -1)], 20, 0).includes("posate"), "promemoria: posate");
 }
