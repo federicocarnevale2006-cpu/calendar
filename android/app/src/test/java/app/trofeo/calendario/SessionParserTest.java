@@ -49,4 +49,11 @@ public class SessionParserTest {
         SessionParser.Result r = SessionParser.parse("Sessione di lunedì 21 ore 99", at(2026, 11, 20, 10, 0));
         assertEquals(at(2026, 11, 21, 21, 0), r.start);   // orario non valido: si ripiega sulla sera
     }
+
+    @Test public void nomeCanaleConEmojiESimboli() {
+        String canale = SessionParser.key("annunci-sessione");
+        assertTrue(SessionParser.key("Volstgalph (#\uD83D\uDCE3annunci-sessione\uD83D\uDCE3, Server D&D)").contains(canale));
+        assertTrue(SessionParser.key("# \uD83D\uDCE3 annunci\u2011sessione \uD83D\uDCE3").contains(canale));
+        assertFalse(SessionParser.key("#chiacchiere (Server D&D)").contains(canale));
+    }
 }

@@ -33,8 +33,8 @@ final class DiscordSessions {
         if (text == null || text.trim().isEmpty()) return false;
         if (!test) {
             if (!enabled(ctx)) return false;
-            String ch = SessionParser.norm(channelName(ctx)).replace("#", "").trim();
-            if (!ch.isEmpty() && !SessionParser.norm(text).contains(ch)) return false;      // un'altra notifica di Discord: non si guarda oltre
+            String ch = SessionParser.key(channelName(ctx));
+            if (!ch.isEmpty() && !SessionParser.key(text).contains(ch)) return false;      // un'altra notifica di Discord: non si guarda oltre
             String key = Integer.toHexString(text.hashCode()) + "-" + text.length();
             SharedPreferences p = prefs(ctx);
             String seen = p.getString("visti", "");

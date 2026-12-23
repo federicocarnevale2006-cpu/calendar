@@ -29,6 +29,9 @@ final class SessionParser {
         return n.toLowerCase(Locale.ROOT).replace('\u2019', '\'').replace('\u2018', '\'');
     }
 
+    /** Solo lettere e numeri (niente emoji, trattini o spazi): per confrontare i nomi dei canali anche se Discord cambia i simboli. */
+    static String key(String s) { return norm(s).replaceAll("[^a-z0-9]", ""); }
+
     private static final Pattern DAY_NUM = Pattern.compile("\\b(domenica|lunedi|martedi|mercoledi|giovedi|venerdi|sabato)\\s+(\\d{1,2})(?:\\s+(gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)|/(\\d{1,2}))?");
     private static final Pattern DATE_ONLY = Pattern.compile("\\b(\\d{1,2})\\s+(gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)\\b");
     private static final Pattern TIME_RANGE = Pattern.compile("\\b(?:ore|alle|dalle|h)\\s*(\\d{1,2})(?:[:.](\\d{2}))?\\s*(?:-|\u2013|\u2014|alle|a|fino alle)\\s*(\\d{1,2})(?:[:.](\\d{2}))?");
