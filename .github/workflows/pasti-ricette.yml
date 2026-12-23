@@ -114,10 +114,11 @@ jobs:
           node pasti/tests/web.cjs
       - name: Prova con il motore di Safari (solo informativa)
         continue-on-error: true
+        timeout-minutes: 4
         run: |
           npx playwright install --with-deps webkit
-          BROWSER=webkit node pasti/tests/ricette.cjs
-          BROWSER=webkit node pasti/tests/web.cjs
+          BROWSER=webkit timeout 90 node pasti/tests/ricette.cjs
+          BROWSER=webkit timeout 90 node pasti/tests/web.cjs
       - uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
