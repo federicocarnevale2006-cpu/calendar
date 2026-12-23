@@ -1,6 +1,8 @@
 import { RICETTE, CONTORNI } from "../src/recipes";
 import { analizza, piu } from "../src/shifts";
-import { completa, cambia, perId, permesse, spesa, quantita } from "../src/plan";
+import { completa, cambia, perId, permesse, spesa, quantita, doppio, doppioDi, avanzo, Piano } from "../src/plan";
+import { presa, negozio, testoLista } from "../src/spesa";
+import { promemoria } from "../src/promemoria";
 import FOTO from "../src/foto.json";
 
 export default function (ok: (c: unknown, n: string) => void) {
@@ -60,4 +62,39 @@ export default function (ok: (c: unknown, n: string) => void) {
   ok(spesa({ x: { pranzo: { id: "pizza", w: false } } }, ["x"], 1).every((v) => v.n !== "Acqua") && s.some((v) => v.n === "Carote" && v.q === 400), "spesa: contorno sì, acqua no");
   ok(quantita(1, "cucchiai") === "1 cucchiaio" && quantita(3, "cucchiai") === "3 cucchiai", "singolare e plurale");
   ok(quantita(320, "g") === "320 g" && quantita(0.25, "") === "0,5" && quantita(undefined, "") === "", "quantita' leggibili");
+
+  // preferiti: proposti piu' spesso, senza ripeterli a raffica
+  const senzaPref = completa({}, giorni, () => analizza([]), []);
+  const scelti = new Set(Object.values(senzaPref).flatMap((x) => [x.pranzo!.id, x.cena!.id]));
+  const fuori = RICETTE.filter((r) => !r.libero && !scelti.has(r.id)).slice(0, 6).map((r) => r.id);
+  const conPref = completa({}, giorni, () => analizza([]), [], fuori);
+  ok(Object.values(conPref).some((x) => fuori.includes(x.cena!.id)), "i preferiti entrano nel menu");
+
+  // cucina doppio
+  const base: Piano = { "2026-12-28": { pranzo: { id: "farro", w: true }, cena: { id: "uova-pomodoro", w: false } }, "2026-12-29": { pranzo: { id: "riso", w: true }, cena: { id: "bresaola", w: false } } };
+  const x = doppio(base, "2026-12-28", "pranzo", giorni, turno)!;
+  ok(x.day === "2026-12-29" && x.q === "pranzo" && x.piano["2026-12-29"].pranzo!.id === "farro" && x.piano["2026-12-29"].pranzo!.w, "doppio: domani allo stesso pasto");
+  ok(avanzo(x.piano, x.day, x.q)!.day === "2026-12-28" && doppioDi(x.piano, "2026-12-28", "pranzo")!.day === "2026-12-29", "doppio: avanzo collegato");
+  ok(doppio(x.piano, "2026-12-28", "pranzo", giorni, turno) === null && doppio(x.piano, x.day, x.q, giorni, turno) === null, "doppio: non a catena");
+  ok(avanzo(cambia(x.piano, "2026-12-28", "pranzo", turno("2026-12-28"), []), x.day, x.q) === null, "doppio: se cambio l'originale non e' piu' un avanzo");
+  ok(doppio({ "2026-12-28": { cena: { id: "carbonara", w: false } } }, "2026-12-28", "cena", giorni, turno) === null, "doppio: non quello da mangiare subito");
+  const y = doppio({ "2026-12-28": { cena: { id: "uova-pomodoro", w: false } } }, "2026-12-28", "cena", giorni, turno);
+  ok(!y || !y.piano[y.day][y.q]!.w, "doppio: al lavoro solo piatti da lavoro");
+  ok(spesa(x.piano, giorni, 1).find((v) => v.n === "Farro")!.q === 160, "doppio: la spesa conta due porzioni");
+
+  // spesa: confezioni, spunte, testo
+  const voce = (n: string, q: number, u: string) => ({ chiave: n, n, q, u, reparto: "Dispensa" });
+  ok(negozio(voce("Passata di pomodoro", 850, "g")).compra === "2 bottiglie da 700 g" && negozio(voce("Uova", 2.5, "")).compra === "1 confezione da 6" && negozio(voce("Pasta", 500, "g")).compra === "1 pacco da 500 g", "confezioni da negozio");
+  ok(negozio(voce("Petto di pollo", 390, "g")).compra === "390 g", "a peso resta in grammi");
+  const sp = { q: 500, fino: "2026-12-30" };
+  ok(presa(sp, 500, "2026-12-30") && presa(sp, 300, "2026-12-28") && !presa(sp, 600, "2026-12-28") && !presa(sp, 500, "2026-12-31") && !presa(undefined, 1, "2026-12-28"), "le spunte scadono da sole");
+  const lista = testoLista([voce("Farro", 160, "g")], [{ id: 1, n: "Caffè", preso: false }, { id: 2, n: "Pane", preso: true }]);
+  ok(lista.includes("- Farro: 1 pacco da 500 g") && lista.includes("- Caffè") && !lista.includes("- Pane"), "testo da condividere");
+
+  // promemoria
+  const adesso = new Date("2026-12-28T12:00:00").getTime();
+  const el = promemoria(x.piano, giorni, 20, adesso).split("\n");
+  ok(el[0].startsWith(String(new Date("2026-12-28T20:00:00").getTime()) + "\t") && el[0].includes("porta Farro"), "promemoria la sera prima, con l'avanzo");
+  ok(promemoria(base, giorni, 20, adesso).includes("prepara Riso con pollo al curry"), "promemoria: cosa preparare");
+  ok(promemoria({}, giorni, 20, adesso) === "" && !promemoria(base, giorni, 20, adesso + 86400000).includes("Riso"), "niente avvisi vuoti o passati");
 }

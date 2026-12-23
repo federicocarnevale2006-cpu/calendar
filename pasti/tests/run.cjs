@@ -33,7 +33,9 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
       json: stato === 200 ? [{ day: giorno(0), slots: ["08:00-12:00", "12:30-16:30"] }, { day: giorno(1), slots: ["08:00-12:00", "12:30-16:30"] }, { day: giorno(2), slots: [] }] : { message: "no" } });
   });
   // parte Android finta per l'aggiornamento
-  await ctx.addInitScript(() => { window.chiamate = []; window.Aggiorna = { controlla: () => window.chiamate.push("controlla"), installa: () => window.chiamate.push("installa") }; });
+  await ctx.addInitScript(() => { window.chiamate = []; window.Aggiorna = { controlla: () => window.chiamate.push("controlla"), installa: () => window.chiamate.push("installa") };
+    window.tel = { condiviso: [], avvisi: [], chiesto: 0 };
+    window.Telefono = { condividi: (t) => window.tel.condiviso.push(t), promemoria: (e) => window.tel.avvisi.push(e), notificheOk: () => false, chiediNotifiche: () => { window.tel.chiesto++; window.__notifiche(true); } }; });
   const pg = await ctx.newPage();
   pg.on("pageerror", (e) => errori.push(String(e)));
   pg.on("console", (m) => { if (m.type() === "error" && !/status of 400/.test(m.text())) errori.push(m.text()); });
@@ -72,7 +74,7 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   await pg.screenshot({ path: path.join(os.tmpdir(), "p-settimana.png") });
   await pg.locator("nav").getByText("Ricette").click();
   ok((await testo()).includes("Non ho idee"), "Ricette");
-  await pg.getByRole("button", { name: "Giorno libero" }).click();
+  await pg.getByRole("button", { name: "Libero", exact: true }).click();
   await pg.getByPlaceholder("Cerca piatto o ingrediente").fill("lasagne");
   ok((await pg.locator(".riga").count()) === 1, "filtro e ricerca");
   await pg.getByRole("button", { name: /Non ho idee/ }).click();
@@ -81,11 +83,44 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   ok((await pg.locator(".piatto b").innerText()) !== a, "un'altra idea");
   await pg.screenshot({ path: path.join(os.tmpdir(), "p-idea.png") });
   await pg.locator("nav").getByText("Spesa").click();
-  await pg.locator(".voce input").first().check();
+  await pg.locator(".voce input").first().click();
   await pg.reload();
   await pg.locator("nav").getByText("Spesa").click();
-  ok(await pg.locator(".voce input").first().isChecked(), "spunte salvate");
+  ok((await testo()).includes("Nel carrello") && (await pg.locator(".voce input:checked").count()) === 1, "spunte salvate");
   await pg.screenshot({ path: path.join(os.tmpdir(), "p-spesa.png") });
+
+  // spesa: aggiunte, casa, condividi, giorni
+  await pg.locator("nav").getByText("Spesa").click();
+  await pg.getByPlaceholder("Aggiungi: latte, caffè…").fill("Caffè <b>x</b>");
+  await pg.getByRole("button", { name: "Aggiungi", exact: true }).click();
+  ok((await testo()).includes("Caffè <b>x</b>") && (await pg.locator("main .carta b").count()) === 0, "aggiunta a mano, come testo");
+  ok((await pg.locator("main .carta:not(details) .voce").filter({ hasText: "Sale" }).count()) === 0, "il sale e' gia' in casa");
+  const nome = (await pg.locator("main .voce label span").first().evaluate((e) => e.firstChild.textContent)).trim();
+  await pg.getByRole("button", { name: "Ho già in casa: " + nome, exact: true }).click();
+  ok((await pg.getByRole("button", { name: "Ho già in casa: " + nome, exact: true }).count()) === 0, "tolto perche' in casa");
+  await pg.getByRole("button", { name: "Condividi la lista" }).click();
+  const mandato = await pg.evaluate(() => window.tel.condiviso.at(-1));
+  ok(mandato.startsWith("Spesa") && mandato.includes("Caffè") && !mandato.includes("- " + nome + ":") && !mandato.includes("tl_"), "condivide solo la lista");
+  await pg.getByRole("button", { name: "Oggi", exact: true }).first().click();
+  ok((await testo()).includes("Per i pasti di oggi"), "spesa solo per oggi");
+  await pg.getByRole("button", { name: "7 giorni" }).click();
+  await pg.screenshot({ path: path.join(os.tmpdir(), "p-spesa2.png"), fullPage: true });
+  // preferiti
+  await pg.locator("nav").getByText("Ricette").click();
+  await pg.getByText("Pasta e fagioli").first().click();
+  await pg.getByRole("button", { name: "Aggiungi ai preferiti" }).click();
+  await pg.goBack();
+  await pg.getByRole("button", { name: "Preferiti", exact: true }).click();
+  ok((await pg.locator("main .riga").count()) === 1, "filtro preferiti");
+  // promemoria: spenti di base, poi accesi
+  ok((await pg.evaluate(() => window.tel.avvisi.every((e) => e === ""))), "promemoria spenti di base");
+  await pg.locator("nav").getByText("Oggi").click();
+  await pg.getByRole("button", { name: "Opzioni" }).click();
+  await pg.getByRole("button", { name: "Attiva i promemoria" }).click();
+  ok(await pg.evaluate(() => window.tel.chiesto === 1 && window.tel.avvisi.at(-1).includes("Domani mangi al lavoro")), "promemoria accesi e programmati");
+  await pg.getByRole("button", { name: "Spegni i promemoria" }).click();
+  ok(await pg.evaluate(() => window.tel.avvisi.at(-1) === ""), "promemoria spenti: sveglie tolte");
+  await pg.goBack();
 
   stato = 400;
   await pg.locator("nav").getByText("Oggi").click();

@@ -3,6 +3,7 @@ import { signal } from "@preact/signals";
 import type { Tag } from "./recipes";
 import type { Piano } from "./plan";
 import type { Fasce } from "./shifts";
+import { CASA_INIZIALE, Spunta, Aggiunta } from "./spesa";
 
 export const SUPABASE_URL = "https://ittsmkvywqnoqyugfckh.supabase.co";
 export const SUPABASE_KEY = "sb_publishable_XGU1Aw_MuNkJV67cp1wLoQ_FATnQfLJ";      // chiave pubblica, fatta per stare nelle app
@@ -18,7 +19,12 @@ export const esclusi = salvato<Tag[]>("esclusi", []);
 export const chiave = salvato<string>("chiave", "");
 export const piano = salvato<Piano>("piano", {});
 export const turni = salvato<Record<string, Fasce>>("turni", {});
-export const presi = salvato<string[]>("presi", []);
+export const spunte = salvato<Record<string, Spunta>>("spunte", {});
+export const casa = salvato<string[]>("casa", CASA_INIZIALE);
+export const aggiunte = salvato<Aggiunta[]>("aggiunte", []);
+export const giorniSpesa = salvato<number>("giorni-spesa", 7);
+export const preferiti = salvato<string[]>("preferiti", []);
+export const avvisi = salvato<{ on: boolean; ora: number }>("avvisi", { on: false, ora: 20 });
 export const aggiornato = salvato<number>("aggiornato", 0);
 export const errore = signal("");
 

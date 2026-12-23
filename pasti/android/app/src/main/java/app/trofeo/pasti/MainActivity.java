@@ -49,6 +49,7 @@ public class MainActivity extends Activity {
 
         aggiornamento = new Aggiornamento(this, web);
         web.addJavascriptInterface(aggiornamento, "Aggiorna");
+        web.addJavascriptInterface(new Telefono(this), "Telefono");
 
         // Android 15 disegna sotto le barre di sistema: si lascia lo spazio (anche per la tastiera)
         FrameLayout root = new FrameLayout(this);
@@ -67,6 +68,15 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
         if (web.canGoBack()) web.goBack(); else super.onBackPressed();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int richiesta, String[] permessi, int[] esiti) {
+        super.onRequestPermissionsResult(richiesta, permessi, esiti);
+        if (richiesta == Telefono.RICHIESTA) {
+            boolean ok = esiti.length > 0 && esiti[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            web.evaluateJavascript("window.__notifiche&&window.__notifiche(" + ok + ")", null);
+        }
     }
 
     @Override

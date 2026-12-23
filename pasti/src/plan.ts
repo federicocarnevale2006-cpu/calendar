@@ -2,7 +2,7 @@
 import { RICETTE, Ricetta, Tag, Proteina, CONTORNI } from "./recipes";
 import { Giorno, piu } from "./shifts";
 
-export interface Pasto { id: string; w: boolean }                     // w = pensato per il lavoro
+export interface Pasto { id: string; w: boolean; da?: string }        // w = pensato per il lavoro; da = "giorno pasto" in cui e' stato cucinato
 export interface Menu { pranzo?: Pasto; cena?: Pasto }
 export type Piano = Record<string, Menu>;
 export type Quale = "pranzo" | "cena";
@@ -22,7 +22,7 @@ function adatte(q: Quale, g: Giorno, esclusi: Tag[]): { lista: Ricetta[]; w: boo
   return { lista, w };
 }
 
-function scegli(piano: Piano, day: string, lista: Ricetta[], w: boolean): Ricetta | undefined {
+function scegli(piano: Piano, day: string, lista: Ricetta[], w: boolean, preferiti: string[]): Ricetta | undefined {
   const vicini: Ricetta[] = [], settimana: Ricetta[] = [];
   for (let n = -6; n <= 6; n++) {
     const m = piano[piu(day, n)];
@@ -30,13 +30,13 @@ function scegli(piano: Piano, day: string, lista: Ricetta[], w: boolean): Ricett
   }
   const voto = (r: Ricetta) => {
     const usi = settimana.filter((x) => x.p === r.p).length;
-    return usi * 100 + (usi >= MAX[r.p] ? 1000 : 0) + settimana.filter((x) => x.id === r.id).length * 300 + (vicini.some((x) => x.id === r.id) ? 2000 : 0) + (w && r.libero ? 1500 : 0) + hash(day + r.id);     // per il lavoro prima i piatti semplici
+    return usi * 100 + (usi >= MAX[r.p] ? 1000 : 0) + settimana.filter((x) => x.id === r.id).length * 300 + (vicini.some((x) => x.id === r.id) ? 2000 : 0) + (w && r.libero ? 1500 : 0) - (preferiti.includes(r.id) ? 150 : 0) + hash(day + r.id);     // per il lavoro prima i piatti semplici
   };
   return lista.slice().sort((a, b) => voto(a) - voto(b))[0];
 }
 
 /** Completa il piano per i giorni dati; tiene le scelte ancora valide. Non modifica l'originale. */
-export function completa(vecchio: Piano, giorni: string[], turno: (d: string) => Giorno, esclusi: Tag[]): Piano {
+export function completa(vecchio: Piano, giorni: string[], turno: (d: string) => Giorno, esclusi: Tag[], preferiti: string[] = []): Piano {
   const piano: Piano = {};
   for (const [d, m] of Object.entries(vecchio)) if (d >= piu(giorni[0], -14)) piano[d] = { ...m };
   for (const d of giorni) {
@@ -46,7 +46,7 @@ export function completa(vecchio: Piano, giorni: string[], turno: (d: string) =>
       const c = m[q] && perId(m[q]!.id);
       const valido = c && m[q]!.w === w && !c.tag.some((t) => esclusi.includes(t)) && (!w || (c.lavoro && c.frigo >= 1));
       if (valido) continue;
-      const r = scegli(piano, d, lista, w);
+      const r = scegli(piano, d, lista, w, preferiti);
       if (r) m[q] = { id: r.id, w }; else delete m[q];
     }
   }
@@ -59,6 +59,38 @@ export function cambia(piano: Piano, day: string, q: Quale, g: Giorno, esclusi: 
   const ora = piano[day]?.[q]?.id, i = lista.findIndex((r) => r.id === ora);
   const r = lista[(i + 1) % lista.length];
   return r ? { ...piano, [day]: { ...piano[day], [q]: { id: r.id, w } } } : piano;
+}
+
+/** Il pasto e' un avanzo solo se quello da cui viene c'e' ancora ed e' lo stesso piatto. */
+export function avanzo(piano: Piano, day: string, q: Quale): { day: string; q: Quale } | null {
+  const p = piano[day]?.[q];
+  if (!p?.da) return null;
+  const [d, k] = p.da.split(" ") as [string, Quale];
+  return piano[d]?.[k]?.id === p.id ? { day: d, q: k } : null;
+}
+/** Dove finisce il doppio di questo pasto, se lo si e' gia' cucinato doppio. */
+export function doppioDi(piano: Piano, day: string, q: Quale): { day: string; q: Quale } | null {
+  for (let n = 0; n <= 3; n++) for (const k of ["pranzo", "cena"] as Quale[]) {
+    const d = piu(day, n), a = avanzo(piano, d, k);
+    if (a && a.day === day && a.q === q) return { day: d, q: k };
+  }
+  return null;
+}
+/** Cucina doppio: mette lo stesso piatto in un pasto vicino, entro i giorni di frigo. null = non si puo'. */
+export function doppio(piano: Piano, day: string, q: Quale, giorni: string[], turno: (d: string) => Giorno): { piano: Piano; day: string; q: Quale } | null {
+  const p = piano[day]?.[q], r = p && perId(p.id);
+  if (!r || r.frigo < 1 || avanzo(piano, day, q) || doppioDi(piano, day, q)) return null;
+  const altro: Quale = q === "pranzo" ? "cena" : "pranzo", dom = piu(day, 1);
+  const posti: [string, Quale, number][] = [[dom, q, 1], [dom, altro, 1]];
+  if (q === "pranzo") posti.push([day, "cena", 0]);
+  for (let n = 2; n <= r.frigo; n++) posti.push([piu(day, n), q, n], [piu(day, n), altro, n]);
+  for (const [d, k, dist] of posti) {
+    if (dist > r.frigo || !giorni.includes(d) || avanzo(piano, d, k) || doppioDi(piano, d, k)) continue;
+    const g = turno(d), w = k === "pranzo" ? g.pranzoAlLavoro : g.cenaAlLavoro;
+    if (w && !r.lavoro) continue;
+    return { piano: { ...piano, [d]: { ...piano[d], [k]: { id: r.id, w, da: `${day} ${q}` } } }, day: d, q: k };
+  }
+  return null;
 }
 
 export interface Voce { chiave: string; n: string; q: number; u: string; reparto: string }

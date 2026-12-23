@@ -1,10 +1,14 @@
 import { render } from "preact";
+import { effect } from "@preact/signals";
 import { useEffect, useState } from "preact/hooks";
 import { signal } from "@preact/signals";
 import { Ricetta, Tag, CONTORNI } from "./recipes";
 import { analizza, ymd, piu } from "./shifts";
-import { completa, cambia, perId, permesse, spesa, quantita, Quale } from "./plan";
-import { persone, esclusi, chiave, piano, turni, presi, errore, leggiTurni, CHIAVE_OK } from "./store";
+import { completa, cambia, perId, permesse, spesa, quantita, avanzo, doppio, doppioDi, Quale, Voce } from "./plan";
+import { presa, negozio, testoLista } from "./spesa";
+import { promemoria } from "./promemoria";
+import { condividi, mandaPromemoria, chiediNotifiche, notificheOk, rileggiPermesso } from "./telefono";
+import { persone, esclusi, chiave, piano, turni, errore, leggiTurni, CHIAVE_OK, spunte, casa, aggiunte, giorniSpesa, preferiti, avvisi } from "./store";
 import FOTO from "./foto.json";
 import { agg, rimandato, controllaAggiornamento, installa, TESTO } from "./aggiorna";
 import "./style.css";
@@ -22,7 +26,7 @@ const nomeGiorno = (d: string, lungo = false) => { const s = new Date(d + "T12:0
 
 /** Completa il menu dei prossimi 7 giorni (solo se qualcosa e' cambiato, per non ridisegnare a vuoto). */
 function aggiorna() {
-  const n = completa(piano.value, giorni(), turno, esclusi.value);
+  const n = completa(piano.value, giorni(), turno, esclusi.value, preferiti.value);
   if (JSON.stringify(n) !== JSON.stringify(piano.value)) piano.value = n;
 }
 async function sincronizza() {
@@ -49,6 +53,10 @@ function Riga({ r, sopra, destra }: { r: Ricetta; sopra?: string; destra?: strin
 
 function CartaPasto({ d, q, grande }: { d: string; q: Quale; grande?: boolean }) {
   const p = piano.value[d]?.[q], r = p && perId(p.id);
+  const [msg, setMsg] = useState("");
+  const av = avanzo(piano.value, d, q), dp = doppioDi(piano.value, d, q);
+  const quando = (x: { day: string; q: Quale }) => `${x.day === oggi.value ? "oggi" : x.day === piu(oggi.value, 1) ? "domani" : nomeGiorno(x.day).toLowerCase()} a ${x.q}`;
+  const raddoppia = () => { const x = doppio(piano.value, d, q, giorni(), turno); if (x) { piano.value = x.piano; setMsg(""); } else setMsg("Non c'è un pasto vicino adatto a questo avanzo."); };
   if (!p || !r) return <div class="carta">Nessun piatto adatto: togli qualche esclusione nelle Opzioni.</div>;
   return (
     <div class="carta">
@@ -57,7 +65,11 @@ function CartaPasto({ d, q, grande }: { d: string; q: Quale; grande?: boolean })
         <Foto r={r} c={grande ? "grande" : "mini"} />
         <span class="cresci"><b>{r.nome}</b><small>{r.contorno ? "Contorno: " + r.contorno : durata(r)}</small></span>
       </button>
-      {p.w && <p class="nota">{r.scalda}</p>}
+      {av && <p class="nota"><b>Già pronto:</b> lo cucini {quando(av)}.</p>}
+      {dp && <p class="nota"><b>Cucina doppio:</b> basta anche per {quando(dp)}.</p>}
+      {(p.w || av) && <p class="nota">{r.scalda}</p>}
+      {!av && !dp && r.frigo >= 1 && <button class="leggero" onClick={raddoppia}>Cucina doppio</button>}
+      {msg && <p class="nota">{msg}</p>}
       <button class="leggero" onClick={() => { piano.value = cambia(piano.value, d, q, turno(d), esclusi.value); }}>Cambia piatto</button>
     </div>
   );
@@ -65,7 +77,7 @@ function CartaPasto({ d, q, grande }: { d: string; q: Quale; grande?: boolean })
 
 function Oggi() {
   const d = oggi.value, g = turno(d), dom = piu(d, 1), gd = turno(dom);
-  const prep = (["pranzo", "cena"] as Quale[]).map((q) => piano.value[dom]?.[q]).filter((p) => p?.w).map((p) => perId(p!.id)!).filter(Boolean);
+  const prep = (["pranzo", "cena"] as Quale[]).filter((q) => !avanzo(piano.value, dom, q)).map((q) => piano.value[dom]?.[q]).filter((p) => p?.w).map((p) => perId(p!.id)!).filter(Boolean);
   return (
     <>
       <header><small>{nomeGiorno(d, true)}</small><h1>Oggi</h1></header>
@@ -73,8 +85,8 @@ function Oggi() {
       {chiave.value && <div class="turno"><small>Turno dal Calendario</small><b>{g.testo}</b>{(g.pausa || g.nota) && <small>{g.pausa ? g.pausa + ", mangi al lavoro" : g.nota}</small>}</div>}
       {errore.value && <div class="nota">{errore.value}</div>}
       {g.tipo === "riposo" && <button class="idea" onClick={() => apri({ t: "idea" })}><b>Giorno libero: non hai idee?</b><small>Ti propongo una ricetta con più calma ›</small></button>}
-      <CartaPasto d={d} q="pranzo" grande />
-      <CartaPasto d={d} q="cena" />
+      <CartaPasto key={d + "p"} d={d} q="pranzo" grande />
+      <CartaPasto key={d + "c"} d={d} q="cena" />
       {prep.length > 0 && <div class="prep"><b>Stasera prepara per domani</b>{prep.map((r) => <button class="link" onClick={() => apri({ t: "ricetta", id: r.id })}>{r.nome} ›</button>)}</div>}
       {gd.tipo === "riposo" && <div class="nota">Domani sei a riposo.</div>}
     </>
@@ -90,7 +102,7 @@ function Settimana() {
         return (
           <section>
             <h2>{nomeGiorno(d)} <small>{chiave.value ? g.testo : ""}</small></h2>
-            {(["pranzo", "cena"] as Quale[]).map((q) => { const p = piano.value[d]?.[q], r = p && perId(p.id); return r && <Riga r={r} sopra={(q === "pranzo" ? "Pranzo" : "Cena") + (p!.w ? " al lavoro" : "")} />; })}
+            {(["pranzo", "cena"] as Quale[]).map((q) => { const p = piano.value[d]?.[q], r = p && perId(p.id); return r && <Riga r={r} sopra={(q === "pranzo" ? "Pranzo" : "Cena") + (p!.w ? " al lavoro" : "") + (avanzo(piano.value, d, q) ? " · già pronto" : doppioDi(piano.value, d, q) ? " · cucina doppio" : "")} />; })}
           </section>
         );
       })}
@@ -115,16 +127,17 @@ function Idea() {
   );
 }
 
-const filtro = signal<"tutte" | "lavoro" | "libero">("tutte");
+const filtro = signal<"tutte" | "lavoro" | "libero" | "preferiti">("tutte");
 function Ricette() {
   const [cerca, setCerca] = useState("");
-  const l = permesse(esclusi.value).filter((r) => (filtro.value === "tutte" || r[filtro.value]) && (r.nome + " " + r.ing.map((x) => x.n).join(" ")).toLowerCase().includes(cerca.trim().toLowerCase()));
+  const l = permesse(esclusi.value).filter((r) => (filtro.value === "tutte" || (filtro.value === "preferiti" ? preferiti.value.includes(r.id) : r[filtro.value])) && (r.nome + " " + r.ing.map((x) => x.n).join(" ")).toLowerCase().includes(cerca.trim().toLowerCase()));
   return (
     <>
       <header><small>{l.length} ricette</small><h1>Ricette</h1></header>
       <button class="idea" onClick={() => apri({ t: "idea" })}><b>Non ho idee</b><small>Scegli tu per me, con calma ›</small></button>
-      <div class="filtri">{([["tutte", "Tutte"], ["lavoro", "Da lavoro"], ["libero", "Giorno libero"]] as const).map(([k, t]) => <button class={filtro.value === k ? "on" : ""} onClick={() => { filtro.value = k; }}>{t}</button>)}</div>
+      <div class="filtri">{([["tutte", "Tutte"], ["lavoro", "Da lavoro"], ["libero", "Libero"], ["preferiti", "♥"]] as const).map(([k, t]) => <button class={filtro.value === k ? "on" : ""} aria-label={k === "preferiti" ? "Preferiti" : undefined} onClick={() => { filtro.value = k; }}>{t}</button>)}</div>
       <input type="search" placeholder="Cerca piatto o ingrediente" value={cerca} onInput={(e) => setCerca((e.target as HTMLInputElement).value)} />
+      {filtro.value === "preferiti" && !l.length && <div class="nota">Tocca ♡ in una ricetta per salvarla qui.</div>}
       {l.map((r) => <Riga r={r} />)}
     </>
   );
@@ -150,6 +163,7 @@ function Scheda({ id }: { id: string }) {
       <Foto r={r} c="grande" />
       <h1>{r.nome}</h1>
       <p class="nota">{durata(r)}</p>
+      <button class={preferiti.value.includes(r.id) ? "cuore on" : "cuore"} aria-pressed={preferiti.value.includes(r.id)} onClick={() => { preferiti.value = preferiti.value.includes(r.id) ? preferiti.value.filter((x) => x !== r.id) : [...preferiti.value, r.id]; }}>{preferiti.value.includes(r.id) ? "♥ Tra i preferiti" : "♡ Aggiungi ai preferiti"}</button>
       <div class="carta">
         <div class="porzioni"><h3>Ingredienti</h3><span><button onClick={() => setN(Math.max(1, n - 1))} aria-label="Meno porzioni">−</button> {n} {n === 1 ? "porzione" : "porzioni"} <button onClick={() => setN(Math.min(12, n + 1))} aria-label="Più porzioni">+</button></span></div>
         <ul>{r.ing.map((x) => <li>{x.n}, {x.q ? quantita(x.q * n, x.u) : "q.b."}</li>)}</ul>
@@ -163,19 +177,54 @@ function Scheda({ id }: { id: string }) {
 }
 
 function Spesa() {
-  const voci = spesa(piano.value, giorni(), persone.value);
-  const spunta = (k: string) => { presi.value = presi.value.includes(k) ? presi.value.filter((x) => x !== k) : [...presi.value, k]; };
+  const [testo, setTesto] = useState(""), [msg, setMsg] = useState("");
+  const n = giorniSpesa.value;
+  const tutte = spesa(piano.value, giorni().slice(0, n), persone.value);
+  const voci = tutte.filter((v) => !casa.value.includes(v.n));
+  const presaV = (v: Voce) => presa(spunte.value[v.chiave], v.q, oggi.value);
+  const da = voci.filter((v) => !presaV(v)), prese = voci.filter(presaV);
+  const spunta = (v: Voce) => {
+    const x = { ...spunte.value };
+    if (presaV(v)) delete x[v.chiave]; else x[v.chiave] = { q: v.q, fino: piu(oggi.value, n - 1) };
+    spunte.value = x;
+  };
+  const aggiungi = (e: Event) => {
+    e.preventDefault();
+    const t = testo.trim().slice(0, 60);
+    if (!t || aggiunte.value.length >= 100) return;
+    aggiunte.value = [...aggiunte.value, { id: Date.now(), n: t, preso: false }]; setTesto("");
+  };
+  const riga = (v: Voce) => {
+    const c = negozio(v);
+    return (
+      <div class={"voce" + (presaV(v) ? " preso" : "")}>
+        <label><input type="checkbox" checked={presaV(v)} onChange={() => spunta(v)} /><span>{v.n}<small>{[c.compra, c.serve].filter(Boolean).join(" · ")}</small></span></label>
+        {!presaV(v) && <button class="mini-b" aria-label={"Ho già in casa: " + v.n} onClick={() => { casa.value = [...casa.value, v.n]; }}>🏠</button>}
+      </div>
+    );
+  };
   return (
     <>
-      <header><small>Per i pasti dei prossimi 7 giorni · {persone.value} {persone.value === 1 ? "porzione" : "porzioni"}</small><h1>Spesa</h1></header>
-      {[...new Set(voci.map((v) => v.reparto))].map((rep) => (
-        <div class="carta"><h3>{rep}</h3>
-          {voci.filter((v) => v.reparto === rep).map((v) => (
-            <label class={"voce" + (presi.value.includes(v.chiave) ? " preso" : "")}><input type="checkbox" checked={presi.value.includes(v.chiave)} onChange={() => spunta(v.chiave)} /><span>{v.n}</span><small>{quantita(v.q, v.u)}</small></label>
-          ))}
-        </div>
-      ))}
-      {presi.value.length > 0 && <button class="leggero" onClick={() => { presi.value = []; }}>Togli tutte le spunte</button>}
+      <header><small>{n === 1 ? "Per i pasti di oggi" : `Per i pasti dei prossimi ${n} giorni`} · {persone.value} {persone.value === 1 ? "porzione" : "porzioni"}</small><h1>Spesa</h1></header>
+      <div class="filtri">{([[1, "Oggi"], [3, "3 giorni"], [7, "7 giorni"]] as const).map(([g, t]) => <button class={n === g ? "on" : ""} onClick={() => { giorniSpesa.value = g; }}>{t}</button>)}</div>
+      <p class="nota">Tocca 🏠 per le cose che hai già in casa.</p>
+      {[...new Set(da.map((v) => v.reparto))].map((rep) => <div class="carta"><h3>{rep}</h3>{da.filter((v) => v.reparto === rep).map(riga)}</div>)}
+      <div class="carta"><h3>Altro</h3>
+        {aggiunte.value.map((a) => (
+          <div class={"voce" + (a.preso ? " preso" : "")}>
+            <label><input type="checkbox" checked={a.preso} onChange={() => { aggiunte.value = aggiunte.value.map((x) => (x.id === a.id ? { ...x, preso: !x.preso } : x)); }} /><span>{a.n}</span></label>
+            <button class="mini-b" aria-label={"Togli " + a.n} onClick={() => { aggiunte.value = aggiunte.value.filter((x) => x.id !== a.id); }}>✕</button>
+          </div>
+        ))}
+        <form class="aggiungi" onSubmit={aggiungi}><input type="text" maxLength={60} placeholder="Aggiungi: latte, caffè…" value={testo} onInput={(e) => setTesto((e.target as HTMLInputElement).value)} /><button type="submit">Aggiungi</button></form>
+      </div>
+      {prese.length > 0 && <div class="carta"><h3>Nel carrello</h3>{prese.map(riga)}</div>}
+      <button class="pieno" onClick={async () => setMsg(await condividi(testoLista(da, aggiunte.value)))}>Condividi la lista</button>
+      {msg && <p class="nota">{msg}</p>}
+      {(prese.length > 0 || aggiunte.value.some((a) => a.preso)) && <button class="leggero" onClick={() => { spunte.value = {}; aggiunte.value = aggiunte.value.filter((a) => !a.preso); }}>Spesa finita: azzera le spunte</button>}
+      {casa.value.length > 0 && <details class="carta"><summary>Hai già in casa ({casa.value.length})</summary>
+        {casa.value.map((x) => <div class="voce"><label><span>{x}</span></label><button class="leggero stretto" onClick={() => { casa.value = casa.value.filter((y) => y !== x); }}>Rimetti in lista</button></div>)}
+      </details>}
     </>
   );
 }
@@ -205,6 +254,13 @@ function Opzioni() {
       </div>
       <div class="carta"><h3>Porzioni per la spesa</h3><div class="porzioni"><span><button onClick={() => { persone.value = Math.max(1, persone.value - 1); }}>−</button> {persone.value} <button onClick={() => { persone.value = Math.min(12, persone.value + 1); }}>+</button></span></div></div>
       <div class="carta"><h3>Cosa non mangio</h3><div class="chip">{NON_MANGIO.map(([t, n]) => <button aria-pressed={esclusi.value.includes(t)} class={esclusi.value.includes(t) ? "on" : ""} onClick={() => escludi(t)}>{n}</button>)}</div></div>
+      <div class="carta"><h3>Promemoria la sera prima</h3>
+        <p>Ti avviso se il giorno dopo mangi al lavoro. Resta tutto sul telefono.</p>
+        <button class="leggero" aria-pressed={avvisi.value.on} onClick={() => { const on = !avvisi.value.on; avvisi.value = { ...avvisi.value, on }; if (on) chiediNotifiche(); }}>{avvisi.value.on ? "Spegni i promemoria" : "Attiva i promemoria"}</button>
+        {avvisi.value.on && <><div class="filtri">{[18, 19, 20, 21].map((h) => <button class={avvisi.value.ora === h ? "on" : ""} onClick={() => { avvisi.value = { ...avvisi.value, ora: h }; }}>{h}:00</button>)}</div>
+          {!notificheOk.value && <p class="nota">Le notifiche sono bloccate: attivale in Impostazioni → App → Pasti → Notifiche.</p>}
+          <p class="nota">Apri Pasti almeno una volta a settimana: i promemoria coprono 7 giorni. L'orario può slittare di qualche minuto.</p></>}
+      </div>
       <div class="carta"><h3>Aggiornamenti</h3><button class="leggero" onClick={() => { rimandato.value = false; controllaAggiornamento(true); }}>Controlla ora</button>{agg.value.stato && <p class="nota">{agg.value.nuova ? `Disponibile la versione 1.0.${agg.value.nuova}.` : TESTO[agg.value.stato]}</p>}</div>
       <div class="carta"><p class="nota">Menu, gusti e spesa restano solo su questo telefono. Le ricette sono indicazioni per variare, non una dieta medica.</p><button class="link" onClick={() => apri({ t: "crediti" })}>Crediti foto ›</button></div>
     </>
@@ -238,7 +294,7 @@ function App() {
     aggiorna();
     void sincronizza();
     controllaAggiornamento();
-    const f = () => { if (!document.hidden) { void sincronizza(); controllaAggiornamento(); } };
+    const f = () => { if (!document.hidden) { rileggiPermesso(); void sincronizza(); controllaAggiornamento(); } };
     document.addEventListener("visibilitychange", f);
     return () => document.removeEventListener("visibilitychange", f);
   }, []);
@@ -260,5 +316,8 @@ function App() {
     </>
   );
 }
+
+// i promemoria seguono da soli il menu, i turni e le Opzioni
+effect(() => { mandaPromemoria(avvisi.value.on ? promemoria(piano.value, giorni(), avvisi.value.ora, Date.now()) : ""); });
 
 render(<App />, document.getElementById("app")!);

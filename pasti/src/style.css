@@ -30,3 +30,8 @@ nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-t
 nav button{flex:1;min-height:60px;color:#52655a}nav button.on{background:none;color:#1e6b47;font-weight:700}
 
 ol.passi li { margin-bottom: 10px; line-height: 1.45; }
+.voce label{display:flex;gap:10px;align-items:center;flex:1;min-width:0;min-height:44px}.voce label span small{display:block}
+.voce.preso label small{text-decoration:line-through}.mini-b{width:44px;flex:none}.stretto{width:auto;flex:none}
+.aggiungi{display:flex;gap:8px;margin-top:8px}.aggiungi input{flex:1;min-width:0;font:inherit;padding:10px;border-radius:12px;border:1px solid #c4d3ca}.aggiungi button{color:#1e6b47;font-weight:700}
+summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+.cuore{border:1px solid #1e6b47;border-radius:22px;color:#1e6b47;font-weight:600}.cuore.on{color:#fff}
