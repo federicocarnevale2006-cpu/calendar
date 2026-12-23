@@ -1,5 +1,5 @@
 // Comandi a voce in cucina: dal testo sentito all'azione. Solo logica. Frasi lunghe (chiacchiere) vengono ignorate.
-export type Comando = { t: "avanti" } | { t: "indietro" } | { t: "rileggi" } | { t: "ferma"; tutti: boolean } | { t: "timer"; min?: number };
+export type Comando = { t: "ingredienti" } | { t: "serve" } | { t: "manca" } | { t: "avanti" } | { t: "indietro" } | { t: "rileggi" } | { t: "ferma"; tutti: boolean } | { t: "timer"; min?: number };
 
 const UNITA = ["zero", "uno", "due", "tre", "quattro", "cinque", "sei", "sette", "otto", "nove"];
 const NUMERI: Record<string, number> = Object.fromEntries([
@@ -24,6 +24,9 @@ function minuti(f: string): number | undefined {
 export function comando(sentito: string): Comando | null {
   const f = sentito.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
   if (!f || f.split(" ").length > 7) return null;
+  if (/\bingredienti\b/.test(f)) return { t: "ingredienti" };
+  if (/\bquanto (tempo )?(ci )?(manca|resta|rimane)\b/.test(f)) return { t: "manca" };
+  if (/\b(cosa|che) (mi |ci )?(serve|servira|devo prendere)\b/.test(f)) return { t: "serve" };
   if (/\b(ferma|fermati|fermare|stop|annulla|togli|interrompi|spegni|basta)\b/.test(f)) return { t: "ferma", tutti: /\btutt/.test(f) };
   if (/\btimer\b|\bminut[oi]\b|\bmezz ?ora\b|\bquarto d ora\b/.test(f)) {
     const min = minuti(f);
@@ -32,5 +35,7 @@ export function comando(sentito: string): Comando | null {
   if (/\b(rileggi|rileggimi|ripeti|leggi)\b/.test(f)) return { t: "rileggi" };
   if (/\b(indietro|precedente|torna)\b/.test(f)) return { t: "indietro" };
   if (/\b(avanti|prossimo|successivo|continua|comincia|inizia)\b/.test(f)) return { t: "avanti" };
+  // «fatto» e «poi» solo in frasi cortissime, per non scattare mentre si chiacchiera
+  if ((f.split(" ").length <= 3 && /\bfatto\b/.test(f)) || /^((ok|e|va bene) )?poi( cosa)?$/.test(f)) return { t: "avanti" };
   return null;
 }

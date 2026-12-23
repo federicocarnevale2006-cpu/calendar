@@ -2,7 +2,7 @@
 import { signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { CONTORNI } from "./recipes";
-import { passiCucina, tempi } from "./cucina";
+import { aVoce, passiCucina, quantoManca, serveDopo, tempi } from "./cucina";
 import { perId, quantita } from "./plan";
 import { ascolta, ascoltoPossibile, leggi, schermoAcceso, statoAscolto, taci, voceOk } from "./telefono";
 import { comando, Comando } from "./comandi";
@@ -20,11 +20,12 @@ export function Cucina({ id, n }: { id: string; n: number }) {
   const [minuti, setMinuti] = useState(10);
   const [congelate, setCongelate] = useState(Math.max(1, n - 1));
   const [messe, setMesse] = useState(0);
+  const [risposta, setRisposta] = useState<{ i: number; t: string }>({ i: -1, t: "" });
   const passi = r ? passiCucina(r) : [], c = r ? CONTORNI[r.contorno] : undefined;
   // 0 = ingredienti, poi i passi, poi «fatto»
   const i = Math.min(punto.value[id] || 0, passi.length + 1);
   const righe = r ? [...r.ing, ...(c?.ing || [])].map((x) => `${x.n}, ${x.q ? quantita(x.q * n, x.u) : "quanto basta"}`) : [];
-  const daLeggere = i === 0 ? "Ingredienti. " + righe.join(". ") : i <= passi.length ? passi[i - 1] : "Finito. Buon appetito!";
+  const daLeggere = i === 0 ? "Ingredienti. " + aVoce(righe.join(". ")) : i <= passi.length ? passi[i - 1] : "Finito. Buon appetito!";
   useEffect(() => schermoAcceso(), []);
   useEffect(() => { if (daSolo.value) leggi(daLeggere); return taci; }, [i]);
   // comandi a voce, solo con «Leggi da solo» acceso: la funzione e' sempre quella dell'ultimo disegno
@@ -39,8 +40,15 @@ export function Cucina({ id, n }: { id: string; n: number }) {
   if (!r) return null;
   const vai = (x: number) => { preparaAudio(); punto.value = { ...punto.value, [id]: x }; scrollTo(0, 0); };
   const nomeTimer = `${r.nome}${i >= 1 && i <= passi.length ? ", passo " + i : ""}`;
+  // risposta a una domanda: si sente e si vede, finche' si resta su quel passo
+  const rispondi = (t: string) => { setRisposta({ i, t }); leggi(t); };
   esegui.current = (c) => {
-    if (c.t === "avanti") { if (i <= passi.length) vai(i + 1); }
+    if (c.t === "ingredienti") rispondi(aVoce(`Ingredienti per ${n} ${n === 1 ? "porzione" : "porzioni"}. ${righe.join(". ")}.`));
+    else if (c.t === "serve") {
+      const s = serveDopo(r, i);
+      rispondi(s ? aVoce(`Al passo ${s.passo} ti servono: ${s.ing.map((x) => `${x.n}, ${x.q ? quantita(x.q * n, x.u) : "quanto basta"}`).join("; ")}.`) : "Per i prossimi passi non servono altri ingredienti.");
+    } else if (c.t === "manca") rispondi(timers.value.length ? quantoManca(timers.value, Date.now()) : `Non ci sono timer. ${i >= 1 && i <= passi.length ? `Sei al passo ${i} di ${passi.length}.` : ""}`);
+    else if (c.t === "avanti") { if (i <= passi.length) vai(i + 1); }
     else if (c.t === "indietro") { if (i > 0) vai(i - 1); }
     else if (c.t === "rileggi") leggi(daLeggere);
     else if (c.t === "timer") {
@@ -67,11 +75,12 @@ export function Cucina({ id, n }: { id: string; n: number }) {
         <button onClick={() => leggi(daLeggere)}>🔊 Leggi</button>
         <button class={daSolo.value ? "on" : ""} aria-pressed={daSolo.value} onClick={() => { preparaAudio(); daSolo.value = !daSolo.value; try { localStorage.setItem("pasti-leggi", daSolo.value ? "1" : "0"); } catch { /* */ } if (daSolo.value) leggi(daLeggere); else taci(); }}>Leggi da solo</button>
       </div>
-      {ascoltando && statoAscolto.value === "ascolto" && <p class="nota ascolto">🎤 Ti ascolto: «avanti», «indietro», «rileggi», «timer 5 minuti», «ferma». Aspetta che finisca di leggere.</p>}
+      {ascoltando && statoAscolto.value === "ascolto" && <p class="nota ascolto">🎤 Ti ascolto: «fatto» o «poi», «indietro», «rileggi», «cosa serve», «dimmi gli ingredienti», «timer 5 minuti», «quanto manca», «ferma». Aspetta che finisca di leggere.</p>}
       {ascoltando && statoAscolto.value === "permesso" && <p class="nota">Per i comandi a voce serve il permesso del microfono: Impostazioni → App → Pasti → Autorizzazioni.</p>}
       {ascoltando && statoAscolto.value === "manca" && <p class="nota">Questo telefono non ha il riconoscimento vocale senza internet: i comandi a voce non sono disponibili.</p>}
       {ascoltando && statoAscolto.value === "lingua" && <p class="nota">Manca l'italiano per il riconoscimento senza internet: accetta lo scaricamento, poi spegni e riaccendi «Leggi da solo».</p>}
       {ascoltando && statoAscolto.value === "errore" && <p class="nota">Il microfono non risponde: spegni e riaccendi «Leggi da solo».</p>}
+      {risposta.i === i && <p class="nota ascolto">{risposta.t}</p>}
       {!voceOk.value && <p class="nota">Sul telefono non c'è una voce italiana che funziona senza internet. Si scarica da Impostazioni → Sintesi vocale.</p>}
       {i === 0 && <><p class="passo">Prepara gli ingredienti per {n} {n === 1 ? "porzione" : "porzioni"}:</p>{ingredienti}</>}
       {i > 0 && i <= passi.length && (

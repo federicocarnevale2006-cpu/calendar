@@ -172,6 +172,15 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   ok((await pg.locator(".timer").filter({ hasText: "3:00" }).count()) === 1 && (await pg.evaluate(() => window.tel.timer.at(-1)[1] - Date.now() === 180000 && window.tel.letti.at(-1).includes("3 minuti"))), "voce: timer");
   await di("ferma il timer");
   ok((await pg.locator(".timer").count()) === 1 && (await pg.evaluate(() => window.tel.annullati.at(-1) === window.tel.timer.at(-1)[0])), "voce: ferma l'ultimo timer");
+  await di("cosa serve");
+  ok(await pg.evaluate(() => /Al passo \d+ ti servono|non servono altri/.test(window.tel.letti.at(-1))), "voce: cosa serve");
+  await di("dimmi gli ingredienti");
+  ok(await pg.evaluate(() => window.tel.letti.at(-1).startsWith("Ingredienti per") && window.tel.letti.at(-1).includes("grammi")) && (await testo()).includes("Ingredienti per"), "voce: tutti gli ingredienti");
+  await di("quanto manca");
+  ok(await pg.evaluate(() => /Mancano 10 minuti per /.test(window.tel.letti.at(-1))), "voce: quanto manca");
+  await di("fatto");
+  ok(/passo 3 di/i.test(await testo()) && !(await testo()).includes("Ingredienti per"), "voce: fatto va avanti e la risposta sparisce");
+  await di("indietro");
   await pg.getByRole("button", { name: "Leggi da solo" }).click();
   await pg.waitForFunction(() => window.tel.ascolto.at(-1) === false, null, { timeout: 5000 }).catch(() => {});
   ok((await pg.evaluate(() => window.tel.ascolto.at(-1) === false && !window.__sentito)) && !(await testo()).includes("Ti ascolto"), "spento «Leggi da solo» non ascolta piu'");

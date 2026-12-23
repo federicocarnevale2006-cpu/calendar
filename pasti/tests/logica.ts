@@ -3,7 +3,7 @@ import { analizza, piu } from "../src/shifts";
 import { completa, cambia, perId, permesse, spesa, quantita, doppio, doppioDi, avanzo, Piano, preparaSettimana, daCucinare } from "../src/plan";
 import { presa, negozio, testoLista } from "../src/spesa";
 import { promemoria } from "../src/promemoria";
-import { tempi, restano, passiCucina } from "../src/cucina";
+import { tempi, restano, passiCucina, serveDopo, quantoManca, nominato, aVoce } from "../src/cucina";
 import { metti, mangia, togli, daGiorni, porzioni } from "../src/freezer";
 import { cosaCucino, scelte, nomeBase } from "../src/dispensa";
 import { comando } from "../src/comandi";
@@ -171,4 +171,16 @@ export default function (ok: (c: unknown, n: string) => void) {
   ok(c("timer mezz'ora") === e({ t: "timer", min: 30 }) && c("timer un quarto d'ora") === e({ t: "timer", min: 15 }) && c("timer 1 ora e mezza") === e({ t: "timer", min: 90 }) && c("metti un timer") === e({ t: "timer" }), "voce: ore e timer del passo");
   ok(c("ferma il timer") === e({ t: "ferma", tutti: false }) && c("stop") === e({ t: "ferma", tutti: false }) && c("ferma tutti i timer") === e({ t: "ferma", tutti: true }), "voce: ferma");
   ok(comando("domani dobbiamo andare avanti con quella cosa del lavoro") === null && comando("che buon profumo") === null && comando("") === null && comando("timer 900 minuti") === null, "voce: chiacchiere ignorate");
+
+  ok(c("fatto") === e({ t: "avanti" }) && c("ecco fatto") === e({ t: "avanti" }) && c("poi") === e({ t: "avanti" }) && c("e poi") === e({ t: "avanti" }), "voce: fatto e poi");
+  ok(comando("poi domani vediamo") === null && comando("hai fatto la spesa oggi") === null, "voce: fatto e poi nelle chiacchiere");
+  ok(c("cosa serve") === e({ t: "serve" }) && c("che cosa mi serve adesso") === e({ t: "serve" }) && c("dimmi gli ingredienti") === e({ t: "ingredienti" }) && c("leggi gli ingredienti") === e({ t: "ingredienti" }), "voce: cosa serve e ingredienti");
+  ok(c("quanto manca") === e({ t: "manca" }) && c("quanto tempo manca al timer") === e({ t: "manca" }), "voce: quanto manca");
+  ok(nominato("Sale", "Dispensa", "Sala a fine cottura.") && nominato("Uova", "Banco frigo", "rompi l'uovo") && nominato("Carote", "Frutta e verdura", "Pela la carota.") && !nominato("Pane", "Dispensa", "aggiungi il pangrattato") && nominato("Petto di pollo", "Carne e pesce", "rosola la carne"), "cucina: ingredienti nel passo");
+  const rp = RICETTE.find((r) => r.id === "riso")!, s0 = serveDopo(rp, 0)!;
+  ok(s0.passo === 1 && s0.ing.some((x) => x.n === "Riso") && serveDopo(rp, 2)!.passo === 3 && serveDopo(rp, 2)!.ing.some((x) => x.n === "Petto di pollo") && serveDopo(rp, 99) === null, "cucina: cosa serve dopo");
+  ok(RICETTE.every((r) => serveDopo(r, 0) !== null), "cucina: ogni ricetta ha ingredienti riconosciuti nei passi");
+  const mai = RICETTE.flatMap((r) => r.ing.filter((x) => !r.passi.some((p) => nominato(x.n, x.r, p))).map((x) => r.id + ":" + x.n));
+  if (mai.length) console.log("ingredienti mai riconosciuti nei passi (" + mai.length + "): " + mai.join(", "));
+  ok(quantoManca([{ id: 1, nome: "riso", fine: 200_000 }], 0) === "Mancano 3 minuti e 20 secondi per riso." && quantoManca([{ id: 1, nome: "riso", fine: 0 }], 5) === "Il timer di riso è finito." && aVoce("Riso, 80 g") === "Riso, 80 grammi", "cucina: quanto manca");
 }
