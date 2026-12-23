@@ -56,4 +56,32 @@ public class SessionParserTest {
         assertTrue(SessionParser.key("# \uD83D\uDCE3 annunci\u2011sessione \uD83D\uDCE3").contains(canale));
         assertFalse(SessionParser.key("#chiacchiere (Server D&D)").contains(canale));
     }
+
+    @Test public void dataInFondoDopoTantiNumeri() {
+        String t = "Ciao a tutti! Visto che solo 3 persone su 7 hanno il mandato, iscrizioni entro ore 18 di venerdì 1 gennaio. "
+            + "Chi non ha 2 o 3 permessi resta in lista. Si gioca giovedì 7 gennaio dalle 21 alle 24, portate i dadi.";
+        SessionParser.Result r = SessionParser.parse(t, at(2026, 11, 30, 10, 0));
+        assertEquals(at(2027, 0, 7, 21, 0), r.start);
+        assertEquals(at(2027, 0, 8, 0, 0), r.end);
+    }
+    @Test public void orarioVicinoAllaDataNonQuelloDelleRegole() {
+        SessionParser.Result r = SessionParser.parse("Regole: chiusura iscrizioni ore 18. Sessione Z di sabato 9 gennaio ore 15 - 19", at(2026, 11, 30, 10, 0));
+        assertEquals(at(2027, 0, 9, 15, 0), r.start);
+        assertEquals(at(2027, 0, 9, 19, 0), r.end);
+    }
+    @Test public void giornoDellaSettimanaSbagliatoComandaLaData() {
+        SessionParser.Result r = SessionParser.parse("Sessione di sabato 10 gennaio ore 20", at(2026, 11, 30, 10, 0));
+        assertEquals(at(2027, 0, 10, 20, 0), r.start);
+    }
+    @Test public void dataNumericaEAbbreviazioni() {
+        SessionParser.Result r = SessionParser.parse("Sessione prossima: sab 9/01 ore 20.30", at(2026, 11, 30, 10, 0));
+        assertEquals(at(2027, 0, 9, 20, 30), r.start);
+        SessionParser.Result q = SessionParser.parse("Ci vediamo il 15/01/2027 alle 21:15", at(2026, 11, 30, 10, 0));
+        assertEquals(at(2027, 0, 15, 21, 15), q.start);
+    }
+    @Test public void orarioConPuntiEDueMomenti() {
+        SessionParser.Result r = SessionParser.parse("Sessione di martedì 12 gennaio dalle 20.30 alle 23.30", at(2026, 11, 30, 10, 0));
+        assertEquals(at(2027, 0, 12, 20, 30), r.start);
+        assertEquals(at(2027, 0, 12, 23, 30), r.end);
+    }
 }

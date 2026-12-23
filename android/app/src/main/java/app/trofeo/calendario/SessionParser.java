@@ -32,7 +32,8 @@ final class SessionParser {
     /** Solo lettere e numeri (niente emoji, trattini o spazi): per confrontare i nomi dei canali anche se Discord cambia i simboli. */
     static String key(String s) { return norm(s).replaceAll("[^a-z0-9]", ""); }
 
-    private static final Pattern DAY_NUM = Pattern.compile("\\b(domenica|lunedi|martedi|mercoledi|giovedi|venerdi|sabato)\\s+(\\d{1,2})(?:\\s+(gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)|/(\\d{1,2}))?");
+    private static final Pattern DAY_NUM = Pattern.compile("\\b(domenica|lunedi|martedi|mercoledi|giovedi|venerdi|sabato|dom|lun|mar|mer|gio|ven|sab)\\.?\\s+(?:il\\s+)?(\\d{1,2})(?:\\s+(gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)|/(\\d{1,2})(?:/\\d{2,4})?)?\\b");
+    private static final Pattern NUM_DATE = Pattern.compile("\\b(\\d{1,2})/(\\d{1,2})(?:/(\\d{2,4}))?\\b");
     private static final Pattern DATE_ONLY = Pattern.compile("\\b(\\d{1,2})\\s+(gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)\\b");
     private static final Pattern TIME_RANGE = Pattern.compile("\\b(?:ore|alle|dalle|h)\\s*(\\d{1,2})(?:[:.](\\d{2}))?\\s*(?:-|\u2013|\u2014|alle|a|fino alle)\\s*(\\d{1,2})(?:[:.](\\d{2}))?");
     private static final Pattern TIME_ONE = Pattern.compile("\\b(?:ore|alle|dalle|h)\\s*(\\d{1,2})(?:[:.](\\d{2}))?");
@@ -57,49 +58,60 @@ final class SessionParser {
         String base = name.isEmpty() ? "Sessione D&D" : "Sessione " + name;
         r.title = quoted.isEmpty() ? base : base + " \u2013 " + quoted;
 
-        // ---- data ----
-        Calendar c = Calendar.getInstance();
-        c.setTimeInMillis(now);
-        int y0 = c.get(Calendar.YEAR);
-        Matcher md = DAY_NUM.matcher(n);
-        int dayNum = -1, month = -1, wd = -1;
-        if (md.find()) {
-            for (int i = 0; i < DAYS.length; i++) if (DAYS[i].equals(md.group(1))) wd = i + 1;
-            dayNum = Integer.parseInt(md.group(2));
-            if (md.group(3) != null) for (int i = 0; i < 12; i++) if (MONTHS[i].equals(md.group(3))) month = i;
-            if (md.group(4) != null) month = Integer.parseInt(md.group(4)) - 1;
-        } else {
-            Matcher d2 = DATE_ONLY.matcher(n);
-            if (d2.find()) { dayNum = Integer.parseInt(d2.group(1)); for (int i = 0; i < 12; i++) if (MONTHS[i].equals(d2.group(2))) month = i; }
-        }
-        if (dayNum < 1 || dayNum > 31 || month > 11) return r;
-
-        Calendar t = Calendar.getInstance();
-        t.setLenient(false);
-        boolean found = false;
+        // ---- data: si raccolgono TUTTE le date possibili e si sceglie quella piu' vicina alle parole «sessione / si gioca» ----
         Calendar from = Calendar.getInstance();
         from.setTimeInMillis(now);
         from.set(Calendar.HOUR_OF_DAY, 0); from.set(Calendar.MINUTE, 0); from.set(Calendar.SECOND, 0); from.set(Calendar.MILLISECOND, 0);
         from.add(Calendar.DAY_OF_MONTH, -1);                                      // l'annuncio puo' parlare di «oggi» o di ieri sera
-        for (int k = 0; k < 800 && !found; k++) {
-            Calendar x = (Calendar) from.clone();
-            x.add(Calendar.DAY_OF_MONTH, k);
-            if (x.get(Calendar.DAY_OF_MONTH) != dayNum) continue;
-            if (month >= 0 && x.get(Calendar.MONTH) != month) continue;
-            if (wd > 0 && x.get(Calendar.DAY_OF_WEEK) != wd) continue;
-            t = x; found = true;
+        Calendar t = null;
+        int dateStart = 0, dateEnd = 0, bestScore = Integer.MIN_VALUE;
+        Matcher md = DAY_NUM.matcher(n);
+        while (md.find()) {
+            int wd = -1, month = -1, dayNum = Integer.parseInt(md.group(2));
+            for (int i = 0; i < DAYS.length; i++) if (DAYS[i].equals(md.group(1)) || (md.group(1).length() == 3 && DAYS[i].startsWith(md.group(1)))) wd = i + 1;
+            if (md.group(3) != null) for (int i = 0; i < 12; i++) if (MONTHS[i].equals(md.group(3))) month = i;
+            if (md.group(4) != null) month = Integer.parseInt(md.group(4)) - 1;
+            Calendar c = resolve(from, dayNum, month, wd);
+            if (c == null && month >= 0) c = resolve(from, dayNum, month, -1);   // giorno della settimana sbagliato nell'annuncio: comanda la data
+            if (c == null) continue;
+            int sc = score(n, md.start(), md.end());
+            if (sc > bestScore) { bestScore = sc; t = c; dateStart = md.start(); dateEnd = md.end(); }
         }
-        if (!found) return r;
+        if (t == null) {
+            Matcher d2 = DATE_ONLY.matcher(n);
+            while (d2.find()) {
+                int mo = -1;
+                for (int i = 0; i < 12; i++) if (MONTHS[i].equals(d2.group(2))) mo = i;
+                Calendar c = resolve(from, Integer.parseInt(d2.group(1)), mo, -1);
+                int sc = c == null ? Integer.MIN_VALUE : score(n, d2.start(), d2.end());
+                if (c != null && sc > bestScore) { bestScore = sc; t = c; dateStart = d2.start(); dateEnd = d2.end(); }
+            }
+        }
+        if (t == null) {
+            Matcher d3 = NUM_DATE.matcher(n);
+            while (d3.find()) {
+                int mo = Integer.parseInt(d3.group(2)) - 1;
+                if (mo < 0 || mo > 11) continue;
+                Calendar c = resolve(from, Integer.parseInt(d3.group(1)), mo, -1);
+                int sc = c == null ? Integer.MIN_VALUE : score(n, d3.start(), d3.end());
+                if (c != null && sc > bestScore) { bestScore = sc; t = c; dateStart = d3.start(); dateEnd = d3.end(); }
+            }
+        }
+        if (t == null) return r;
 
         // ---- orario ----
         int sh = -1, sm = 0, eh = -1, em = 0;
-        Matcher tr = TIME_RANGE.matcher(n);
-        if (tr.find()) {
+        // l'orario si cerca prima VICINO alla data (dopo, poi prima), solo dopo in tutto il testo: cosi' un «ore 18» di altre regole non lo confonde
+        int[][] zones = {{dateEnd, Math.min(n.length(), dateEnd + 80)}, {Math.max(0, dateStart - 60), dateStart}, {0, n.length()}};
+        Matcher tr = null;
+        for (int[] z : zones) { Matcher m = TIME_RANGE.matcher(n); m.region(z[0], z[1]); if (m.find()) { tr = m; break; } }
+        Matcher t1 = null;
+        if (tr == null) for (int[] z : zones) { Matcher m = TIME_ONE.matcher(n); m.region(z[0], z[1]); if (m.find()) { t1 = m; break; } }
+        if (tr != null) {
             sh = Integer.parseInt(tr.group(1)); sm = tr.group(2) != null ? Integer.parseInt(tr.group(2)) : 0;
             eh = Integer.parseInt(tr.group(3)); em = tr.group(4) != null ? Integer.parseInt(tr.group(4)) : 0;
         } else {
-            Matcher t1 = TIME_ONE.matcher(n);
-            if (t1.find()) { sh = Integer.parseInt(t1.group(1)); sm = t1.group(2) != null ? Integer.parseInt(t1.group(2)) : 0; }
+            if (t1 != null) { sh = Integer.parseInt(t1.group(1)); sm = t1.group(2) != null ? Integer.parseInt(t1.group(2)) : 0; }
         }
         if (sh < 0 || sh > 23 || sm > 59 || eh > 24 || em > 59) { sh = -1; eh = -1; }
         if (sh < 0) {                                                             // niente orario: si propone una serata
@@ -117,8 +129,33 @@ final class SessionParser {
             e.add(Calendar.HOUR_OF_DAY, 3);
         }
         r.end = e.getTimeInMillis();
-        if (y0 < 2000) return new Result();
         return r;
+    }
+
+    /** Prima data da «from» in avanti col giorno del mese (e mese / giorno della settimana, se noti). null se non esiste entro ~2 anni. */
+    private static Calendar resolve(Calendar from, int dayNum, int month, int wd) {
+        if (dayNum < 1 || dayNum > 31 || month > 11) return null;
+        for (int k = 0; k < 800; k++) {
+            Calendar x = (Calendar) from.clone();
+            x.add(Calendar.DAY_OF_MONTH, k);
+            if (x.get(Calendar.DAY_OF_MONTH) != dayNum) continue;
+            if (month >= 0 && x.get(Calendar.MONTH) != month) continue;
+            if (wd > 0 && x.get(Calendar.DAY_OF_WEEK) != wd) continue;
+            return x;
+        }
+        return null;
+    }
+
+    /** Quanto una data sembra «quella della sessione»: parole giuste poco prima, orario (con intervallo) poco dopo. */
+    private static int score(String n, int a, int b) {
+        int sc = 0;
+        String before = n.substring(Math.max(0, a - 70), a);
+        if (Pattern.compile("\\b(sessione|si gioca|giochiamo|giocheremo|appuntamento|ci vediamo|data)\\b").matcher(before).find()) sc += 2;
+        if (Pattern.compile("\\b(iscrizion|entro|scadenz|chiusura|prenotazion)").matcher(before).find()) sc -= 3;
+        Matcher m = TIME_RANGE.matcher(n);
+        m.region(b, Math.min(n.length(), b + 80));
+        if (m.find()) sc += 1;
+        return sc;
     }
 
     /** Porta un intervallo trovato nel testo normalizzato sul testo originale (stessa lunghezza dopo togli-accenti: se cambia, si ripiega). */
