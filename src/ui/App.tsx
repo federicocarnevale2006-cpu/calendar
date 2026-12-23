@@ -4,7 +4,7 @@ import { APP_VERSION, SUPABASE_KEY, SUPABASE_URL } from "../config";
 import { newEvent, calById, cals, createDeviceKey, enableDeviceWrite, evColor, evMap, occurrences, pendingCount, pushKeyBad, ready, scheduleSync, sentSignal, session, settings, setSettings, syncState } from "../store";
 import { holidaysRange } from "../holidays";
 import { weeklyBackup } from "../backup";
-import { autoUpdatePC, checkUpdate, installUpdateAndroid, apkState, confirmUpdate, isAndroid, isTauri, onBack, onDeepLink, onResume, parseSessionLink, pushWidgets, writeTrofeoEvents, setTrofeoLinkEmail, openUrl, readTrofeoLink, remindersFor, scheduleAndroid, statusBar, pcUpdate, restartApp, tickTauri, update, writeBackupPC, writeTrofeoLink } from "../platform";
+import { autoUpdatePC, checkUpdate, installUpdateAndroid, apkState, confirmUpdate, isAndroid, isTauri, onBack, onDeepLink, onResume, parseSessionLink, discord, pushWidgets, writeTrofeoEvents, setTrofeoLinkEmail, openUrl, readTrofeoLink, remindersFor, scheduleAndroid, statusBar, pcUpdate, restartApp, tickTauri, update, writeBackupPC, writeTrofeoLink } from "../platform";
 import { closeAll, cursor, overlays, pop, push, selDay, showToast, toast, width, now } from "./state";
 import { Icon } from "./icons";
 import { Login } from "./Login";
@@ -347,6 +347,10 @@ export function App() {
         ev.title = s.title;
         if (s.start && s.end) ev.end_at = s.end.toISOString();
         push({ t: "editor", ev, isNew: true });
+        if (s.pid != null) {                                              // salvato davvero: niente piu' promemoria «da confermare»
+          const pid = s.pid;
+          const un = evMap.subscribe((m) => { const e = m.get(ev.id); if (e && !e.deleted) { void discord.done(pid); un(); } });
+        }
       }
     });
   }, []);

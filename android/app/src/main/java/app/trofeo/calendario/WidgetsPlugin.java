@@ -80,6 +80,13 @@ public class WidgetsPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void discordDone(PluginCall call) {
+        Integer id = call.getInt("id", -1);
+        if (id != null && id >= 0) DiscordSessions.done(getContext().getApplicationContext(), id);
+        call.resolve();
+    }
+
+    @PluginMethod
     public void discordOpenAccess(PluginCall call) {
         android.content.Intent i = new android.content.Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS");
         i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);

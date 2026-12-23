@@ -230,6 +230,7 @@ const CalWidgets = registerPlugin<{
   discordStatus(): Promise<{ access: boolean; channel: string; enabled: boolean }>;
   discordConfig(o: { channel?: string; enabled?: boolean }): Promise<void>;
   discordOpenAccess(): Promise<void>;
+  discordDone(o: { id: number }): Promise<void>;
   discordTest(o: { text: string }): Promise<{ shown: boolean }>;
   installApk(o: { url: string; sha256: string }): Promise<{ opened: boolean }>;
 }>("CalWidgets");
@@ -304,11 +305,12 @@ export const discord = {
   status: async () => (isAndroid ? await CalWidgets.discordStatus() : null),
   config: async (o: { channel?: string; enabled?: boolean }) => { if (isAndroid) await CalWidgets.discordConfig(o); },
   openAccess: async () => { if (isAndroid) await CalWidgets.discordOpenAccess(); },
+  done: async (id: number) => { if (isAndroid) await CalWidgets.discordDone({ id }); },
   test: async (text: string) => (isAndroid ? (await CalWidgets.discordTest({ text })).shown : false),
 };
 
 /** calendario://sessione?t=titolo&s=inizio_ms&e=fine_ms  ->  evento da compilare (controllato: valori strani si scartano). */
-export function parseSessionLink(url: string): { title: string; start?: Date; end?: Date } | null {
+export function parseSessionLink(url: string): { title: string; start?: Date; end?: Date; pid?: number } | null {
   try {
     const u = new URL(url);
     if (u.protocol !== "calendario:" || u.hostname !== "sessione") return null;
@@ -316,6 +318,7 @@ export function parseSessionLink(url: string): { title: string; start?: Date; en
     const ok = (v: string | null) => { const n = Number(v); return v && Number.isFinite(n) && Math.abs(n - Date.now()) < 3 * 365 * 86400000 ? new Date(n) : undefined; };
     const start = ok(u.searchParams.get("s")), end0 = ok(u.searchParams.get("e"));
     const end = start && end0 && end0 > start && end0.getTime() - start.getTime() < 24 * 3600000 ? end0 : undefined;
-    return { title, start, end };
+    const p = Number(u.searchParams.get("p"));
+    return { title, start, end, pid: Number.isInteger(p) && p >= 0 && p < 1e6 ? p : undefined };
   } catch { return null; }
 }
