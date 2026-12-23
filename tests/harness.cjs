@@ -83,6 +83,7 @@ async function openApp({ port = 8790, viewport = { width: 420, height: 860 }, db
       }
       return route.fulfill({ json: db.keys });
     }
+    if (u.pathname.startsWith("/rest/v1/rpc/create_meal_key")) { db.writes.push({ table: "meal_key" }); return route.fulfill({ json: "tl_codice_pasti_di_prova" }); }
     if (u.pathname.startsWith("/rest/v1/rpc/create_shift_key")) return route.fulfill({ json: "tl_chiave_di_prova" });
     if (u.pathname.startsWith("/rest/v1/rpc")) return route.fulfill({ json: null });
     return route.fulfill({ json: [] });

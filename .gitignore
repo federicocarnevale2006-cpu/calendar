@@ -13,3 +13,8 @@ android/local.properties
 *.jks
 *.p12
 .env*
+
+# build Android di Pasti
+pasti/android/app/build/
+pasti/android/build/
+pasti/android/.gradle/

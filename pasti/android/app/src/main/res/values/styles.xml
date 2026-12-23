@@ -1,0 +1,11 @@
+<resources>
+    <style name="Pasti" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/sfondo</item>
+        <item name="android:statusBarColor">@color/sfondo</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">@color/sfondo</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27" xmlns:tools="http://schemas.android.com/tools">true</item>
+    </style>
+    <color name="sfondo">#F4F7F5</color>
+    <color name="verde">#1E6B47</color>
+</resources>

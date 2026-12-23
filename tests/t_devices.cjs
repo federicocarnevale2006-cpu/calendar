@@ -22,6 +22,8 @@ module.exports = async function () {
     const del = a.db.writes.filter((w) => w.table === "device_keys").flatMap((w) => w.del).sort();
     c.check("scollegate solo quelle non usate", del, ["k2", "k3"]);
     c.check("elenco aggiornato", await p.locator(".devrow").count(), 2);
+    await p.click('.row.click:has-text("Collega app Pasti")'); await p.waitForTimeout(900);
+    c.check("codice Pasti creato", a.db.writes.filter((w) => w.table === "meal_key").length, 1);
     c.check("nessun errore", a.errors, []);
   } finally { await a.close(); }
   return c.ok;

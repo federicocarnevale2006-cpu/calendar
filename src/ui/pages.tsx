@@ -301,6 +301,15 @@ export function DevicesPage() {
   const DAY = 86400000;
   const idle = (k: DevKey) => !k.last_used ? Date.now() - new Date(k.created_at).getTime() > DAY : Date.now() - new Date(k.last_used).getTime() > 14 * DAY;
   const fmt = (iso: string) => { const d = new Date(iso); return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]} ${d.getFullYear()}`; };
+  // codice per l'app Pasti: chiave che legge solo giorni e orari di lavoro
+  const pasti = async () => {
+    setErr("");
+    const { data, error } = await supabase.rpc("create_meal_key");
+    if (error || typeof data !== "string") { setErr(error?.message || "Non riuscito"); return; }
+    await copyText(data);
+    showToast("Codice copiato: incollalo nell'app Pasti");
+    void load();
+  };
   const remove = async (ids: string[]) => {
     const { error } = await supabase.from("device_keys").delete().in("id", ids);
     if (error) { setErr(error.message); return; }
@@ -309,13 +318,15 @@ export function DevicesPage() {
   };
   const ask = (k: DevKey) => push({ t: "confirm", title: `Scollegare «${k.name}»?`, danger: true, ok: "Scollega",
     text: k.key_hash === mine ? "È la chiave di questo telefono: widget e invio ad app chiusa si fermano finché l'app non ne crea una nuova (succede da sola alla prossima apertura con la rete)."
+      : k.scope === "meals" ? "L'app Pasti non leggerà più i turni finché non le dai un codice nuovo."
       : k.scope === "shifts" ? "Se è la chiave dello script in uso, la mail dei turni smette di arrivare finché non copi di nuovo lo script."
       : "Smette subito di funzionare. Se è il Trofeo LCD in uso, va ricollegato dalla pagina Trofeo LCD.",
     onOk: () => void remove([k.id]) });
   const old = (keys || []).filter((k) => idle(k) && k.key_hash !== mine);
   return (
     <Page title="Dispositivi collegati" dialog>
-      <div class="note">Ogni dispositivo che legge il calendario senza il tuo accesso (Trofeo LCD, widget del telefono, script della mail) ha una chiave tutta sua. Se uno non lo usi più, scollegalo: la sua chiave smette subito di funzionare.</div>
+      <div class="note">Ogni dispositivo che legge il calendario senza il tuo accesso (Trofeo LCD, widget del telefono, script della mail, app Pasti) ha una chiave tutta sua. Se uno non lo usi più, scollegalo: la sua chiave smette subito di funzionare.</div>
+      <div class="card"><button class="row click" onClick={() => void pasti()}><Icon n="notes" /><div class="grow"><div class="lab">Collega app Pasti</div><div class="val">Copia un codice che fa leggere solo i turni</div></div></button></div>
       {old.length > 0 && <div class="card"><button class="row click" onClick={() => push({ t: "confirm", title: `Scollegare ${old.length} ${old.length === 1 ? "dispositivo" : "dispositivi"}?`, danger: true, ok: "Scollega",
         text: "Quelli mai usati o fermi da più di 14 giorni. Quelli in uso restano collegati.", onOk: () => void remove(old.map((k) => k.id)) })}>
         <Icon n="close" /><div class="grow"><div class="lab">Scollega quelli non usati</div><div class="val">{old.length} mai usati o fermi da più di 14 giorni</div></div></button></div>}
@@ -324,7 +335,7 @@ export function DevicesPage() {
           <div class="row devrow">
             <Icon n={k.scope === "shifts" ? "notes" : k.name.includes("Trofeo") ? "monitor" : "cal"} />
             <div class="grow"><div class="lab">{k.name}{k.key_hash === mine ? " · questo telefono" : ""}</div>
-              <div class="val">{k.scope === "shifts" ? "Solo aggiunge i riposi" : k.can_write ? "Legge e scrive" : "Solo lettura"} · creato il {fmt(k.created_at)} · {k.last_used ? `ultimo uso ${fmt(k.last_used)}` : "mai usato"}</div></div>
+              <div class="val">{k.scope === "meals" ? "Legge solo i turni" : k.scope === "shifts" ? "Solo aggiunge i riposi" : k.can_write ? "Legge e scrive" : "Solo lettura"} · creato il {fmt(k.created_at)} · {k.last_used ? `ultimo uso ${fmt(k.last_used)}` : "mai usato"}</div></div>
             <button class="btn" onClick={() => ask(k)}>Scollega</button>
           </div>
         ))}
