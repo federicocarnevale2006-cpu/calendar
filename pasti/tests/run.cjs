@@ -33,7 +33,7 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
     if (u === SUPA + "/rest/v1/rpc/pasti_key_save") {
       const h = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
       if (route.request().method() === "POST") chiavi.push(JSON.parse(route.request().postData()));
-      return route.fulfill({ status: 200, headers: h, json: null });
+      return route.fulfill({ status: 204, headers: h });     // come il server vero: nessun contenuto
     }
     if (u === SUPA + "/rest/v1/rpc/pasti_load" || u === SUPA + "/rest/v1/rpc/pasti_save") {
       const b = route.request().method() === "POST" ? JSON.parse(route.request().postData()) : null, h = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };

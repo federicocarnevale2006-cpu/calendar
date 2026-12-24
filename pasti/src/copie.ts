@@ -17,7 +17,7 @@ const contenuto = () => JSON.stringify({ app: "pasti", f: 1, dati: Object.fromEn
 async function rpc(nome: string, corpo: object): Promise<unknown> {
   const r = await fetch(`${S.SUPABASE_URL}/rest/v1/rpc/${nome}`, { method: "POST", headers: { apikey: S.SUPABASE_KEY, "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
   if (!r.ok) throw new Error(String(r.status));
-  return r.json();
+  return r.status === 204 ? null : r.json();          // le funzioni che non restituiscono niente rispondono vuoto
 }
 
 /** Le copie salvate, dalla piu' recente. */
