@@ -18,6 +18,8 @@ export default function (ok: (c: unknown, n: string) => void) {
   ok(!analizza(["08:00-12:00", "12:00-14:00"]).pranzoAlLavoro, "fasce attaccate: nessuna pausa");
   ok(analizza([]).tipo === "riposo" && analizza(undefined).tipo === "ignoto", "riposo e turno non arrivato");
   ok(analizza(["18:00-22:00"]).nota !== "" && analizza(["14:00-19:00", "19:30-22:00"]).cenaAlLavoro, "turni di sera");
+  const notte = analizza(["20:00-00:00"]);
+  ok(notte.testo === "20:00–24:00" && notte.tipo === "lavoro" && notte.nota !== "" && !notte.cenaAlLavoro, "turno fino a mezzanotte");
   ok(piu("2026-12-31", 1) === "2027-01-01", "cambio anno");
 
   // ricette

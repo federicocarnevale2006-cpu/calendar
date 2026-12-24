@@ -20,7 +20,7 @@ export function analizza(fasce: Fasce | undefined): Giorno {
   }
   if (!t.length) return g;
   g.tipo = "lavoro";
-  g.testo = t.map(([a, b]) => `${hm(a % 1440)}–${hm(b % 1440)}`).join(" · ");
+  g.testo = t.map(([a, b]) => `${hm(a % 1440)}–${b % 1440 ? hm(b % 1440) : "24:00"}`).join(" · ");
   for (let k = 1; k < t.length; k++) {
     const da = t[k - 1][1], a = t[k][0];
     const testo = `Pausa ${hm(da)}–${hm(a)}`;
@@ -28,7 +28,7 @@ export function analizza(fasce: Fasce | undefined): Giorno {
     else if (da >= 1080 && da <= 1290) { g.cenaAlLavoro = true; g.pausa = testo; }   // 18:00-21:30
   }
   const fine = t[t.length - 1][1];
-  if (!g.cenaAlLavoro && t[0][0] <= 1140 && fine >= 1260) g.nota = "Turno di sera: cena prima o dopo, meglio un piatto veloce.";
+  if (!g.cenaAlLavoro && t[0][0] <= 1200 && fine >= 1260) g.nota = "Turno di sera: cena prima o dopo, meglio un piatto veloce.";
   return g;
 }
 

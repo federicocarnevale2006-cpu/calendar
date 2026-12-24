@@ -30,7 +30,7 @@ function installa() {
 
 function controllaTurni() {
   var props = PropertiesService.getScriptProperties();
-  var fatte = JSON.parse(props.getProperty("fatte2") || "[]");
+  var fatte = JSON.parse(props.getProperty("fatte3") || "[]");
   var elenco = Gmail.Users.Messages.list("me", { q: "from:" + MITTENTE + " newer_than:120d", maxResults: 40 });
   var msgs = (elenco.messages || [])
     .filter(function (m) { return fatte.indexOf(m.id) < 0; })
@@ -55,7 +55,7 @@ function controllaTurni() {
     n++;
     return true;
   });
-  props.setProperty("fatte2", JSON.stringify(fatte.slice(-300)));
+  props.setProperty("fatte3", JSON.stringify(fatte.slice(-300)));
   return n;
 }
 
@@ -123,6 +123,8 @@ function righe(t) {
     if (visti[data]) continue;
     visti[data] = 1;
     out.push({ date: data, rest: riposo, slots: riposo ? [] : fasce(seg) });
+    // orario che non si capisce: non mandarlo, altrimenti il giorno sembrerebbe libero
+    if (!riposo && !out[out.length - 1].slots.length) delete out[out.length - 1].slots;
   }
   return out;
 }
@@ -134,8 +136,8 @@ function fasce(seg) {
   while (out.length < 3 && (m = re.exec(seg))) {
     if (fine >= 0 && m.index - fine > 12) break;
     fine = re.lastIndex;
-    if (+m[1] > 23 || +m[3] > 23 || +m[2] > 59 || +m[4] > 59) continue;
-    out.push(("0" + m[1]).slice(-2) + ":" + m[2] + "-" + ("0" + m[3]).slice(-2) + ":" + m[4]);
+    if (+m[1] > 23 || +m[3] > 24 || +m[2] > 59 || +m[4] > 59 || (+m[3] === 24 && +m[4] !== 0)) continue;
+    out.push(("0" + m[1]).slice(-2) + ":" + m[2] + "-" + (+m[3] === 24 ? "00" : ("0" + m[3]).slice(-2)) + ":" + m[4]   /* le 24:00 diventano 00:00 */);
   }
   return out.sort();
 }

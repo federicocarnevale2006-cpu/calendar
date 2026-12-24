@@ -267,7 +267,7 @@ export function ShiftsPage() {
           <li>Nel registro compare «Fatto»: da ora le mail dei turni vengono controllate <b>ogni 10 minuti</b>.</li>
         </ol>
         {script && <textarea class="inp code" readOnly rows={5} value={script} onFocus={(e) => (e.target as HTMLTextAreaElement).select()} />}
-        <div class="note">Se cambi il promemoria, copia di nuovo lo script e sostituiscilo nel progetto.</div>
+        <div class="note">Se cambi il promemoria, copia di nuovo lo script e sostituiscilo nel progetto. Hai lo script di prima del 24/12? Sostituiscilo: non leggeva i turni che finiscono alle 24:00.</div>
       </div>
       {err && <div class="note" style={{ color: "var(--danger)" }}>{err}</div>}
     </Page>

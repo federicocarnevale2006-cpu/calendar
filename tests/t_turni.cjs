@@ -21,9 +21,9 @@ module.exports = async function () {
   vm.createContext(ctx);
   vm.runInContext(tpl.replace('"__MITTENTE__"', '"a@example.com"'), ctx);
   ctx.controllaTurni();
-  c.check("se il server non risponde si ferma alla prima mail", [richieste, JSON.parse(props.fatte2)], [1, []]);
+  c.check("se il server non risponde si ferma alla prima mail", [richieste, JSON.parse(props.fatte3)], [1, []]);
   codice = 200; ctx.controllaTurni();
-  c.check("poi le manda tutte", JSON.parse(props.fatte2), ["a", "b"]);
+  c.check("poi le manda tutte", JSON.parse(props.fatte3), ["a", "b"]);
   c.check("date, riposi e fasce in ordine", inviati[0].p_days, [
     { date: "2026-11-02", rest: true, slots: [] },
     { date: "2026-11-03", rest: false, slots: ["09:30-13:30", "14:00-18:00"] },
@@ -31,5 +31,9 @@ module.exports = async function () {
   ]);
   const testo = ctx.leggiTurni("", "Thu 05/11/2026 XY 08:00-12:00 per informazioni chiamare 09:00-17:00");
   c.check("gli orari in fondo al testo non contano", testo[0].slots, ["08:00-12:00"]);
+  const notte = ctx.leggiTurni("", "Mon 28/12/2026 XY 20:00-24:00\nTue 29/12/2026 XY 09:00-13:00 20:00 - 24:00");
+  c.check("turno che finisce alle 24:00", notte.map((g) => g.slots), [["20:00-00:00"], ["09:00-13:00", "20:00-00:00"]]);
+  const strano = ctx.leggiTurni("", "Wed 30/12/2026 XY 22:00-26:00");
+  c.check("un orario che non si capisce non diventa un giorno libero", [strano[0].rest, "slots" in strano[0]], [false, false]);
   return c.ok;
 };
