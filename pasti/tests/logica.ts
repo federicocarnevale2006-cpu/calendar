@@ -61,6 +61,21 @@ export default function (ok: (c: unknown, n: string) => void) {
   const senza = completa(p, giorni, turno, ["pesce", "latte"]);
   ok(giorni.every((d) => [senza[d].pranzo, senza[d].cena].every((x) => !perId(x!.id)!.tag.some((t) => t === "pesce" || t === "latte"))), "esclusioni rispettate");
   ok(cambia(p, giorni[0], "pranzo", turno(giorni[0]), [])[giorni[0]].pranzo!.id !== p[giorni[0]].pranzo!.id, "cambia piatto");
+  {
+    const MASSIMI: Record<string, number> = { legumi: 4, pesce: 3, bianca: 3, rossa: 2, uova: 3, latticini: 3 };
+    let x = p; const visti = new Set<string>(); let sbilanciato = 0, vicino = 0;
+    for (let k = 0; k < 60; k++) {
+      const d = giorni[k % 5], q = k % 2 ? "cena" : "pranzo";
+      x = cambia(x, d, q, turno(d), []);
+      const r = perId(x[d][q]!.id)!; visti.add(r.id);
+      const altri: string[] = [];
+      for (let n = -3; n <= 3; n++) for (const z of ["pranzo", "cena"] as const) { const y = n === 0 && z === q ? undefined : x[piu(d, n)]?.[z]; if (y) altri.push(y.id); }
+      if (altri.filter((id) => perId(id)!.p === r.p).length >= MASSIMI[r.p]) sbilanciato++;
+      if (altri.includes(r.id)) vicino++;
+    }
+    ok(!sbilanciato && !vicino, "cambia piatto: la settimana resta in equilibrio e senza doppioni");
+    ok(visti.size >= 15, "cambia piatto: restano tante alternative");
+  }
   ok(permesse(["glutine", "latte", "uova", "pesce", "pollo", "manzo", "maiale", "legumi"]).length === 0 && Object.keys(completa({}, giorni, turno, ["glutine", "latte", "uova", "pesce", "pollo", "manzo", "maiale", "legumi"])["2026-12-28"]).length === 0, "tutto escluso: nessun errore");
 
   // spesa

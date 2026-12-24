@@ -55,11 +55,26 @@ export function completa(vecchio: Piano, giorni: string[], turno: (d: string) =>
   return piano;
 }
 
-/** Un altro piatto al posto di quello proposto. */
+/**
+ * Un altro piatto al posto di quello proposto, restando in equilibrio: nella settimana intorno a quel giorno non si
+ * supera il limite di ogni proteina e non si ripete un piatto vicino. Toccando ancora si scorrono tutti quelli adatti.
+ */
 export function cambia(piano: Piano, day: string, q: Quale, g: Giorno, esclusi: Tag[], mai: string[] = []): Piano {
   const { lista, w } = adatte(q, g, esclusi, mai);
+  // cosa c'e' gia' negli altri pasti (quello che si sta cambiando non conta)
+  const usi: Partial<Record<Proteina, number>> = {}, vicini = new Set<string>();
+  for (let n = -3; n <= 3; n++) for (const x of ["pranzo", "cena"] as Quale[]) {
+    const p = n === 0 && x === q ? undefined : piano[piu(day, n)]?.[x], r = p && perId(p.id);
+    if (r) { usi[r.p] = (usi[r.p] || 0) + 1; if (Math.abs(n) <= 2) vicini.add(r.id); }
+  }
   const ora = piano[day]?.[q]?.id, i = lista.findIndex((r) => r.id === ora);
-  const r = lista[(i + 1) % lista.length];
+  const altri = lista.filter((r) => r.id !== ora);
+  let buoni = altri.filter((r) => (usi[r.p] || 0) < MAX[r.p] && !vicini.has(r.id));
+  if (!buoni.length) {                                        // con tante esclusioni: si prende la proteina usata meno
+    const meno = Math.min(...altri.map((r) => usi[r.p] || 0));
+    buoni = altri.filter((r) => (usi[r.p] || 0) === meno);
+  }
+  const r = lista.map((_, k) => lista[(i + 1 + k) % lista.length]).find((x) => buoni.includes(x));
   return r ? { ...piano, [day]: { ...piano[day], [q]: { id: r.id, w } } } : piano;
 }
 
