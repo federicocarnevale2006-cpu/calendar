@@ -182,6 +182,7 @@ function App() {
   const [mese, setMese] = useState(S.meseOra());
   const [avviso, setAvviso] = useState("");
   const [nascosto, setNascosto] = useState(0);
+  const [salvato, setSalvato] = useState<boolean | null>(null);       // esito dell'ultimo «Scarica PDF»
   useEffect(() => { void S.leggiTurni(mese); }, [mese, S.chiave.value]);
   useEffect(() => { controllaAggiornamento(); setAvviso(""); }, [pagina]);
   useEffect(() => {
@@ -205,7 +206,7 @@ function App() {
         setAvviso(`Busta di ${nomeMese(r.busta.mese)} aggiunta.`);
       } catch { setAvviso("Non riesco a leggere il file."); }
     });
-    T.quandoSalvato((ok) => setAvviso(ok ? "PDF salvato in Download." : "Non riesco a salvare il PDF."));
+    T.quandoSalvato(setSalvato);
     T.impostaPromemoria(S.promemoria.value);
     if (S.promemoria.value && !T.notificheOk()) T.chiediNotifiche();
     const scuro = matchMedia("(prefers-color-scheme: dark)"), barre = () => T.temaBarre(scuro.matches);
@@ -224,6 +225,13 @@ function App() {
         : pagina === "foglio" ? <Rapportino mese={mese} cambia={setMese} avviso={avviso} />
         : pagina === "buste" ? <Buste avviso={avviso} /> : <Opzioni mese={mese} avviso={avviso} />}
     </main>
+    {salvato !== null && <div class="velo centro"><div class="conferma" role="alertdialog">
+      <span class={salvato ? "segno" : "segno no"}>{salvato ? "✓" : "!"}</span>
+      <h2>{salvato ? "PDF scaricato" : "PDF non salvato"}</h2>
+      <p>{salvato ? "Lo trovi nella cartella Download." : "Riprova, oppure usa «Condividi»."}</p>
+      {salvato && <button class="pieno" onClick={() => { T.apri(); setSalvato(null); }}>Apri il PDF</button>}
+      <button onClick={() => setSalvato(null)}>{salvato ? "Fatto" : "Chiudi"}</button>
+    </div></div>}
     <nav>{([["ore", "Ore"], ["foglio", "Foglio"], ["buste", "Buste"], ["opzioni", "Opzioni"]] as [Pagina, string][]).map(([k, t]) =>
       <button class={k === pagina ? "on" : ""} onClick={() => { setPagina(k); scrollTo(0, 0); }}>{t}</button>)}</nav>
   </>;

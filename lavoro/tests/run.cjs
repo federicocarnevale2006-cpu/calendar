@@ -36,8 +36,8 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
       json: [{ day: "2026-03-03", slots: ["09:30-13:30", "14:00-18:00"] }, { day: "2026-03-04", slots: [] }] });
   });
   await ctx.addInitScript(() => {
-    window.tel = { scelti: [], salvati: [], condivisi: [], promemoria: [] };
-    window.Telefono = { scegliPdf: (t) => window.tel.scelti.push(t), salva: (n, b) => window.tel.salvati.push([n, b]), condividi: (n, b) => window.tel.condivisi.push([n, b]),
+    window.tel = { scelti: [], salvati: [], aperti: 0, condivisi: [], promemoria: [] };
+    window.Telefono = { apri: () => window.tel.aperti++, scegliPdf: (t) => window.tel.scelti.push(t), salva: (n, b) => window.tel.salvati.push([n, b]), condividi: (n, b) => window.tel.condivisi.push([n, b]),
       promemoria: (s) => window.tel.promemoria.push(s), notificheOk: () => true, chiediNotifiche: () => {}, tema: () => {} };
   });
   const pg = await ctx.newPage();
@@ -92,7 +92,12 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   ok((await PDFDocument.load(Buffer.from(b64, "base64"))).getPageCount() === 1 && b64.length > 1500, "PDF creato");
   await pg.getByRole("button", { name: "Condividi" }).click();
   await pg.waitForFunction(() => window.tel.condivisi.length === 1);
-  await pg.evaluate(() => window.__salvato(true)); await pg.getByText("salvato in Download").waitFor();
+  await pg.evaluate(() => window.__salvato(true)); await pg.getByRole("alertdialog").getByText("PDF scaricato").waitFor();
+  await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-salvato.png") });
+  await pg.getByRole("button", { name: "Apri il PDF" }).click();
+  ok(await pg.evaluate(() => window.tel.aperti) === 1 && await pg.getByRole("alertdialog").count() === 0, "conferma del download e apertura");
+  await pg.evaluate(() => window.__salvato(false)); await pg.getByText("PDF non salvato").waitFor();
+  await pg.getByRole("button", { name: "Chiudi" }).click();
 
   await nav("Opzioni");
   ok(await pg.locator("label", { hasText: "Dipendente" }).locator("input").inputValue() === "ROSSI MARIO", "dati del foglio presi dalla busta");

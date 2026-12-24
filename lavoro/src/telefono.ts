@@ -1,6 +1,7 @@
 // Le cose che fa la parte Android: scegliere un PDF, salvarlo o condividerlo, il promemoria di fine mese.
 export type Scelta = "busta" | "modulo";
 interface Ponte {
+  apri(): void;
   scegliPdf(tipo: string): void; salva(nome: string, b64: string): void; condividi(nome: string, b64: string): void;
   promemoria(si: boolean): void; notificheOk(): boolean; chiediNotifiche(): void; tema(scuro: boolean): void;
 }
@@ -10,6 +11,7 @@ export const daB64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt
 export function quandoPdf(f: (tipo: Scelta, dati: Uint8Array | null) => void) { w.__pdf = (tipo, b64) => f(tipo as Scelta, b64 ? daB64(b64) : null); }
 export function quandoSalvato(f: (ok: boolean) => void) { w.__salvato = f; }
 export const scegliPdf = (t: Scelta) => w.Telefono?.scegliPdf(t);
+export const apri = () => w.Telefono?.apri();
 export const salva = (nome: string, dati: Uint8Array) => w.Telefono?.salva(nome, inB64(dati));
 export const condividi = (nome: string, dati: Uint8Array) => w.Telefono?.condividi(nome, inB64(dati));
 export const impostaPromemoria = (si: boolean) => w.Telefono?.promemoria(si);

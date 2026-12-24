@@ -2,6 +2,7 @@ package app.trofeo.lavoro;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
@@ -13,6 +14,7 @@ import android.provider.MediaStore;
 import android.util.Base64;
 import android.view.Window;
 import android.webkit.JavascriptInterface;
+import android.widget.Toast;
 
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.FileProvider;
@@ -28,6 +30,7 @@ public final class Telefono {
     static final int SCEGLI = 8;
     private static final int MAX_B64 = 6 * 1024 * 1024;
     private final MainActivity app;
+    private volatile Uri ultimo;                    // l'ultimo PDF salvato, per «Apri»
     Telefono(MainActivity app) { this.app = app; }
 
     /** Apre la scelta di un file: l'app legge solo il PDF che tocchi. */
@@ -54,9 +57,23 @@ public final class Telefono {
             v.put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf");
             v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
             Uri u = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-            if (u != null) try (OutputStream out = cr.openOutputStream(u)) { out.write(d); ok = true; }
+            if (u != null) try (OutputStream out = cr.openOutputStream(u)) { out.write(d); ok = true; ultimo = u; }
         } catch (Exception e) { ok = false; }
         app.pagina("window.__salvato&&window.__salvato(" + ok + ")");
+    }
+
+    /** Apre l'ultimo PDF salvato con il lettore del telefono (solo quello, in sola lettura). */
+    @JavascriptInterface
+    public void apri() {
+        Uri u = ultimo;
+        if (u == null) return;
+        app.runOnUiThread(() -> {
+            try {
+                app.startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(u, "application/pdf").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+            } catch (ActivityNotFoundException e) {
+                Toast.makeText(app, "Nessuna app per aprire i PDF: lo trovi in Download", Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     /** Menu «Condividi» di Android: scegli tu a chi mandarlo. */
