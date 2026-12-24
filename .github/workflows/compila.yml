@@ -4,8 +4,8 @@ name: Compila
 on:
   push:
     branches: [main]
-    # le modifiche alla sola app Pasti non creano una nuova versione del Calendario
-    paths-ignore: ["pasti/**", ".github/workflows/pasti.yml"]
+    # le modifiche alle sole app Pasti e Lavoro non creano una nuova versione del Calendario
+    paths-ignore: ["pasti/**", "lavoro/**", ".github/workflows/pasti.yml", ".github/workflows/lavoro.yml"]
   workflow_dispatch:
 
 # di base solo lettura; solo «pubblica» puo' scrivere (Release e sito)
