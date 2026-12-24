@@ -42,5 +42,18 @@ module.exports = async function () {
     c.check("testo rotto: niente scritto", b.db.writes.length, 0);
     c.check("nessun errore", b.errors, []);
   } finally { await b.close(); }
+  // copia di Pasti sul PC: si scrive cosi' com'e' (cifrata), solo se e' cambiata
+  const { build } = await import("rolldown");
+  const out = require("path").join(require("os").tmpdir(), "pasti-pc.mjs");
+  await build({ input: require("path").join(__dirname, "..", "src", "backup.ts"), output: { file: out, format: "esm" }, platform: "browser", external: (id) => id === "./store", logLevel: "silent" });
+  fs.writeFileSync(out, fs.readFileSync(out, "utf8").replace(/^import .* from ["']\.\/store["'];?$/m, "const cals={},evMap={},isHoliday=0,saveCal=0,saveEvent=0,settings={};"));
+  const { pastiBackup } = await import("file://" + out);
+  const scritti = [], mem = {};
+  global.localStorage = { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; } };
+  try {
+    const riga = { data: '{"v":1}', updated_at: "2026-12-24T10:00:00Z" }, w = async (n, j) => { scritti.push([n, j]); return n; };
+    const esiti = [await pastiBackup(async () => null, w), await pastiBackup(async () => riga, w), await pastiBackup(async () => riga, w)];
+    c.check("copia di Pasti sul PC: scritta una volta", [esiti, scritti], [["vuoto", "fatto", "gia"], [["calendario-pasti-2026-W52.json", '{"v":1}']]]);
+  } finally { delete global.localStorage; }
   return c.ok;
 };

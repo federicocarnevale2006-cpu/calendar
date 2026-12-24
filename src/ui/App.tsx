@@ -1,9 +1,9 @@
 import { useEffect } from "preact/hooks";
 import { addDays, addMonths, cap, fmtLongDay, MONTHS, MONTHS_SHORT, startOfDay, startOfWeek } from "../date";
 import { APP_VERSION, SUPABASE_KEY, SUPABASE_URL } from "../config";
-import { newEvent, calById, cals, createDeviceKey, enableDeviceWrite, evColor, evMap, occurrences, pendingCount, pushKeyBad, ready, scheduleSync, sentSignal, session, settings, setSettings, syncState } from "../store";
+import { newEvent, calById, cals, createDeviceKey, enableDeviceWrite, evColor, evMap, occurrences, pendingCount, pushKeyBad, ready, scheduleSync, sentSignal, session, supabase, settings, setSettings, syncState } from "../store";
 import { holidaysRange } from "../holidays";
-import { weeklyBackup } from "../backup";
+import { pastiBackup, weeklyBackup } from "../backup";
 import { sessionReminders } from "../sessions";
 import { autoUpdatePC, checkUpdate, installUpdateAndroid, apkState, confirmUpdate, isAndroid, isTauri, onBack, onDeepLink, onResume, parseSessionLink, discord, pushWidgets, writeTrofeoEvents, setTrofeoLinkEmail, openUrl, readTrofeoLink, remindersFor, scheduleAndroid, statusBar, pcUpdate, restartApp, tickTauri, update, writeBackupPC, writeTrofeoLink } from "../platform";
 import { closeAll, cursor, overlays, pop, push, selDay, showToast, toast, width, now } from "./state";
@@ -35,7 +35,12 @@ function useWeeklyBackup() {
   useEffect(() => {
     if (!isTauri || !r) return;
     let stop = false;
-    const run = () => { if (!stop) void weeklyBackup(writeBackupPC).catch(() => { /* si riprova all'ora dopo */ }); };
+    const pasti = async () => (await supabase.from("pasti_copie").select("data, updated_at").order("updated_at", { ascending: false }).limit(1).throwOnError()).data?.[0] ?? null;
+    const run = () => {
+      if (stop) return;
+      void weeklyBackup(writeBackupPC).catch(() => { /* si riprova all'ora dopo */ });
+      void pastiBackup(pasti, writeBackupPC).catch(() => { /* si riprova all'ora dopo */ });
+    };
     const t0 = setTimeout(run, 30000), t1 = setInterval(run, 3600000);
     return () => { stop = true; clearTimeout(t0); clearInterval(t1); };
   }, [r]);

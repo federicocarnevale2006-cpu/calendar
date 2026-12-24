@@ -115,3 +115,15 @@ export async function backupNow(write: ((name: string, json: string) => Promise<
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   return file.name;
 }
+
+// ---- copia di Pasti (gia' cifrata dal telefono: qui non si puo' leggere) --------------------------------------------
+const LAST_PASTI = "calendario_backup_pasti";
+/** Salva sul PC l'ultima copia di Pasti, se e' cambiata. */
+export async function pastiBackup(read: () => Promise<{ data: string; updated_at: string } | null>, write: (name: string, json: string) => Promise<string>): Promise<"fatto" | "gia" | "vuoto"> {
+  const r = await read();
+  if (!r) return "vuoto";
+  try { if (localStorage.getItem(LAST_PASTI) === r.updated_at) return "gia"; } catch { /* si riscrive */ }
+  await write(`calendario-pasti-${weekId(new Date(r.updated_at))}.json`, r.data);
+  try { localStorage.setItem(LAST_PASTI, r.updated_at); } catch { /* ok */ }
+  return "fatto";
+}

@@ -26,9 +26,15 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   const chiave = "tl_" + "a".repeat(48), richieste = [], fuori = [], errori = [];
   const giorno = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   let stato = 200;
+  const copie = [];                                                  // server finto della copia di sicurezza
   await ctx.route("**/*", (route) => {
     const u = route.request().url();
     if (u.startsWith("http://localhost:8795/")) return route.continue();
+    if (u === SUPA + "/rest/v1/rpc/pasti_load" || u === SUPA + "/rest/v1/rpc/pasti_save") {
+      const b = route.request().method() === "POST" ? JSON.parse(route.request().postData()) : null, h = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+      if (b && u.endsWith("save")) copie.unshift({ data: b.p_data, updated_at: new Date().toISOString(), key: b.p_key });
+      return route.fulfill({ status: 200, headers: h, json: u.endsWith("load") ? copie.map(({ data, updated_at }) => ({ data, updated_at })) : new Date().toISOString() });
+    }
     if (u !== SUPA + "/rest/v1/rpc/meal_shifts") { fuori.push(u); return route.abort(); }
     if (route.request().method() === "POST") richieste.push(JSON.parse(route.request().postData()));
     return route.fulfill({ status: stato, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
@@ -262,6 +268,32 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   await pg.getByText("Il codice non è più valido").waitFor();
   ok((await testo()).includes("12:30–16:30"), "codice revocato: avvisa e tiene gli ultimi turni");
   await pg.getByRole("button", { name: "Opzioni" }).click();
+  // copia di sicurezza: esce solo cifrata, si recupera con la password
+  const password = "prova-lunga-123";
+  await pg.getByPlaceholder("Scegli una password").fill("corta"); await pg.getByRole("button", { name: "Attiva la copia" }).click();
+  ok((await testo()).includes("Almeno 8") && copie.length === 0, "copia: password corta rifiutata");
+  await pg.getByPlaceholder("Scegli una password").fill(password); await pg.getByPlaceholder("Ripetila").fill(password + "x"); await pg.getByRole("button", { name: "Attiva la copia" }).click();
+  ok((await testo()).includes("sono diverse") && copie.length === 0, "copia: password diverse rifiutate");
+  await pg.getByPlaceholder("Ripetila").fill(password); await pg.getByRole("button", { name: "Attiva la copia" }).click();
+  await pg.getByText("si salva da sola").waitFor();
+  ok(copie.length === 1 && copie[0].key === chiave && Object.keys(JSON.parse(copie[0].data)).sort().join() === "c,iv,s,v", "copia: mandata una volta, cifrata");
+  ok(!/pesce|piano|esclusi|pasti/i.test(copie[0].data) && !copie[0].data.includes(password), "copia: niente in chiaro");
+  ok(!(await pg.evaluate((p) => Object.values(localStorage).join().includes(p), password)), "copia: password non salvata");
+  await pg.locator(".porzioni button").last().click();
+  await pg.waitForTimeout(5500);
+  ok(copie.length === 2, "copia: si rifa' da sola dopo una modifica");
+  // «telefono nuovo»: stessi codice, dati vuoti
+  await pg.getByRole("button", { name: "Spegni" }).click();
+  await pg.evaluate(() => { for (const n of ["piano", "esclusi", "persone"]) localStorage.removeItem("pasti-" + n); });
+  await pg.reload(); await pg.getByRole("button", { name: "Opzioni" }).click();
+  await pg.getByPlaceholder("Password della copia").fill("sbagliata-123"); await pg.getByRole("button", { name: "Recupera", exact: true }).click();
+  await pg.getByText("Password sbagliata").waitFor({ timeout: 15000 });
+  ok((await pg.evaluate(() => localStorage.getItem("pasti-esclusi"))) === null, "copia: password sbagliata non tocca niente");
+  await pg.screenshot({ path: path.join(os.tmpdir(), "p-copia.png"), fullPage: true });
+  await pg.getByPlaceholder("Password della copia").fill(password); await pg.getByRole("button", { name: "Recupera", exact: true }).click();
+  await pg.getByText("Dati recuperati.").waitFor();
+  ok(await pg.evaluate(() => JSON.parse(localStorage.getItem("pasti-persone")) === 2 && JSON.parse(localStorage.getItem("pasti-esclusi")).length === 1), "copia: dati recuperati");
+  await pg.getByRole("button", { name: "Spegni" }).click();
   await pg.getByRole("button", { name: "Scollega" }).click();
   ok(await pg.evaluate(() => JSON.parse(localStorage.getItem("pasti-chiave")) === "" && localStorage.getItem("pasti-turni") === "{}"), "scollega cancella codice e turni");
   await pg.getByText("Crediti foto").click();

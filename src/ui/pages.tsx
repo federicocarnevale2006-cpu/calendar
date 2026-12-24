@@ -318,7 +318,7 @@ export function DevicesPage() {
   };
   const ask = (k: DevKey) => push({ t: "confirm", title: `Scollegare «${k.name}»?`, danger: true, ok: "Scollega",
     text: k.key_hash === mine ? "È la chiave di questo telefono: widget e invio ad app chiusa si fermano finché l'app non ne crea una nuova (succede da sola alla prossima apertura con la rete)."
-      : k.scope === "meals" ? "L'app Pasti non leggerà più i turni finché non le dai un codice nuovo."
+      : k.scope === "meals" ? "L'app Pasti non leggerà più i turni e non salverà più la sua copia finché non le dai un codice nuovo."
       : k.scope === "shifts" ? "Se è la chiave dello script in uso, la mail dei turni smette di arrivare finché non copi di nuovo lo script."
       : "Smette subito di funzionare. Se è il Trofeo LCD in uso, va ricollegato dalla pagina Trofeo LCD.",
     onOk: () => void remove([k.id]) });
@@ -335,7 +335,7 @@ export function DevicesPage() {
           <div class="row devrow">
             <Icon n={k.scope === "shifts" ? "notes" : k.name.includes("Trofeo") ? "monitor" : "cal"} />
             <div class="grow"><div class="lab">{k.name}{k.key_hash === mine ? " · questo telefono" : ""}</div>
-              <div class="val">{k.scope === "meals" ? "Legge solo i turni" : k.scope === "shifts" ? "Solo aggiunge i riposi" : k.can_write ? "Legge e scrive" : "Solo lettura"} · creato il {fmt(k.created_at)} · {k.last_used ? `ultimo uso ${fmt(k.last_used)}` : "mai usato"}</div></div>
+              <div class="val">{k.scope === "meals" ? "Legge i turni e salva la copia cifrata di Pasti" : k.scope === "shifts" ? "Solo aggiunge i riposi" : k.can_write ? "Legge e scrive" : "Solo lettura"} · creato il {fmt(k.created_at)} · {k.last_used ? `ultimo uso ${fmt(k.last_used)}` : "mai usato"}</div></div>
             <button class="btn" onClick={() => ask(k)}>Scollega</button>
           </div>
         ))}
@@ -465,7 +465,7 @@ function BackupCard() {
   return (
     <div class="card">
       <button class="row click" disabled={busy} onClick={() => void save()}><Icon n="folder" /><div class="grow"><div class="lab">Copia di sicurezza</div>
-        <div class="val">{last ? `Ultima: ${new Date(last.at).toLocaleDateString("it-IT")} · ${last.n} eventi` : "Nessuna ancora"}{isTauri ? " · una a settimana, da sola, sul PC" : ""} · tocca per farla ora</div></div></button>
+        <div class="val">{last ? `Ultima: ${new Date(last.at).toLocaleDateString("it-IT")} · ${last.n} eventi` : "Nessuna ancora"}{isTauri ? " · una a settimana, da sola, sul PC (con quella cifrata di Pasti)" : ""} · tocca per farla ora</div></div></button>
       <label class="row click"><Icon n="sync" /><div class="grow"><div class="lab">Ripristina da una copia</div><div class="val">Aggiunge solo ciò che manca, non cancella nulla</div></div>
         <input type="file" accept=".json,application/json" aria-label="Ripristina da una copia" style={{ display: "none" }} onChange={(e) => void pick(e)} /></label>
     </div>

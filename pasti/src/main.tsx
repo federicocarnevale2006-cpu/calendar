@@ -1,3 +1,5 @@
+import { CartaCopia } from "./Copia";
+import { copiaAutomatica, salvaCopia } from "./copie";
 import { render } from "preact";
 import { effect } from "@preact/signals";
 import { useEffect, useState } from "preact/hooks";
@@ -352,6 +354,7 @@ function Opzioni() {
             <button class="pieno" onClick={collega}>Collega</button></>}
         {msg && <p class="nota">{msg}</p>}
       </div>}
+      {!RICETTE && <CartaCopia />}
       <div class="carta"><h3>Porzioni per la spesa</h3><div class="porzioni"><span><button onClick={() => { persone.value = Math.max(1, persone.value - 1); }}>−</button> {persone.value} <button onClick={() => { persone.value = Math.min(12, persone.value + 1); }}>+</button></span></div></div>
       <div class="carta"><h3>Cosa non mangio</h3><div class="chip">{NON_MANGIO.map(([t, n]) => <button aria-pressed={esclusi.value.includes(t)} class={esclusi.value.includes(t) ? "on" : ""} onClick={() => escludi(t)}>{n}</button>)}</div></div>
       {!RICETTE && <div class="carta"><h3>Promemoria la sera prima</h3>
@@ -362,7 +365,7 @@ function Opzioni() {
           <p class="nota">Apri Pasti almeno una volta a settimana: i promemoria coprono 7 giorni. L'orario può slittare di qualche minuto.</p></>}
       </div>}
       {!RICETTE && <div class="carta"><h3>Aggiornamenti</h3><button class="leggero" onClick={() => { rimandato.value = false; controllaAggiornamento(true); }}>Controlla ora</button>{agg.value.stato && <p class="nota">{agg.value.nuova ? `Disponibile la versione 1.0.${agg.value.nuova}.` : TESTO[agg.value.stato]}</p>}</div>}
-      <div class="carta"><p class="nota">Menu, gusti e spesa restano solo su questo telefono. Le ricette sono indicazioni per variare, non una dieta medica.</p><button class="link" onClick={() => apri({ t: "crediti" })}>Crediti foto ›</button></div>
+      <div class="carta"><p class="nota">{RICETTE ? "Menu, gusti e spesa restano solo su questo telefono." : "Menu, gusti e spesa stanno su questo telefono: escono solo cifrati, se attivi la copia."} Le ricette sono indicazioni per variare, non una dieta medica.</p><button class="link" onClick={() => apri({ t: "crediti" })}>Crediti foto ›</button></div>
     </>
   );
 }
@@ -394,9 +397,11 @@ function App() {
     aggiorna();
     void sincronizza();
     if (!RICETTE) controllaAggiornamento();
-    const f = () => { if (!document.hidden) { rileggiPermesso(); void sincronizza(); if (!RICETTE) controllaAggiornamento(); } };
+    const stop = RICETTE ? undefined : copiaAutomatica();
+    const f = () => { if (!document.hidden) { rileggiPermesso(); void sincronizza(); if (!RICETTE) { controllaAggiornamento(); void salvaCopia(); } }
+      else if (!RICETTE) void salvaCopia(); };                                     // uscendo: non si aspettano i 4 secondi
     document.addEventListener("visibilitychange", f);
-    return () => document.removeEventListener("visibilitychange", f);
+    return () => { document.removeEventListener("visibilitychange", f); stop?.(); };
   }, []);
   const v = vista.value;
   return (

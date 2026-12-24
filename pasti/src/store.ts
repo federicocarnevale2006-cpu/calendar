@@ -1,4 +1,5 @@
-// Tutto resta sul telefono (memoria privata dell'app). Dal server si leggono solo i turni, con una chiave di sola lettura.
+// Tutto resta sul telefono (memoria privata dell'app). Dal server si leggono i turni e, solo se attivata, si salva la copia
+// di sicurezza gia' cifrata (copie.ts).
 import { signal } from "@preact/signals";
 import type { Tag } from "./recipes";
 import type { Piano } from "./plan";
@@ -39,6 +40,8 @@ export const dispensa = salvato<string[]>("dispensa", []);
 
 export const scadenze = salvato<Scadenza[]>("scadenze", []);
 export const avvisoScadenze = salvato<boolean>("scadenze-avviso", true);
+
+export const copia = salvato<{ s: string; k: string; impronta: string; il: number } | null>("copia", null);
 
 export const CHIAVE_OK = /^tl_[0-9a-f]{48}$/;
 
