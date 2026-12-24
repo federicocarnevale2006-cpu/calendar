@@ -128,7 +128,7 @@ function Oggi() {
     <>
       <CartaPasto key={d + "p"} d={d} q="pranzo" eroe data={"Oggi · " + new Date(d + "T12:00:00").toLocaleDateString("it-IT", { weekday: "long", day: "numeric" })}>
         <div class="tessere">
-          {chiave.value && <div class="tessera turno"><small>Turno</small><b>{g.testo}</b>{(g.pausa || g.nota) && <small>{g.pausa ? g.pausa + ", mangi al lavoro" : g.nota}</small>}</div>}
+          {chiave.value && <div class="tessera turno"><small>Turno</small><b>{g.testo.split(" · ").map((f, i) => <>{i > 0 && " · "}<span class="fascia">{f}</span></>)}</b>{!g.pausa && g.nota && <small>{g.nota}</small>}</div>}
           {frigo}
         </div>
         {!RICETTE && !chiave.value && <button class="avviso" onClick={() => apri({ t: "opzioni" })}>Collega il Calendario per vedere i turni ›</button>}
