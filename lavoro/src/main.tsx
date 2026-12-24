@@ -1,0 +1,231 @@
+import { render } from "preact";
+import { useEffect, useState } from "preact/hooks";
+import "./style.css";
+import * as S from "./store";
+import { Correzione, Giorno, Tipo, hm, spostaMese, stima, totali, ymd } from "./ore";
+import { leggiBusta, testoPdf, Anagrafica } from "./busta";
+import { compila, controllaModulo, nomeMese } from "./rapportino";
+import * as T from "./telefono";
+import { agg, controllaAggiornamento, installa, TESTO } from "./aggiorna";
+
+type Pagina = "ore" | "foglio" | "buste" | "opzioni";
+const n = (x: number) => String(Math.round(x * 100) / 100).replace(".", ",");
+const euro = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+const NOME: Record<Tipo | "ignoto", string> = { lavoro: "Lavoro", extra: "Straordinario nel riposo", riposo: "Riposo", ferie: "Ferie", permesso: "Permesso", sciopero: "Sciopero", malattia: "Malattia", ignoto: "Turno non arrivato" };
+const SETTIMANA = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"];
+const testoFasce = (f: [number, number][]) => f.map(([a, b]) => `${hm(a)}–${hm(b)}`).join(" · ");
+
+function Mese({ mese, cambia }: { mese: string; cambia: (m: string) => void }) {
+  return <div class="mese"><button aria-label="Mese prima" onClick={() => cambia(spostaMese(mese, -1))}>‹</button><b>{nomeMese(mese)}</b><button aria-label="Mese dopo" onClick={() => cambia(spostaMese(mese, 1))}>›</button></div>;
+}
+
+function Modifica({ g, chiudi }: { g: Giorno; chiudi: () => void }) {
+  const testo = (m: number | undefined) => m === undefined ? "" : hm(m).padStart(5, "0");
+  const [tipo, setTipo] = useState<Tipo>(g.tipo === "ignoto" ? "lavoro" : g.tipo);
+  const [t, setT] = useState<string[]>([0, 1, 2, 3].map((i) => testo(g.fasce[Math.floor(i / 2)]?.[i % 2])));
+  const [festivo, setFestivo] = useState(g.festivo);
+  const [err, setErr] = useState("");
+  const conOre = tipo === "lavoro" || tipo === "extra";
+  const salva = () => {
+    const fasce: string[] = [];
+    if (conOre) {
+      for (const i of [0, 2]) {
+        if (!t[i] && !t[i + 1]) continue;
+        if (!t[i] || !t[i + 1]) return setErr("Manca un'entrata o un'uscita.");
+        fasce.push(`${t[i]}-${t[i + 1] === "00:00" ? "24:00" : t[i + 1]}`);
+      }
+      if (!fasce.length) return setErr("Scrivi almeno entrata e uscita.");
+    }
+    S.correzioni.value = { ...S.correzioni.value, [g.day]: { tipo, fasce, festivo } as Correzione };
+    chiudi();
+  };
+  const torna = () => { const c = { ...S.correzioni.value }; delete c[g.day]; S.correzioni.value = c; chiudi(); };
+  const d = new Date(g.day + "T12:00:00");
+  return <div class="velo" onClick={(e) => e.target === e.currentTarget && chiudi()}><div class="foglio" role="dialog">
+    <h2>{SETTIMANA[d.getDay()]} {d.getDate()} {nomeMese(g.day.slice(0, 7))}</h2>
+    <div class="tipi">{(["lavoro", "extra", "riposo", "ferie", "permesso", "sciopero", "malattia"] as Tipo[]).map((x) =>
+      <button class={x === tipo ? "on" : ""} onClick={() => { setTipo(x); setErr(""); }}>{NOME[x]}</button>)}</div>
+    {conOre && <div class="ore4">{["Entrata", "Uscita", "Rientro", "Uscita"].map((e, i) =>
+      <label>{e}<input type="time" value={t[i]} onInput={(ev) => { const v = t.slice(); v[i] = (ev.target as HTMLInputElement).value; setT(v); }} /></label>)}</div>}
+    <label class="spunta"><input type="checkbox" checked={festivo} onChange={(e) => setFestivo((e.target as HTMLInputElement).checked)} /> Giorno festivo</label>
+    {err && <p class="errore">{err}</p>}
+    <button class="pieno" onClick={salva}>Salva</button>
+    {g.corretto && <button onClick={torna}>Torna al turno della mail</button>}
+    <button onClick={chiudi}>Chiudi</button>
+  </div></div>;
+}
+
+function Ore({ mese, cambia, opzioni }: { mese: string; cambia: (m: string) => void; opzioni: () => void }) {
+  const giorni = S.giorniMese(mese), t = totali(giorni), s = stima(giorni, S.paga.value);
+  const [apri, setApri] = useState("");
+  const oggi = ymd(new Date());
+  return <>
+    <Mese mese={mese} cambia={cambia} />
+    {!S.chiave.value && <button class="avviso" onClick={opzioni}><b>Collega il Calendario</b><small>Così i turni si compilano da soli</small></button>}
+    <section class="eroe">
+      <span>Stima netta del mese</span>
+      <strong>{S.paga.value.oraria ? "circa " + euro(s.netto) : "—"}</strong>
+      <small>{S.paga.value.oraria ? `lordo circa ${euro(s.lordo)} · tredicesima esclusa` : "Aggiungi una busta paga per la stima"}</small>
+      <div class="numeri"><div><b>{n(t.lavorate)}</b>ore totali</div><div><b>{n(t.ord)}</b>ordinarie</div><div><b>{n(t.str + t.fest)}</b>straordinari</div></div>
+      {(t.ass > 0 || t.mal > 0) && <small>Assenze {n(t.ass)} h · Malattia {n(t.mal)} h</small>}
+    </section>
+    {t.ignoti > 0 && <p class="nota">{t.ignoti} giorni senza turno: toccali per scriverli.</p>}
+    <div class="elenco">{giorni.map((g) => { const d = new Date(g.day + "T12:00:00"), h = g.ord + g.str + g.fest; return (
+      <button class={"riga " + g.tipo + (g.day === oggi ? " oggi" : "")} onClick={() => setApri(g.day)}>
+        <span class={"data" + (g.festivo ? " festa" : "")}><b>{d.getDate()}</b>{SETTIMANA[d.getDay()]}</span>
+        <span class="cosa">{g.fasce.length ? testoFasce(g.fasce) : NOME[g.tipo]}{g.corretto && <small>corretto da te</small>}</span>
+        <span class="h">{h ? n(h) + " h" : g.ass ? n(g.ass) + " h ass." : g.mal ? n(g.mal) + " h mal." : ""}</span>
+      </button>); })}</div>
+    {apri && <Modifica g={giorni.find((g) => g.day === apri)!} chiudi={() => setApri("")} />}
+  </>;
+}
+
+function Rapportino({ mese, cambia, avviso }: { mese: string; cambia: (m: string) => void; avviso: string }) {
+  const giorni = S.giorniMese(mese), t = totali(giorni);
+  const [err, setErr] = useState("");
+  const crea = async (come: "salva" | "condividi") => {
+    setErr("");
+    try {
+      const pdf = await compila(T.daB64(S.modulo.value), mese, giorni, S.anagrafica.value, S.paga.value.percDomenica);
+      T[come](`Rapportino ${nomeMese(mese)}.pdf`, pdf);
+    } catch { setErr("Non riesco a creare il PDF: ricarica il modulo vuoto nelle Opzioni."); }
+  };
+  return <>
+    <Mese mese={mese} cambia={cambia} />
+    <section class="carta tabella">
+      {([["Ore ordinarie", t.ord], ["Straordinari", t.str], ["Straordinari festivi", t.fest], ["Assenze", t.ass], ["Malattia", t.mal]] as [string, number][]).map(([a, b]) => <p><span>{a}</span><b>{n(b)}</b></p>)}
+    </section>
+    {t.ignoti > 0 && <p class="nota">Attenzione: {t.ignoti} giorni senza turno, nel foglio restano vuoti.</p>}
+    {S.modulo.value ? <><button class="pieno" onClick={() => void crea("salva")}>Scarica PDF</button><button onClick={() => void crea("condividi")}>Condividi</button>
+      <p class="nota">Il PDF va in Download. La firma la metti tu.</p></>
+      : <><button class="pieno" onClick={() => T.scegliPdf("modulo")}>Carica il modulo vuoto</button><p class="nota">Si fa una volta sola, con il PDF vuoto del rapportino.</p></>}
+    {(err || avviso) && <p class="nota" role="status">{err || avviso}</p>}
+  </>;
+}
+
+function Buste({ avviso }: { avviso: string }) {
+  const elenco = S.buste.value.slice().sort((a, b) => b.mese.localeCompare(a.mese));
+  const ultima = elenco[0];
+  const [togli, setTogli] = useState("");
+  return <>
+    <button class="pieno" onClick={() => T.scegliPdf("busta")}>Aggiungi busta paga (PDF)</button>
+    {avviso && <p class="nota" role="status">{avviso}</p>}
+    {ultima && (ultima.ferie !== undefined || ultima.rol !== undefined) && <section class="carta tabella"><span class="eti">Saldi a {nomeMese(ultima.mese)} (ore)</span>
+      {([["Ferie", ultima.ferie], ["Permessi (ROL)", ultima.rol], ["Ex festività", ultima.exfest]] as [string, number | undefined][]).map(([a, b]) => b !== undefined && <p><span>{a}</span><b>{n(b)}</b></p>)}</section>}
+    {elenco.map((b) => {
+      const g = S.giorniMese(b.mese), t = totali(g), mie = t.str + t.fest;
+      const confronta = b.suppl !== undefined && t.ignoti < g.length / 3, diff = confronta ? Math.round((mie - b.suppl!) * 100) / 100 : 0;
+      return <section class="carta tabella"><span class="eti">{nomeMese(b.mese)}</span>
+        {b.netto !== undefined && <p><span>Netto</span><b>{euro(b.netto)}</b></p>}
+        {b.lordo !== undefined && <p><span>Lordo</span><b>{euro(b.lordo)}</b></p>}
+        {b.suppl !== undefined && <p><span>Straordinari pagati</span><b>{n(b.suppl)} h</b></p>}
+        {confronta && <p class={diff > 0 ? "errore" : "buono"}>{diff > 0 ? `Nell'app sono ${n(mie)} h: ne mancano ${n(diff)}.` : "Straordinari: tornano."}</p>}
+        {togli === b.mese ? <button class="errore" onClick={() => { S.buste.value = S.buste.value.filter((x) => x.mese !== b.mese); setTogli(""); }}>Tocca ancora per togliere</button>
+          : <button class="piccolo" onClick={() => setTogli(b.mese)}>Togli</button>}
+      </section>; })}
+    <p class="nota">Il PDF viene letto qui sul telefono e non viene conservato: restano solo questi numeri.</p>
+  </>;
+}
+
+const CAMPI: [keyof Anagrafica, string][] = [["dipendente", "Dipendente"], ["azienda", "Azienda"], ["matr", "N° matricola"], ["contratto", "Contratto N°"], ["telefono", "Telefono azienda"], ["riferimento", "Persona di riferimento"], ["assunzione", "Data assunzione"], ["ccnl", "CCNL"], ["sede", "Matricola di sede"]];
+function Numero({ etichetta, valore, salva }: { etichetta: string; valore: number; salva: (n: number) => void }) {
+  return <label>{etichetta}<input type="text" inputMode="decimal" value={valore ? String(valore).replace(".", ",") : "0"}
+    onChange={(e) => { const x = Number((e.target as HTMLInputElement).value.replace(",", ".")); if (Number.isFinite(x) && x >= 0 && x < 10000) salva(x); }} /></label>;
+}
+
+function Opzioni({ mese, avviso }: { mese: string; avviso: string }) {
+  const [codice, setCodice] = useState("");
+  const [err, setErr] = useState("");
+  const p = S.paga.value, P = (k: keyof typeof p) => (v: number) => { S.paga.value = { ...S.paga.value, [k]: v }; };
+  const collega = async () => {
+    const k = codice.trim();
+    if (!S.CHIAVE_OK.test(k)) return setErr("Codice non valido.");
+    S.chiave.value = k; setErr(""); setCodice("");
+    await S.leggiTurni(mese); await S.leggiTurni(spostaMese(mese, -1));
+  };
+  return <>
+    <section class="carta"><span class="eti">Calendario</span>
+      {S.chiave.value ? <><p>Collegato: legge solo giorni e orari.</p><button onClick={() => { S.chiave.value = ""; }}>Scollega</button></>
+        : <><p>Nel Calendario: Impostazioni → Dispositivi collegati → «Collega app Pasti», poi incolla qui il codice.</p>
+          <input type="password" placeholder="Incolla il codice" value={codice} onInput={(e) => setCodice((e.target as HTMLInputElement).value)} />
+          <button class="pieno" onClick={() => void collega()}>Collega</button></>}
+      {err && <p class="errore">{err}</p>}
+    </section>
+    <section class="carta campi"><span class="eti">Dati per il foglio</span>
+      {CAMPI.map(([k, e]) => <label>{e}<input type="text" maxLength={70} value={S.anagrafica.value[k]} onChange={(ev) => { S.anagrafica.value = { ...S.anagrafica.value, [k]: (ev.target as HTMLInputElement).value }; }} /></label>)}
+      <button onClick={() => T.scegliPdf("modulo")}>{S.modulo.value ? "Cambia il modulo vuoto" : "Carica il modulo vuoto"}</button>
+      {avviso && <p class="nota" role="status">{avviso}</p>}
+    </section>
+    <section class="carta campi"><span class="eti">Paga (per la stima)</span>
+      <Numero etichetta="Paga oraria lorda €" valore={p.oraria} salva={P("oraria")} />
+      <Numero etichetta="Ore ordinarie al giorno" valore={S.oreGiorno.value} salva={(v) => { if (v > 0 && v <= 12) S.oreGiorno.value = v; }} />
+      <Numero etichetta="Straordinari: prime ore" valore={p.soglia} salva={P("soglia")} />
+      <Numero etichetta="Maggiorazione prime ore %" valore={p.perc1} salva={P("perc1")} />
+      <Numero etichetta="Maggiorazione dopo %" valore={p.perc2} salva={P("perc2")} />
+      <Numero etichetta="Straordinario festivo %" valore={p.percFest} salva={P("percFest")} />
+      <Numero etichetta="Domenica e festivi %" valore={p.percDomenica} salva={P("percDomenica")} />
+      <Numero etichetta="Netto rispetto al lordo %" valore={p.netto} salva={P("netto")} />
+      <Numero etichetta="Voci fisse ogni mese € (lordi)" valore={p.fisso} salva={P("fisso")} />
+    </section>
+    <section class="carta"><span class="eti">Promemoria di fine mese</span>
+      <label class="spunta"><input type="checkbox" checked={S.promemoria.value} onChange={(e) => { const si = (e.target as HTMLInputElement).checked; S.promemoria.value = si; if (si && !T.notificheOk()) T.chiediNotifiche(); T.impostaPromemoria(si); }} /> Avvisami di mandare il foglio</label>
+    </section>
+    <section class="carta"><span class="eti">Aggiornamenti</span>
+      {TESTO[agg.value.stato] && <p>{TESTO[agg.value.stato]}</p>}
+      <button onClick={() => (agg.value.nuova ? installa() : controllaAggiornamento(true))}>{agg.value.nuova ? "Installa la nuova versione" : "Controlla"}</button>
+    </section>
+  </>;
+}
+
+function App() {
+  const [pagina, setPagina] = useState<Pagina>("ore");
+  const [mese, setMese] = useState(S.meseOra());
+  const [avviso, setAvviso] = useState("");
+  const [nascosto, setNascosto] = useState(0);
+  useEffect(() => { void S.leggiTurni(mese); }, [mese, S.chiave.value]);
+  useEffect(() => { controllaAggiornamento(); setAvviso(""); }, [pagina]);
+  useEffect(() => {
+    T.quandoPdf(async (tipo, dati) => {
+      if (!dati) return setAvviso("File non letto (deve essere un PDF sotto i 3 MB).");
+      try {
+        if (tipo === "modulo") {
+          if (!(await controllaModulo(dati))) return setAvviso("Non è il modulo vuoto: serve il PDF di una pagina.");
+          S.modulo.value = T.inB64(dati); return setAvviso("Modulo caricato.");
+        }
+        setAvviso("Leggo la busta…");
+        const r = leggiBusta(await testoPdf(dati));
+        if (!r) return setAvviso("Non riconosco questa busta paga.");
+        S.buste.value = [...S.buste.value.filter((b) => b.mese !== r.busta.mese), r.busta];
+        const a = { ...S.anagrafica.value };
+        for (const [k, v] of Object.entries(r.anagrafica)) if (!a[k as keyof Anagrafica]) a[k as keyof Anagrafica] = v;
+        S.anagrafica.value = a;
+        // la paga oraria e il rapporto netto/lordo vengono dalla busta piu' recente
+        const ultima = S.buste.value.slice().sort((x, y) => y.mese.localeCompare(x.mese))[0];
+        S.paga.value = { ...S.paga.value, oraria: ultima.oraria ?? S.paga.value.oraria, netto: ultima.netto && ultima.lordo ? Math.round(ultima.netto / ultima.lordo * 1000) / 10 : S.paga.value.netto };
+        setAvviso(`Busta di ${nomeMese(r.busta.mese)} aggiunta.`);
+      } catch { setAvviso("Non riesco a leggere il file."); }
+    });
+    T.quandoSalvato((ok) => setAvviso(ok ? "PDF salvato in Download." : "Non riesco a salvare il PDF."));
+    T.impostaPromemoria(S.promemoria.value);
+    if (S.promemoria.value && !T.notificheOk()) T.chiediNotifiche();
+    const scuro = matchMedia("(prefers-color-scheme: dark)"), barre = () => T.temaBarre(scuro.matches);
+    barre(); scuro.addEventListener("change", barre);
+    const torna = () => { if (!document.hidden) { setNascosto((x) => x + 1); controllaAggiornamento(); } };
+    document.addEventListener("visibilitychange", torna);
+    const ogni = setInterval(() => { if (!document.hidden) controllaAggiornamento(); }, 60000);
+    return () => { document.removeEventListener("visibilitychange", torna); scuro.removeEventListener("change", barre); clearInterval(ogni); };
+  }, []);
+  useEffect(() => { if (nascosto) void S.leggiTurni(mese); }, [nascosto]);
+  return <>
+    <main>
+      {agg.value.nuova > 0 && pagina !== "opzioni" && <button class="avviso" onClick={installa}><b>Nuova versione</b><small>{TESTO[agg.value.stato] || "Tocca per installarla"}</small></button>}
+      {S.errore.value && <p class="nota" role="status">{S.errore.value}</p>}
+      {pagina === "ore" ? <Ore mese={mese} cambia={setMese} opzioni={() => setPagina("opzioni")} />
+        : pagina === "foglio" ? <Rapportino mese={mese} cambia={setMese} avviso={avviso} />
+        : pagina === "buste" ? <Buste avviso={avviso} /> : <Opzioni mese={mese} avviso={avviso} />}
+    </main>
+    <nav>{([["ore", "Ore"], ["foglio", "Foglio"], ["buste", "Buste"], ["opzioni", "Opzioni"]] as [Pagina, string][]).map(([k, t]) =>
+      <button class={k === pagina ? "on" : ""} onClick={() => { setPagina(k); scrollTo(0, 0); }}>{t}</button>)}</nav>
+  </>;
+}
+render(<App />, document.getElementById("app")!);

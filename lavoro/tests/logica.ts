@@ -1,0 +1,51 @@
+// Prove dei calcoli. Dati inventati.
+import { giorno, totali, stima, unisci, festaNazionale, giorniDi, spostaMese, PAGA_INIZIALE, Correzione } from "../src/ore";
+import { leggiBusta } from "../src/busta";
+
+export const BUSTA_FINTA = `PERIODO DI RETRIBUZIONE
+Marzo 2026
+1234567ROSSI MARIO RSSMRA80A01H501U 1 0000000001
+123456 01/01/1980 02/02/2026 Impiegato 2
+AA245 Retribuzione 80,000 10,00000 800,00
+SS1500 Lavoro supplementare 15% 30,000 11,50000 345,00
+SS1800 Lavoro supplementare 18% 6,500 11,80000 76,70
+FERIE : Res.AP Matur. 20,500 Goduto Saldo 20,500
+R.O.L. : Res.AP Matur. 10,000 Goduto 2,000 Saldo 8,000
+ExFEST : Res.AP Matur. 4,250 Goduto Saldo 4,250
+Ragione sociale azienda utilizzatrice ESEMPIO S.R.L.
+IBAN IT00X0000000000000000000000
+300,00 100,00 100,00 200,00
+1250,00 1000,00 0,10 0,86 1221,70 221,70
+****1000,00`;
+
+export default function (ok: (c: boolean, n: string) => void) {
+  const r = { oreGiorno: 4 };
+  const g = (day: string, turno?: string[], c?: Correzione) => giorno(day, turno, c, r);
+  const otto = ["14:00-18:00", "09:30-13:30"];
+  let x = g("2026-03-03", otto);
+  ok(x.ord === 4 && x.str === 4 && x.fest === 0 && x.ass === 0, "giorno da 8 ore: 4 + 4");
+  ok(x.fasce.length === 2 && x.fasce[0][0] === 570, "fasce in ordine");
+  x = g("2026-03-01", ["16:00-20:00"]); ok(x.ord === 4 && x.maggiorate === 4 && x.festivo, "domenica: ordinarie maggiorate");
+  x = g("2026-03-01", otto); ok(x.ord === 4 && x.fest === 4 && x.str === 0, "domenica: il resto e' straordinario festivo");
+  x = g("2026-03-03", ["09:00-11:00"]); ok(x.ord === 2 && x.ass === 2 && x.permesso === 2, "meno di 4 ore: permesso");
+  x = g("2026-03-03", [], { tipo: "extra", fasce: ["09:00-13:00"] }); ok(x.ord === 0 && x.str === 4, "riposo lavorato: tutto straordinario");
+  x = g("2026-03-03", otto, { tipo: "lavoro", fasce: ["09:30-13:30"] }); ok(x.str === 0 && x.ord === 4 && x.corretto, "la correzione vince sul turno");
+  ok(g("2026-03-03", otto, { tipo: "sciopero", fasce: [] }).ass === 4, "sciopero: assenza");
+  ok(g("2026-03-03", undefined, { tipo: "malattia", fasce: [] }).mal === 4 && g("2026-03-01", undefined, { tipo: "malattia", fasce: [] }).mal === 0, "malattia, non di domenica");
+  ok(g("2026-03-03", undefined, { tipo: "ferie", fasce: [] }).ferie === 4 && g("2026-03-01", undefined, { tipo: "ferie", fasce: [] }).ferie === 0, "ferie, non nei festivi");
+  ok(g("2026-03-03").tipo === "ignoto" && g("2026-03-03", []).tipo === "riposo", "non arrivato e riposo sono diversi");
+  ok(unisci(["08:00-12:00", "12:00-14:00", "boh"]).length === 1 && unisci(["20:00-24:00"])[0][1] === 1440, "fasce attaccate e mezzanotte");
+  ok(festaNazionale("2026-04-05") && festaNazionale("2026-04-06") && festaNazionale("2026-10-04") && !festaNazionale("2025-10-04") && !festaNazionale("2026-03-03"), "feste");
+  ok(giorniDi("2026-02").length === 28 && spostaMese("2026-12", 1) === "2027-01", "mesi");
+  const mese = giorniDi("2026-03").map((d) => g(d, d === "2026-03-03" ? otto : []));
+  const t = totali(mese); ok(t.ord === 4 && t.str === 4 && t.lavorate === 8, "totali");
+  const s = stima(mese, { ...PAGA_INIZIALE, oraria: 10 }); ok(s.lordo === 86 && s.netto === 68.8, "stima " + s.lordo);
+  ok(stima(mese, PAGA_INIZIALE).lordo === 0, "senza paga oraria niente stima");
+
+  const b = leggiBusta(BUSTA_FINTA)!;
+  ok(!!b && b.busta.mese === "2026-03" && b.busta.netto === 1000 && b.busta.lordo === 1221.7 && b.busta.oraria === 10 && b.busta.suppl === 36.5, "busta: numeri " + JSON.stringify(b?.busta));
+  ok(b.busta.ferie === 20.5 && b.busta.rol === 8 && b.busta.exfest === 4.25, "busta: saldi");
+  ok(b.anagrafica.dipendente === "ROSSI MARIO" && b.anagrafica.matr === "123456" && b.anagrafica.assunzione === "02/02/2026" && b.anagrafica.azienda === "ESEMPIO S.R.L.", "busta: dati per il foglio " + JSON.stringify(b.anagrafica));
+  ok(!/RSSMRA|IT00X/.test(JSON.stringify(b)), "codice fiscale e IBAN non vengono tenuti");
+  ok(leggiBusta("una lettera qualsiasi") === null, "non e' una busta");
+}

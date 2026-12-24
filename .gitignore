@@ -18,3 +18,8 @@ android/local.properties
 pasti/android/app/build/
 pasti/android/build/
 pasti/android/.gradle/
+
+# build Android di Lavoro
+lavoro/android/app/build/
+lavoro/android/build/
+lavoro/android/.gradle/

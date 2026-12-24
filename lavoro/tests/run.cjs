@@ -1,0 +1,106 @@
+// Prove di Lavoro: calcoli e app compilata aperta in un browser con server e telefono finti. Se una non passa, l'APK non esce.
+const http = require("http"), fs = require("fs"), path = require("path"), os = require("os");
+const { chromium } = require("playwright");
+const { PDFDocument, StandardFonts } = require("pdf-lib");
+const DIST = path.join(__dirname, "..", "dist"), SUPA = "https://ittsmkvywqnoqyugfckh.supabase.co";
+let fallite = 0, fatte = 0;
+const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } };
+
+(async () => {
+  const { build } = await import("rolldown");
+  const out = path.join(os.tmpdir(), "lavoro-logica.mjs");
+  await build({ input: path.join(__dirname, "logica.ts"), output: { file: out, format: "esm", codeSplitting: false }, external: [/^pdfjs-dist/], logLevel: "warn" });
+  const logica = await import("file://" + out);
+  logica.default(ok);
+
+  const pdf = async (righe) => {
+    const d = await PDFDocument.create(), p = d.addPage([595.3, 841.9]), f = await d.embedFont(StandardFonts.Helvetica);
+    righe.forEach((r, i) => p.drawText(r, { x: 20, y: 800 - i * 14, size: 9, font: f }));
+    return Buffer.from(await d.save()).toString("base64");
+  };
+  const TIPI = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".woff2": "font/woff2" };
+  const srv = http.createServer((q, r) => {
+    let p = path.join(DIST, decodeURIComponent(q.url.split("?")[0]));
+    if (!p.startsWith(DIST + path.sep) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(DIST, "index.html");
+    r.writeHead(200, { "Content-Type": TIPI[path.extname(p)] || "application/octet-stream" }); r.end(fs.readFileSync(p));
+  }).listen(8796);
+  const browser = await chromium.launch(), ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const d0 = new Date("2026-03-20T12:00:00"); await ctx.clock.setFixedTime(d0);
+  const chiave = "tl_" + "b".repeat(48), richieste = [], fuori = [], errori = [];
+  await ctx.route("**/*", (route) => {
+    const u = route.request().url();
+    if (u.startsWith("http://localhost:8796/")) return route.continue();
+    if (u !== SUPA + "/rest/v1/rpc/meal_shifts") { fuori.push(u); return route.abort(); }
+    if (route.request().method() === "POST") richieste.push(JSON.parse(route.request().postData()));
+    return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
+      json: [{ day: "2026-03-03", slots: ["09:30-13:30", "14:00-18:00"] }, { day: "2026-03-04", slots: [] }] });
+  });
+  await ctx.addInitScript(() => {
+    window.tel = { scelti: [], salvati: [], condivisi: [], promemoria: [] };
+    window.Telefono = { scegliPdf: (t) => window.tel.scelti.push(t), salva: (n, b) => window.tel.salvati.push([n, b]), condividi: (n, b) => window.tel.condivisi.push([n, b]),
+      promemoria: (s) => window.tel.promemoria.push(s), notificheOk: () => true, chiediNotifiche: () => {}, tema: () => {} };
+  });
+  const pg = await ctx.newPage();
+  pg.on("pageerror", (e) => errori.push(String(e)));
+  pg.on("console", (m) => { if (m.type() === "error") errori.push(m.text()); });
+  const testo = () => pg.locator("main").innerText();
+  const nav = (n) => pg.locator("nav").getByRole("button", { name: n }).click();
+  await pg.goto("http://localhost:8796/");
+  ok((await testo()).includes("Collega il Calendario") && richieste.length === 0, "senza codice non chiama il server");
+
+  await nav("Opzioni");
+  await pg.getByPlaceholder("Incolla il codice").fill("sbagliato");
+  await pg.getByRole("button", { name: "Collega" }).click();
+  ok((await testo()).includes("Codice non valido") && richieste.length === 0, "codice sbagliato rifiutato");
+  await pg.getByPlaceholder("Incolla il codice").fill(chiave);
+  await pg.getByRole("button", { name: "Collega" }).click();
+  await pg.getByText("Collegato").waitFor();
+  await nav("Ore");
+  await pg.getByText("9:30–13:30 · 14:00–18:00").waitFor();
+  ok((await testo()).match(/8\s*\n?\s*ore totali/), "ore totali dal turno");
+  ok(richieste.every((r) => r.p_key === chiave && Object.keys(r).length === 3), "al server vanno solo chiave e date");
+
+  // correzione di un giorno: tolgo lo straordinario
+  await pg.locator(".riga").nth(2).click();
+  await pg.locator(".ore4 input").nth(2).fill(""); await pg.locator(".ore4 input").nth(3).fill("");
+  await pg.getByRole("button", { name: "Salva" }).click();
+  ok((await testo()).includes("corretto da te") && (await testo()).match(/4\s*\n?\s*ore totali/), "correzione salvata");
+  await pg.reload(); await pg.getByText("corretto da te").waitFor();
+  ok(!(await testo()).includes("14:00"), "la correzione resta dopo il riavvio e sopra il turno della mail");
+
+  // busta paga
+  await nav("Buste");
+  await pg.getByRole("button", { name: /Aggiungi busta/ }).click();
+  const righe = logica.BUSTA_FINTA.split("\n");
+  await pg.evaluate((b) => window.__pdf("busta", b), await pdf(righe));
+  await pg.getByText("Busta di marzo 2026 aggiunta.").waitFor({ timeout: 20000 });
+  ok((await testo()).includes("1000,00 €") || (await testo()).includes("1.000,00 €"), "netto mostrato");
+  const memoria = await pg.evaluate(() => JSON.stringify(localStorage));
+  ok(!/RSSMRA|IT00X|JVBER/.test(memoria), "in memoria niente codice fiscale, IBAN o PDF della busta");
+  await nav("Ore"); ok((await testo()).includes("circa") && (await testo()).includes("€"), "stima con la paga della busta");
+
+  // rapportino
+  await nav("Foglio");
+  await pg.getByRole("button", { name: "Carica il modulo vuoto" }).click();
+  await pg.evaluate((b) => window.__pdf("modulo", b), Buffer.from("non un pdf").toString("base64"));
+  await pg.getByText("Non è il modulo vuoto").waitFor();
+  await pg.evaluate((b) => window.__pdf("modulo", b), await pdf(["MODULO"]));
+  await pg.getByRole("button", { name: "Scarica PDF" }).click();
+  await pg.waitForFunction(() => window.tel.salvati.length === 1);
+  const [nome, b64] = await pg.evaluate(() => window.tel.salvati[0]);
+  ok(nome === "Rapportino marzo 2026.pdf", "nome del file");
+  ok((await PDFDocument.load(Buffer.from(b64, "base64"))).getPageCount() === 1 && b64.length > 1500, "PDF creato");
+  await pg.getByRole("button", { name: "Condividi" }).click();
+  await pg.waitForFunction(() => window.tel.condivisi.length === 1);
+  await pg.evaluate(() => window.__salvato(true)); await pg.getByText("salvato in Download").waitFor();
+
+  await nav("Opzioni");
+  ok(await pg.locator("label", { hasText: "Dipendente" }).locator("input").inputValue() === "ROSSI MARIO", "dati del foglio presi dalla busta");
+  ok((await pg.evaluate(() => window.tel.promemoria)).includes(true), "promemoria impostato");
+  await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-opzioni.png") });
+  for (const n of ["Ore", "Foglio", "Buste"]) { await nav(n); await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-" + n + ".png") }); }
+  ok(fuori.length === 0, "nessun altro collegamento: " + fuori.join(" "));
+  ok(errori.length === 0, "nessun errore nella pagina: " + errori.join(" | "));
+  await browser.close(); srv.close();
+  console.log(`${fatte - fallite}/${fatte} prove OK`); process.exit(fallite ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });
