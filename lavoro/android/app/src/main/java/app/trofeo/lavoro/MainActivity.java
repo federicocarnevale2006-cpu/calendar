@@ -4,6 +4,9 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.KeyguardManager;
 import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.RenderEffect;
+import android.graphics.Shader;
 import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricPrompt;
 import android.os.Build;
@@ -18,8 +21,9 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.Button;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.core.graphics.Insets;
@@ -30,15 +34,18 @@ import androidx.webkit.WebViewAssetLoader;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 
-/** Mostra le schermate contenute nell'APK, dopo l'impronta (o il blocco schermo). Nessuna pagina esterna si apre qui. */
+/**
+ * Mostra le schermate contenute nell'APK. Finche' non c'e' l'impronta (o il blocco schermo) si vedono solo sfocate e non
+ * si possono toccare ne' leggere (nemmeno dai servizi di accessibilita'). Nessuna pagina esterna si apre qui.
+ */
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final int MAX_PDF = 3 * 1024 * 1024;
     private static final long PAUSA_LIBERA = 60_000, PAUSA_SCELTA = 300_000;
     private WebView web;
-    private Button sblocca;
+    private TextView velo;                              // sta sopra le schermate mentre sono bloccate
     private Aggiornamento aggiornamento;
-    private boolean sbloccato, caricata, chiedendo;
+    private boolean sbloccato, chiedendo;
     private long uscito;
     private String scelta;                              // "busta" o "modulo" mentre si sceglie un file
 
@@ -65,30 +72,52 @@ public class MainActivity extends Activity {
         aggiornamento = new Aggiornamento(this, web);
         web.addJavascriptInterface(aggiornamento, "Aggiorna");
         web.addJavascriptInterface(new Telefono(this), "Telefono");
-        web.setVisibility(View.INVISIBLE);
-        sblocca = new Button(this);
-        sblocca.setText("Sblocca Lavoro");
-        sblocca.setOnClickListener(v -> chiedi());
+        velo = new TextView(this);
+        velo.setGravity(Gravity.CENTER);
+        velo.setTextSize(17);
+        velo.setTextColor(Color.WHITE);
+        velo.setShadowLayer(12, 0, 0, Color.BLACK);
+        velo.setBackgroundColor(0x40000000);
+        velo.setClickable(true);                        // i tocchi si fermano qui
+        velo.setFocusable(true);
+        velo.setOnClickListener(v -> chiedi());
 
         // nell'elenco delle app recenti non si vede il contenuto
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false);
 
         FrameLayout root = new FrameLayout(this);
         root.addView(web);
-        root.addView(sblocca, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        root.addView(velo);
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
             Insets i = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime() | WindowInsetsCompat.Type.displayCutout());
             v.setPadding(i.left, i.top, i.right, i.bottom);
             return WindowInsetsCompat.CONSUMED;
         });
         setContentView(root);
+        blocca();
+        web.loadUrl("https://" + HOST + "/index.html");
+    }
+
+    private void blocca() {
+        sbloccato = false;
+        // da Android 12 si vede l'app sfocata; prima non si puo' sfocare, quindi resta nascosta
+        if (Build.VERSION.SDK_INT >= 31) web.setRenderEffect(RenderEffect.createBlurEffect(90, 90, Shader.TileMode.CLAMP));
+        else web.setVisibility(View.INVISIBLE);
+        web.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        InputMethodManager tastiera = getSystemService(InputMethodManager.class);
+        if (tastiera != null) tastiera.hideSoftInputFromWindow(web.getWindowToken(), 0);
+        web.clearFocus();
+        velo.setText("");
+        velo.setVisibility(View.VISIBLE);
+        velo.requestFocus();
     }
 
     private void mostra() {
         sbloccato = true;
-        sblocca.setVisibility(View.GONE);
+        velo.setVisibility(View.GONE);
+        if (Build.VERSION.SDK_INT >= 31) web.setRenderEffect(null);
         web.setVisibility(View.VISIBLE);
-        if (!caricata) { caricata = true; web.loadUrl("https://" + HOST + "/index.html"); }
+        web.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
     }
 
     private void chiedi() {
@@ -107,7 +136,7 @@ public class MainActivity extends Activity {
                     @Override
                     public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { chiedendo = false; mostra(); consegnaRimasta(); }
                     @Override
-                    public void onAuthenticationError(int codice, CharSequence testo) { chiedendo = false; }
+                    public void onAuthenticationError(int codice, CharSequence testo) { chiedendo = false; velo.setText("Tocca per sbloccare"); }
                 });
     }
 
@@ -116,9 +145,7 @@ public class MainActivity extends Activity {
         super.onStart();
         long limite = scelta != null ? PAUSA_SCELTA : PAUSA_LIBERA;
         if (sbloccato && uscito > 0 && SystemClock.elapsedRealtime() - uscito > limite) {
-            sbloccato = false;
-            web.setVisibility(View.INVISIBLE);
-            sblocca.setVisibility(View.VISIBLE);
+            blocca();
         }
         uscito = 0;
         chiedi();
