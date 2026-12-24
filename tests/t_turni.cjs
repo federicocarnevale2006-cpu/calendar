@@ -21,9 +21,9 @@ module.exports = async function () {
   vm.createContext(ctx);
   vm.runInContext(tpl.replace('"__MITTENTE__"', '"a@example.com"'), ctx);
   ctx.controllaTurni();
-  c.check("se il server non risponde si ferma alla prima mail", [richieste, JSON.parse(props.fatte3)], [1, []]);
+  c.check("se il server non risponde si ferma alla prima mail", [richieste, JSON.parse(props.fatte4)], [1, []]);
   codice = 200; ctx.controllaTurni();
-  c.check("poi le manda tutte", JSON.parse(props.fatte3), ["a", "b"]);
+  c.check("poi le manda tutte", JSON.parse(props.fatte4), ["a", "b"]);
   c.check("date, riposi e fasce in ordine", inviati[0].p_days, [
     { date: "2026-11-02", rest: true, slots: [] },
     { date: "2026-11-03", rest: false, slots: ["09:30-13:30", "14:00-18:00"] },
@@ -35,5 +35,12 @@ module.exports = async function () {
   c.check("turno che finisce alle 24:00", notte.map((g) => g.slots), [["20:00-00:00"], ["09:00-13:00", "20:00-00:00"]]);
   const strano = ctx.leggiTurni("", "Wed 30/12/2026 XY 22:00-26:00");
   c.check("un orario che non si capisce non diventa un giorno libero", [strano[0].rest, "slots" in strano[0]], [false, false]);
+  const riga = (celle) => ctx.leggiTurni("<table><tr><td>Wed 23/12/2026</td><td>XY</td>" + celle + "</tr></table>", "")[0];
+  c.check("il permesso si toglie dal turno", riga("<td>08:00-12:00</td><td></td><td>\u{1F17F}\uFE0F Perm<br>09:00-12:00</td>").slots, ["08:00-09:00"]);
+  c.check("permesso con la seconda fascia", riga("<td>08:00-12:00</td><td>\u23F1\uFE0F 12:30-16:30</td><td>Perm 09:00-12:00</td>").slots, ["08:00-09:00", "12:30-16:30"]);
+  c.check("permesso nel mezzo", riga("<td>08:00-12:00</td><td>Permesso: 09:00-10:00</td>").slots, ["08:00-09:00", "10:00-12:00"]);
+  c.check("permesso per tutto il turno: nessuna ora, non e' un riposo", [riga("<td>08:00-12:00</td><td>Perm 08:00-12:00</td>")].map((g) => [g.rest, g.slots]), [[false, []]]);
+  c.check("solo il permesso, senza turno", riga("<td>Perm 08:00-12:00</td>").slots, []);
+  c.check("permesso fino alle 24:00", riga("<td>20:00-24:00</td><td>Perm 22:00-24:00</td>").slots, ["20:00-22:00"]);
   return c.ok;
 };

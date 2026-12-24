@@ -30,7 +30,7 @@ function installa() {
 
 function controllaTurni() {
   var props = PropertiesService.getScriptProperties();
-  var fatte = JSON.parse(props.getProperty("fatte3") || "[]");
+  var fatte = JSON.parse(props.getProperty("fatte4") || "[]");
   var elenco = Gmail.Users.Messages.list("me", { q: "from:" + MITTENTE + " newer_than:120d", maxResults: 40 });
   var msgs = (elenco.messages || [])
     .filter(function (m) { return fatte.indexOf(m.id) < 0; })
@@ -55,7 +55,7 @@ function controllaTurni() {
     n++;
     return true;
   });
-  props.setProperty("fatte3", JSON.stringify(fatte.slice(-300)));
+  props.setProperty("fatte4", JSON.stringify(fatte.slice(-300)));
   return n;
 }
 
@@ -115,18 +115,45 @@ function righe(t) {
     var p = pos[k];
     if (p.mo < 1 || p.mo > 12 || p.d < 1 || p.d > 31 || p.y < 2020 || p.y > 2100) continue;
     var seg = t.slice(p.end, k + 1 < pos.length ? pos[k + 1].i : t.length).slice(0, 160);
+    // ore di permesso sulla riga («Perm 09:00-12:00»): non sono turno, si tolgono dagli orari
+    var permessi = [];
+    seg = seg.replace(/perm(?:esso|\.)?\s*:?\s*(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})/gi, function (_, a, b, c, d) {
+      permessi.push([+a * 60 + +b, +c * 60 + +d]);
+      return "";
+    });
     var orario = seg.match(/(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})/);
     var ir = seg.search(/riposo/i);
     var riposo = ir >= 0 && (!orario || ir < orario.index);             // «Riposo» al posto dell'orario del turno
-    if (!riposo && !orario) continue;                                   // non e' una riga dei turni (es. data della mail)
+    if (!riposo && !orario && !permessi.length) continue;                                   // non e' una riga dei turni (es. data della mail)
     var data = p.y + "-" + (p.mo < 10 ? "0" : "") + p.mo + "-" + (p.d < 10 ? "0" : "") + p.d;
     if (visti[data]) continue;
     visti[data] = 1;
-    out.push({ date: data, rest: riposo, slots: riposo ? [] : fasce(seg) });
+    var turno = riposo ? [] : fasce(seg);
+    var voce = { date: data, rest: riposo, slots: senza(turno, permessi) };
     // orario che non si capisce: non mandarlo, altrimenti il giorno sembrerebbe libero
-    if (!riposo && !out[out.length - 1].slots.length) delete out[out.length - 1].slots;
+    // (se invece il permesso copre tutto il turno, l'elenco vuoto e' giusto)
+    if (!riposo && !turno.length && (orario || !permessi.length)) delete voce.slots;
+    out.push(voce);
   }
   return out;
+}
+
+// Le fasce di lavoro meno le ore di permesso: «08:00-12:00» con permesso 09:00-12:00 diventa «08:00-09:00».
+function senza(turno, permessi) {
+  var min = function (s) { return Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5)); };
+  var ora = function (m) { m %= 1440; return ("0" + Math.floor(m / 60)).slice(-2) + ":" + ("0" + (m % 60)).slice(-2); };
+  var t = turno.map(function (s) { var a = min(s), b = min(s.slice(6)); return [a, b <= a ? b + 1440 : b]; });
+  permessi.forEach(function (p) {
+    if (p[1] <= p[0]) p = [p[0], p[1] + 1440];
+    var resto = [];
+    t.forEach(function (f) {
+      if (p[1] <= f[0] || p[0] >= f[1]) { resto.push(f); return; }
+      if (p[0] > f[0]) resto.push([f[0], p[0]]);
+      if (p[1] < f[1]) resto.push([p[1], f[1]]);
+    });
+    t = resto;
+  });
+  return t.map(function (f) { return ora(f[0]) + "-" + ora(f[1]); });
 }
 
 // Tutte le fasce orarie della riga (es. «14:00-18:00 09:30-13:30»), in ordine, come "HH:MM-HH:MM".
