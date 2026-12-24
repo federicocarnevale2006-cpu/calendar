@@ -3,11 +3,15 @@ package app.trofeo.pasti;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
 import android.view.WindowManager;
+import android.view.Window;
 import android.webkit.JavascriptInterface;
 
 import androidx.core.app.NotificationManagerCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 /** Quello che le pagine (solo quelle dentro l'APK) possono chiedere al telefono. */
 public final class Telefono {
@@ -23,6 +27,21 @@ public final class Telefono {
     @JavascriptInterface
     public void ascolta(boolean si) {
         if (!app.getResources().getBoolean(R.bool.solo_ricette)) app.runOnUiThread(() -> ascolto.ascolta(si));
+    }
+
+    /** Le barre di Android dello stesso colore dell'app (chiaro o nero). */
+    @JavascriptInterface
+    public void tema(boolean scuro) {
+        app.runOnUiThread(() -> {
+            Window w = app.getWindow();
+            int sfondo = scuro ? 0xFF000000 : 0xFFF3F8F2;
+            w.setBackgroundDrawable(new ColorDrawable(sfondo));
+            w.setStatusBarColor(sfondo);
+            w.setNavigationBarColor(sfondo);
+            WindowInsetsControllerCompat barre = WindowCompat.getInsetsController(w, w.getDecorView());
+            barre.setAppearanceLightStatusBars(!scuro);
+            barre.setAppearanceLightNavigationBars(!scuro);
+        });
     }
 
     @JavascriptInterface

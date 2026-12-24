@@ -7,7 +7,7 @@ import * as S from "./store";
 const CAMPI = {
   persone: S.persone, esclusi: S.esclusi, piano: S.piano, spunte: S.spunte, casa: S.casa, aggiunte: S.aggiunte,
   "giorni-spesa": S.giorniSpesa, preferiti: S.preferiti, voti: S.voti, "spesa-prima": S.primaSpesa, avvisi: S.avvisi,
-  freezer: S.freezer, dispensa: S.dispensa, scadenze: S.scadenze, "scadenze-avviso": S.avvisoScadenze,
+  freezer: S.freezer, dispensa: S.dispensa, scadenze: S.scadenze, "scadenze-avviso": S.avvisoScadenze, tema: S.tema,
 } as const;
 
 export const statoCopia = signal("");              // ultimo errore, da mostrare in Opzioni

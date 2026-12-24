@@ -6,6 +6,6 @@
         <item name="android:navigationBarColor">@color/sfondo</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="27" xmlns:tools="http://schemas.android.com/tools">true</item>
     </style>
-    <color name="sfondo">#F4F7F5</color>
-    <color name="verde">#1E6B47</color>
+    <color name="sfondo">#F3F8F2</color>
+    <color name="verde">#1F7A41</color>
 </resources>

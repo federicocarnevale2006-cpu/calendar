@@ -69,6 +69,18 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   let t = await testo();
   ok(t.includes("8:00–12:00 · 12:30–16:30") && /pranzo al lavoro/i.test(t) && t.includes("Stasera prepara per domani"), "schermata Oggi col turno");
   await pg.screenshot({ path: path.join(os.tmpdir(), "p-oggi.png") });
+  const tema = () => pg.evaluate(() => [document.documentElement.dataset.tema, getComputedStyle(document.body).backgroundColor, document.fonts.check("700 16px Sora")]);
+  ok((await tema()).join("|") === "chiaro|rgb(243, 248, 242)|true", "tema chiaro e scrittura Sora inclusa");
+  await pg.emulateMedia({ colorScheme: "dark" });
+  await pg.waitForFunction(() => document.documentElement.dataset.tema === "scuro");
+  ok((await tema())[1] === "rgb(0, 0, 0)", "col telefono scuro diventa nera");
+  await pg.screenshot({ path: path.join(os.tmpdir(), "p-oggi-nero.png") });
+  await pg.getByRole("button", { name: "Opzioni" }).click();
+  await pg.getByRole("button", { name: "Chiaro", exact: true }).click();
+  ok((await tema())[0] === "chiaro", "la scelta in Opzioni vince sul telefono");
+  await pg.getByRole("button", { name: "Come il telefono" }).click();
+  await pg.emulateMedia({ colorScheme: "light" });
+  await pg.goBack();
 
   const prima = await pg.locator(".piatto b").first().innerText();
   await pg.getByRole("button", { name: "Cambia piatto" }).first().click();
@@ -251,7 +263,7 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   await pg.goBack();
   await pg.goBack();
   await pg.locator(".idea.scadono").waitFor({ timeout: 5000 }).catch(() => {});
-  ok((await pg.locator(".idea.scadono").innerText()).includes("Mozzarella: scade domani"), "in Oggi si vede cosa scade");
+  ok((await pg.locator(".idea.scadono").innerText()).replace(/\s+/g, " ").includes("Scade domani Mozzarella"), "in Oggi si vede cosa scade");
   await pg.locator(".idea.scadono").click();
   await pg.getByRole("button", { name: "Finito: Mozzarella" }).click();
   ok((await testo()).includes("Ancora niente"), "scadenza tolta");

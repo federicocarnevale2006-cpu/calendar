@@ -21,7 +21,7 @@ function web(): Plugin {
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Pasti" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="theme-color" content="#f4f7f5" />`);
+  <meta name="theme-color" content="#f3f8f2" />`);
     },
     closeBundle() {
       if (process.env.VITE_WEB !== "1") return;
@@ -30,7 +30,7 @@ function web(): Plugin {
       giro(OUT);
       writeFileSync(join(OUT, "manifest.webmanifest"), JSON.stringify({
         name: "Pasti", short_name: "Pasti", description: "Ricette, menu e spesa", lang: "it", start_url: "./", scope: "./", display: "standalone",
-        background_color: "#f4f7f5", theme_color: "#f4f7f5",
+        background_color: "#f3f8f2", theme_color: "#f3f8f2",
         icons: [{ src: "icone/icona-192.png", sizes: "192x192", type: "image/png" }, { src: "icone/icona-512.png", sizes: "512x512", type: "image/png" }],
       }));
       const elenco = ["./", ...tutti.filter((f) => f !== "sw.js")];
