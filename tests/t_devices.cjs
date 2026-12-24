@@ -23,6 +23,13 @@ module.exports = async function () {
     c.check("scollegate solo quelle non usate", del, ["k2", "k3"]);
     c.check("elenco aggiornato", await p.locator(".devrow").count(), 2);
     await p.click('.row.click:has-text("Collega app Pasti")'); await p.waitForTimeout(900);
+    await p.click('text=Codice di recupero Pasti'); await p.waitForTimeout(900);
+    c.check("recupero Pasti: senza copia lo dice", await p.locator("text=Non c'è ancora un codice").count(), 1);
+    a.db.pastiCopie = [{ data: '{"v":1,"s":"c2FsZQ==","iv":"aXY=","c":"Yw=="}', updated_at: "2026-12-24T10:00:00Z" }];
+    a.db.pastiChiavi = [{ s: "c2FsZQ==", k: "A".repeat(43) + "=" }];
+    await p.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await p.click('text=Codice di recupero Pasti'); await p.waitForTimeout(900);
+    c.check("recupero Pasti: codice copiato", await p.evaluate(() => navigator.clipboard.readText()), "A".repeat(43) + "=");
     c.check("codice Pasti creato", a.db.writes.filter((w) => w.table === "meal_key").length, 1);
     c.check("nessun errore", a.errors, []);
   } finally { await a.close(); }

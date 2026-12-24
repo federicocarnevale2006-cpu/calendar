@@ -310,6 +310,18 @@ export function DevicesPage() {
     showToast("Codice copiato: incollalo nell'app Pasti");
     void load();
   };
+  // password di Pasti dimenticata: il codice che apre la sua copia sta nel tuo account (lo legge solo chi e' entrato)
+  const recupero = async () => {
+    setErr("");
+    try {
+      const copia = (await supabase.from("pasti_copie").select("data").order("updated_at", { ascending: false }).limit(1).throwOnError()).data?.[0];
+      const s = copia ? String(JSON.parse(copia.data).s) : "";
+      const k = s ? (await supabase.from("pasti_chiavi").select("k").eq("s", s).limit(1).throwOnError()).data?.[0]?.k : "";
+      if (!k) { setErr("Non c'è ancora un codice: apri Pasti con la copia attiva (e la rete), poi riprova."); return; }
+      await copyText(k);
+      showToast("Codice copiato: in Pasti tocca «Ho dimenticato la password»");
+    } catch (e: any) { setErr(String(e?.message || e)); }
+  };
   const remove = async (ids: string[]) => {
     const { error } = await supabase.from("device_keys").delete().in("id", ids);
     if (error) { setErr(error.message); return; }
@@ -326,7 +338,8 @@ export function DevicesPage() {
   return (
     <Page title="Dispositivi collegati" dialog>
       <div class="note">Ogni dispositivo che legge il calendario senza il tuo accesso (Trofeo LCD, widget del telefono, script della mail, app Pasti) ha una chiave tutta sua. Se uno non lo usi più, scollegalo: la sua chiave smette subito di funzionare.</div>
-      <div class="card"><button class="row click" onClick={() => void pasti()}><Icon n="notes" /><div class="grow"><div class="lab">Collega app Pasti</div><div class="val">Copia un codice che fa leggere solo i turni</div></div></button></div>
+      <div class="card"><button class="row click" onClick={() => void pasti()}><Icon n="notes" /><div class="grow"><div class="lab">Collega app Pasti</div><div class="val">Copia un codice per i turni e la copia di sicurezza</div></div></button>
+        <button class="row click" onClick={() => void recupero()}><Icon n="sync" /><div class="grow"><div class="lab">Codice di recupero Pasti</div><div class="val">Se hai dimenticato la password della copia</div></div></button></div>
       {old.length > 0 && <div class="card"><button class="row click" onClick={() => push({ t: "confirm", title: `Scollegare ${old.length} ${old.length === 1 ? "dispositivo" : "dispositivi"}?`, danger: true, ok: "Scollega",
         text: "Quelli mai usati o fermi da più di 14 giorni. Quelli in uso restano collegati.", onOk: () => void remove(old.map((k) => k.id)) })}>
         <Icon n="close" /><div class="grow"><div class="lab">Scollega quelli non usati</div><div class="val">{old.length} mai usati o fermi da più di 14 giorni</div></div></button></div>}

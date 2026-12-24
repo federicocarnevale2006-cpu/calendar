@@ -33,6 +33,17 @@ export async function decifra(blocco: string, password: string): Promise<{ testo
   } catch { return null; }
 }
 
+export const CODICE_OK = /^[A-Za-z0-9+/]{43}=$/;          // 32 byte in base64: il codice di recupero
+
+/** Apre la copia col codice di recupero (la chiave stessa), per chi ha dimenticato la password. */
+export async function decifraConChiave(blocco: string, k: string): Promise<string | null> {
+  try {
+    const j = JSON.parse(blocco);
+    if (!CODICE_OK.test(k) || j?.v !== 1 || typeof j.iv !== "string" || typeof j.c !== "string") return null;
+    return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: byte(j.iv) }, await chiaveAes(k, "decrypt"), byte(j.c)));
+  } catch { return null; }
+}
+
 export async function impronta(testo: string): Promise<string> {
   return b64(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(testo)));
 }

@@ -41,7 +41,7 @@ export const dispensa = salvato<string[]>("dispensa", []);
 export const scadenze = salvato<Scadenza[]>("scadenze", []);
 export const avvisoScadenze = salvato<boolean>("scadenze-avviso", true);
 
-export const copia = salvato<{ s: string; k: string; impronta: string; il: number } | null>("copia", null);
+export const copia = salvato<{ s: string; k: string; impronta: string; il: number; r?: boolean } | null>("copia", null);
 
 export const CHIAVE_OK = /^tl_[0-9a-f]{48}$/;
 

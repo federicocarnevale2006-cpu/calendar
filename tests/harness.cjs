@@ -73,6 +73,8 @@ async function openApp({ port = 8790, viewport = { width: 420, height: 860 }, db
       if ((req.headers()["accept"] || "").includes("vnd.pgrst.object")) return db.prefs ? route.fulfill({ json: db.prefs }) : route.fulfill({ status: 406, json: { code: "PGRST116", message: "0 rows" } });
       return route.fulfill({ json: db.prefs ? [db.prefs] : [] });
     }
+    if (u.pathname.startsWith("/rest/v1/pasti_copie")) return route.fulfill({ json: db.pastiCopie || [] });
+    if (u.pathname.startsWith("/rest/v1/pasti_chiavi")) return route.fulfill({ json: (db.pastiChiavi || []).filter((r) => "eq." + r.s === u.searchParams.get("s")) });
     if (u.pathname.startsWith("/rest/v1/device_keys")) {
       db.keys = db.keys || [];
       if (m === "DELETE") {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { PASSWORD_MIN } from "./copia";
-import { attiva, elenco, recupera, statoCopia } from "./copie";
+import { attiva, elenco, recupera, recuperaConCodice, statoCopia } from "./copie";
 import { chiave, copia } from "./store";
 
 const quando = (t: string | number) => new Date(t).toLocaleString("it-IT", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
@@ -8,7 +8,7 @@ const quando = (t: string | number) => new Date(t).toLocaleString("it-IT", { day
 export function CartaCopia() {
   const [a, setA] = useState(""), [b, setB] = useState(""), [msg, setMsg] = useState(""), [occupato, setOccupato] = useState(false);
   const [trovate, setTrovate] = useState<{ data: string; updated_at: string }[] | null>(null);
-  const [daCapo, setDaCapo] = useState(false), [errore, setErrore] = useState(false), [prova, setProva] = useState(0);
+  const [daCapo, setDaCapo] = useState(false), [scordata, setScordata] = useState(false), [codice, setCodice] = useState(""), [errore, setErrore] = useState(false), [prova, setProva] = useState(0);
   const k = chiave.value, on = copia.value;
   useEffect(() => {
     if (!k || on) return;
@@ -23,6 +23,11 @@ export function CartaCopia() {
   const prendi = (blocchi: string[]) => fai(async () => {
     if (!(await recupera(a, blocchi))) return "Password sbagliata (o file non valido).";
     setA(""); return "Dati recuperati.";
+  });
+  const conCodice = () => fai(async () => {
+    if (!(await recuperaConCodice(codice, trovate!.map((x) => x.data)))) return "Codice sbagliato: copialo di nuovo dal Calendario.";
+    setCodice(""); setA(""); setScordata(false); setDaCapo(true);
+    return "Dati recuperati. Ora scegli una password nuova.";
   });
   const accendi = () => {
     if (a.length < PASSWORD_MIN) { setMsg(`Almeno ${PASSWORD_MIN} caratteri.`); return; }
@@ -51,9 +56,15 @@ export function CartaCopia() {
               {campo(a, setA, "Password della copia")}
               <button class="pieno" disabled={occupato || !a} onClick={() => void prendi(trovate.map((x) => x.data))}>Recupera</button>
               <label class="link">Recupera da un file<input type="file" accept=".json,application/json" hidden onChange={(e) => void daFile(e)} /></label>
+              <button class="link" onClick={() => { setScordata(!scordata); setMsg(""); }}>Ho dimenticato la password</button>
+              {scordata && <>
+                <p>Nel Calendario apri Impostazioni → Dispositivi collegati → «Codice di recupero Pasti» e incollalo qui.</p>
+                {campo(codice, setCodice, "Codice di recupero")}
+                <button class="leggero" disabled={occupato || !codice} onClick={() => void conCodice()}>Recupera col codice</button>
+              </>}
               <button class="link" onClick={() => { setDaCapo(true); setA(""); setMsg(""); }}>Non mi serve: salva questo telefono</button>
             </> : <>
-              <p>Viene chiusa con la tua password prima di uscire dal telefono. <b>Se la dimentichi, la copia non si apre più.</b></p>
+              <p>Viene chiusa con la tua password prima di uscire dal telefono. Se la dimentichi, prendi il codice di recupero dal Calendario.</p>
               {campo(a, setA, "Scegli una password")}
               {campo(b, setB, "Ripetila")}
               <button class="pieno" disabled={occupato} onClick={accendi}>Attiva la copia</button>

@@ -26,10 +26,15 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   const chiave = "tl_" + "a".repeat(48), richieste = [], fuori = [], errori = [];
   const giorno = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   let stato = 200;
-  const copie = [];                                                  // server finto della copia di sicurezza
+  const chiavi = [], copie = [];                                                  // server finto della copia di sicurezza
   await ctx.route("**/*", (route) => {
     const u = route.request().url();
     if (u.startsWith("http://localhost:8795/")) return route.continue();
+    if (u === SUPA + "/rest/v1/rpc/pasti_key_save") {
+      const h = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+      if (route.request().method() === "POST") chiavi.push(JSON.parse(route.request().postData()));
+      return route.fulfill({ status: 200, headers: h, json: null });
+    }
     if (u === SUPA + "/rest/v1/rpc/pasti_load" || u === SUPA + "/rest/v1/rpc/pasti_save") {
       const b = route.request().method() === "POST" ? JSON.parse(route.request().postData()) : null, h = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
       if (b && u.endsWith("save")) copie.unshift({ data: b.p_data, updated_at: new Date().toISOString(), key: b.p_key });
@@ -293,6 +298,20 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   await pg.getByPlaceholder("Password della copia").fill(password); await pg.getByRole("button", { name: "Recupera", exact: true }).click();
   await pg.getByText("Dati recuperati.").waitFor();
   ok(await pg.evaluate(() => JSON.parse(localStorage.getItem("pasti-persone")) === 2 && JSON.parse(localStorage.getItem("pasti-esclusi")).length === 1), "copia: dati recuperati");
+  // password dimenticata: codice di recupero preso dal Calendario
+  ok(chiavi.length >= 1 && chiavi[0].p_key === chiave && chiavi[0].p_s === JSON.parse(copie.at(-1).data).s && !JSON.stringify(chiavi).includes(password), "recupero: la chiave va nell'account, la password no");
+  await pg.getByRole("button", { name: "Spegni" }).click();
+  await pg.evaluate(() => { for (const n of ["esclusi", "persone"]) localStorage.removeItem("pasti-" + n); });
+  await pg.reload(); await pg.getByRole("button", { name: "Opzioni" }).click();
+  await pg.getByRole("button", { name: "Ho dimenticato la password" }).click();
+  await pg.getByPlaceholder("Codice di recupero").fill("B".repeat(43) + "="); await pg.getByRole("button", { name: "Recupera col codice" }).click();
+  await pg.getByText("Codice sbagliato").waitFor();
+  await pg.getByPlaceholder("Codice di recupero").fill(" " + chiavi[0].p_k + " "); await pg.getByRole("button", { name: "Recupera col codice" }).click();
+  await pg.getByText("Ora scegli una password nuova").waitFor();
+  ok(await pg.evaluate(() => JSON.parse(localStorage.getItem("pasti-persone")) === 2 && JSON.parse(localStorage.getItem("pasti-copia")) === null), "recupero col codice: dati tornati, copia da riattivare");
+  await pg.getByPlaceholder("Scegli una password").fill("nuova-password-1"); await pg.getByPlaceholder("Ripetila").fill("nuova-password-1"); await pg.getByRole("button", { name: "Attiva la copia" }).click();
+  await pg.getByText("si salva da sola").waitFor();
+  ok(chiavi.at(-1).p_k !== chiavi[0].p_k, "recupero: password nuova, chiave nuova");
   await pg.getByRole("button", { name: "Spegni" }).click();
   await pg.getByRole("button", { name: "Scollega" }).click();
   ok(await pg.evaluate(() => JSON.parse(localStorage.getItem("pasti-chiave")) === "" && localStorage.getItem("pasti-turni") === "{}"), "scollega cancella codice e turni");
