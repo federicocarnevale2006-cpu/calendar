@@ -17,7 +17,6 @@ section{display:flex;flex-direction:column;gap:8px}
 
 .avviso,.idea{position:relative;display:flex;flex-direction:column;justify-content:center;text-align:left;background:var(--carta);border-radius:22px;padding:14px 68px 14px 18px;min-height:72px;box-shadow:var(--ombra)}
 .avviso::after,.idea:not(.tessera)::after{content:"›";position:absolute;right:14px;top:calc(50% - 20px);width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--verde);color:var(--su-verde);font-size:24px;line-height:1;padding-bottom:3px}
-.idea:active,.avviso:active,.leggero:active,.tessera:active{filter:brightness(.92)}
 .prep{display:flex;flex-direction:column;text-align:left;background:var(--tenue);border-radius:22px;padding:14px 18px}
 .piatto{display:flex;flex-direction:column;gap:8px;text-align:left;width:100%}.piatto.riga0{flex-direction:row;gap:12px;align-items:center}.piatto b{display:block;font-size:19px}.piatto small{display:block}
 .riga{display:flex;gap:12px;align-items:center;background:var(--carta);border-radius:20px;padding:10px;text-align:left;width:100%;box-shadow:var(--ombra)}.riga b,.riga small{display:block}
@@ -74,3 +73,10 @@ textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px;border-radiu
 .dettagli p{margin:6px 0 0}
 .leggero{background:var(--tenue);color:var(--verde);border-radius:999px;width:100%;min-height:46px;font-weight:700;margin-top:8px;text-align:center}
 .data-voce{display:block;margin-top:6px;max-width:180px;min-height:40px;padding:0 10px;border:1px solid var(--bordo);border-radius:12px;background:var(--carta);color:inherit;font:inherit;font-size:14px}
+/* tocco: niente riquadro blu di Android; un bordo nero (tema chiaro) o bianco (nero) che segue la forma del tasto */
+*{-webkit-tap-highlight-color:transparent}
+:where(button){border-radius:14px}
+html button:active:not(:disabled){box-shadow:inset 0 0 0 2px var(--testo)}
+html button.eroe-foto:active{box-shadow:none}
+button:focus-visible{outline:2px solid var(--testo);outline-offset:2px}
+.filtri button{white-space:nowrap;padding:0 8px}

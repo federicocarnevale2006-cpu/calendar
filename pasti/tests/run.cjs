@@ -69,6 +69,13 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   let t = await testo();
   ok(t.includes("8:00–12:00 · 12:30–16:30") && /pranzo al lavoro/i.test(t) && t.includes("Stasera prepara per domani"), "schermata Oggi col turno");
   await pg.screenshot({ path: path.join(os.tmpdir(), "p-oggi.png") });
+  {
+    const b = pg.locator("nav button").nth(1), r = await b.boundingBox();
+    await pg.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await pg.mouse.down();
+    const st = await b.evaluate((e) => { const c = getComputedStyle(e); return [c.webkitTapHighlightColor, c.boxShadow, c.borderRadius].join("|"); });
+    await pg.mouse.move(0, 400); await pg.mouse.up();
+    ok(st.startsWith("rgba(0, 0, 0, 0)|") && st.includes("inset") && st.endsWith("999px"), "tocco: niente blu, bordo della forma del tasto");
+  }
   const tema = () => pg.evaluate(() => [document.documentElement.dataset.tema, getComputedStyle(document.body).backgroundColor, document.fonts.check("700 16px Sora")]);
   ok((await tema()).join("|") === "chiaro|rgb(243, 248, 242)|true", "tema chiaro e scrittura Sora inclusa");
   await pg.emulateMedia({ colorScheme: "dark" });
