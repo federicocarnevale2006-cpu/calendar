@@ -122,11 +122,15 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   await pg.screenshot({ path: path.join(os.tmpdir(), "p-spesa.png") });
   {
     const frigo = () => pg.evaluate(() => JSON.parse(localStorage.getItem("pasti-scadenze") || "[]"));
+    const avanzo = () => pg.locator(".avanzo b").innerText();
+    const [f0, tot] = (await avanzo()).match(/\d+/g).map(Number);
+    ok(tot > f0 && (await pg.locator(".reparto svg").count()) > 1, "spesa: disegnini dei reparti e conteggio");
     const prima = await frigo();
     ok(prima.every((x) => x.s), "le spunte gia' messe hanno portato in frigo solo date stimate");
     const riga = pg.locator(".voce", { has: pg.locator("span", { hasText: /^(Uova|Mozzarella|Insalata|Carote|Finocchi|Yogurt bianco)/ }) }).filter({ has: pg.locator("input:not(:checked)") }).first();
     const nome = (await riga.locator("span").first().evaluate((e) => e.firstChild.textContent)).trim();
     await riga.locator("input").click();
+    ok((await avanzo()).startsWith(f0 + 1 + " di ") && (await pg.locator("progress").getAttribute("value")) === String(f0 + 1), "la barra avanza spuntando");
     const nuova = (await frigo()).find((x) => x.nome === nome);
     ok(!!nuova && nuova.s === true && nuova.il > nuova.dal && (await frigo()).length === prima.length + 1, "spesa spuntata: la cosa fresca va in frigo con la data stimata");
     await pg.locator(".voce", { hasText: nome }).locator("input").click();

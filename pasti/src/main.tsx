@@ -15,6 +15,7 @@ import { condividi, mandaPromemoria, chiediNotifiche, notificheOk, rileggiPermes
 import { persone, esclusi, chiave, piano, turni, errore, leggiTurni, CHIAVE_OK, spunte, casa, aggiunte, giorniSpesa, preferiti, avvisi, voti, Voto, primaSpesa, freezer, scadenze, avvisoScadenze, tema } from "./store";
 import FOTO from "./foto.json";
 import { RICETTE, WEB } from "./edizione";
+import { Reparto } from "./reparti";
 import { agg, rimandato, controllaAggiornamento, installa, TESTO } from "./aggiorna";
 import { Cucina } from "./Cucina";
 import { Timers } from "./timer";
@@ -86,7 +87,7 @@ function CartaPasto({ d, q, eroe, data, children }: { d: string; q: Quale; eroe?
   if (eroe) return (
     <>
       <div class="eroe">
-        <button class="eroe-foto" tabIndex={-1} aria-hidden="true" onClick={scheda}><Foto r={r} c="eroe-img" /></button>
+        <button class="eroe-foto" tabIndex={-1} aria-hidden="true" onClick={scheda}><Foto key={r.id} r={r} c="eroe-img" /></button>
         <h1 class="data">{data}</h1>
         <div class="eroe-box">
           {eti}
@@ -105,7 +106,7 @@ function CartaPasto({ d, q, eroe, data, children }: { d: string; q: Quale; eroe?
   return (
     <div class="carta">
       <button class="piatto riga0" onClick={scheda}>
-        <Foto r={r} c="mini" />
+        <Foto key={r.id} r={r} c="mini" />
         <span class="cresci">{eti}<b>{r.nome}</b><small>{r.contorno ? "Contorno: " + r.contorno : durata(r)}</small></span>
       </button>
       {note}
@@ -316,17 +317,20 @@ function Scheda({ id, porzioni }: { id: string; porzioni?: number }) {
 
 function Spesa() {
   const [testo, setTesto] = useState(""), [msg, setMsg] = useState("");
+  const [mosso, setMosso] = useState("");                       // la voce appena spuntata entra scivolando
   const n = giorniSpesa.value;
   const tutte = spesa(piano.value, giorni().slice(0, n), persone.value);
   const voci = tutte.filter((v) => !casa.value.includes(v.n));
   const presaV = (v: Voce) => presa(spunte.value[v.chiave], v.q, oggi.value);
   const da = voci.filter((v) => !presaV(v)), prese = voci.filter(presaV);
+  const totale = voci.length + aggiunte.value.length, fatte = prese.length + aggiunte.value.filter((a) => a.preso).length;
   const spunta = (v: Voce) => {
     const x = { ...spunte.value };
     const prendo = !presaV(v);
     if (prendo) x[v.chiave] = { q: v.q, fino: piu(oggi.value, n - 1) }; else delete x[v.chiave];
     spunte.value = x;
     scadenze.value = daSpesa(scadenze.value, v, oggi.value, prendo);
+    setMosso(v.chiave);
   };
   const aggiungi = (e: Event) => {
     e.preventDefault();
@@ -337,7 +341,7 @@ function Spesa() {
   const riga = (v: Voce) => {
     const c = negozio(v);
     return (
-      <div class={"voce" + (presaV(v) ? " preso" : "")}>
+      <div key={v.chiave} class={"voce" + (presaV(v) ? " preso" : "") + (mosso === v.chiave ? " arriva" : "")}>
         <label><input type="checkbox" checked={presaV(v)} onChange={() => spunta(v)} /><span>{v.n}<small>{[c.compra, c.serve].filter(Boolean).join(" · ")}</small></span></label>
         {!presaV(v) && <button class="mini-b" aria-label={"Ho già in casa: " + v.n} onClick={() => { casa.value = [...casa.value, v.n]; }}>🏠</button>}
       </div>
@@ -347,9 +351,10 @@ function Spesa() {
     <>
       <header><small>{n === 1 ? "Per i pasti di oggi" : `Per i pasti dei prossimi ${n} giorni`} · {persone.value} {persone.value === 1 ? "porzione" : "porzioni"}</small><h1>Spesa</h1></header>
       <div class="filtri">{([[1, "Oggi"], [3, "3 giorni"], [7, "7 giorni"]] as const).map(([g, t]) => <button class={n === g ? "on" : ""} onClick={() => { giorniSpesa.value = g; }}>{t}</button>)}</div>
+      {totale > 0 && <div class="avanzo"><b>{fatte} di {totale} presi</b><progress max={totale} value={fatte} aria-label="Spesa fatta" /></div>}
       <p class="nota">Tocca 🏠 per le cose che hai già in casa.</p>
-      {[...new Set(da.map((v) => v.reparto))].map((rep) => <div class="carta"><h3>{rep}</h3>{da.filter((v) => v.reparto === rep).map(riga)}</div>)}
-      <div class="carta"><h3>Altro</h3>
+      {[...new Set(da.map((v) => v.reparto))].map((rep) => <div key={rep} class="carta"><Reparto nome={rep} />{da.filter((v) => v.reparto === rep).map(riga)}</div>)}
+      <div class="carta"><Reparto nome="Altro" />
         {aggiunte.value.map((a) => (
           <div class={"voce" + (a.preso ? " preso" : "")}>
             <label><input type="checkbox" checked={a.preso} onChange={() => { aggiunte.value = aggiunte.value.map((x) => (x.id === a.id ? { ...x, preso: !x.preso } : x)); }} /><span>{a.n}</span></label>
@@ -450,6 +455,7 @@ function App() {
     <>
       <main>
         <Timers />
+        <div class="pagina" key={v.t + ("id" in v ? v.id : "")}>
         {v.t === "cucina" && <Cucina key={v.id} id={v.id} n={v.n} />}
         {v.t === "oggi" && <><button class="ingr" onClick={() => apri({ t: "opzioni" })} aria-label="Opzioni"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg></button><Oggi /></>}
         {v.t === "settimana" && <Settimana />}
@@ -463,6 +469,7 @@ function App() {
         {v.t === "freezer" && <Freezer foto={foto} apri={(id) => apri({ t: "ricetta", id })} />}
         {v.t === "scadenze" && <Scadenze cucina={() => apri({ t: "dispensa" })} />}
         {v.t === "dispensa" && <Dispensa foto={foto} apri={(id) => apri({ t: "ricetta", id })} />}
+        </div>
       </main>
       {v.t !== "cucina" && <Aggiornamento />}{/* mentre si cucina non compare */}
       {v.t !== "cucina" && <nav>{([["oggi", "Oggi"], ["settimana", "Settimana"], ["ricette", "Ricette"], ["spesa", "Spesa"]] as const).map(([t, n]) => <button class={v.t === t ? "on" : ""} onClick={() => scheda({ t })}>{n}</button>)}</nav>}
