@@ -358,6 +358,18 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   await pg.reload();
   await pg.waitForFunction(() => window.chiamate.length > 0, null, { timeout: 5000 }).catch(() => {});
   ok((await pg.evaluate(() => window.chiamate.join())) === "controlla", "all'avvio controlla gli aggiornamenti");
+  {
+    const quanti = () => pg.evaluate(() => window.chiamate.filter((x) => x === "controlla").length);
+    const prima = await quanti();
+    await pg.evaluate(() => { const vero = Date.now.bind(Date); Date.now = () => vero() + 6 * 60000; });
+    await pg.locator("nav").getByText("Ricette").click();
+    ok((await quanti()) === prima + 1, "cambiando sezione si ricontrolla l'aggiornamento");
+    await pg.evaluate(() => window.__aggiorna("nuova", 9));
+    ok((await pg.getByRole("button", { name: "Scarica aggiornamento" }).count()) === 1, "la finestra compare anche fuori da Oggi");
+    await pg.evaluate(() => window.__aggiorna("aggiornata", 3));
+    await pg.locator("nav").getByText("Oggi").click();
+    await pg.getByRole("button", { name: "Opzioni" }).click();
+  }
   await pg.evaluate(() => window.__aggiorna("aggiornata", 3));
   ok((await pg.getByRole("dialog").count()) === 0, "gia' aggiornata: nessun avviso");
   await pg.evaluate(() => window.__aggiorna("nuova", 9));

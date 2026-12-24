@@ -28,7 +28,7 @@ import "./style.css";
 type Vista = { t: "oggi" | "settimana" | "ricette" | "spesa" | "opzioni" | "crediti" } | { t: "ricetta"; id: string; n?: number } | { t: "idea" } | { t: "cucino" } | { t: "cucina"; id: string; n: number } | { t: "freezer" } | { t: "scadenze" } | { t: "dispensa" };
 const vista = signal<Vista>({ t: "oggi" });
 const apri = (v: Vista) => { history.pushState(v, ""); vista.value = v; scrollTo(0, 0); };
-const scheda = (v: Vista) => { history.replaceState(v, ""); vista.value = v; scrollTo(0, 0); };
+const scheda = (v: Vista) => { history.replaceState(v, ""); vista.value = v; scrollTo(0, 0); if (!RICETTE) controllaAggiornamento(); };
 addEventListener("popstate", (e) => { vista.value = (e.state as Vista) || { t: "oggi" }; });
 
 const oggi = signal(ymd(new Date()));
@@ -441,7 +441,9 @@ function App() {
     const f = () => { if (!document.hidden) { rileggiPermesso(); void sincronizza(); if (!RICETTE) { controllaAggiornamento(); void salvaCopia(); } }
       else if (!RICETTE) void salvaCopia(); };                                     // uscendo: non si aspettano i 4 secondi
     document.addEventListener("visibilitychange", f);
-    return () => { document.removeEventListener("visibilitychange", f); stop?.(); };
+    // anche con l'app lasciata aperta su una schermata
+    const giro = RICETTE ? undefined : setInterval(() => { if (!document.hidden) controllaAggiornamento(); }, 60000);
+    return () => { document.removeEventListener("visibilitychange", f); clearInterval(giro); stop?.(); };
   }, []);
   const v = vista.value;
   return (
@@ -462,7 +464,7 @@ function App() {
         {v.t === "scadenze" && <Scadenze cucina={() => apri({ t: "dispensa" })} />}
         {v.t === "dispensa" && <Dispensa foto={foto} apri={(id) => apri({ t: "ricetta", id })} />}
       </main>
-      <Aggiornamento />
+      {v.t !== "cucina" && <Aggiornamento />}{/* mentre si cucina non compare */}
       {v.t !== "cucina" && <nav>{([["oggi", "Oggi"], ["settimana", "Settimana"], ["ricette", "Ricette"], ["spesa", "Spesa"]] as const).map(([t, n]) => <button class={v.t === t ? "on" : ""} onClick={() => scheda({ t })}>{n}</button>)}</nav>}
     </>
   );

@@ -22,7 +22,7 @@ const ev = (id, title, day, upd, extra = {}) => ({ id, user_id: UID, calendar_id
   deleted: false, created_at: upd, updated_at: upd, source: null, ...extra });
 
 /** Apre l'app con un utente gia' collegato. `db` e' il "server": calendari, eventi, impostazioni e le richieste ricevute. */
-async function openApp({ port = 8790, viewport = { width: 420, height: 860 }, db, loggedIn = true, csp } = {}) {
+async function openApp({ port = 8790, viewport = { width: 420, height: 860 }, db, loggedIn = true, csp, init, rotte } = {}) {
   const srv = await staticServer(port, csp);
   const session = { access_token: "tok", refresh_token: "ref", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600,
     user: { id: UID, aud: "authenticated", role: "authenticated", email: "prova@example.com", app_metadata: {}, user_metadata: {}, created_at: "2026-10-01T00:00:00Z" } };
@@ -33,6 +33,8 @@ async function openApp({ port = 8790, viewport = { width: 420, height: 860 }, db
   db.writes = [];
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport });
+  if (init) await ctx.addInitScript(init);
+  if (rotte) await rotte(ctx);
   if (loggedIn) await ctx.addInitScript((s) => { if (!localStorage.getItem("calendario-auth")) localStorage.setItem("calendario-auth", JSON.stringify(s)); }, session);
   db.password = db.password || "vecchia-password-123";
   db.auth = [];

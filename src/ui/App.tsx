@@ -364,13 +364,15 @@ export function App() {
   useEffect(() => {
     if (isTauri) return;                                       // il PC si aggiorna da solo (sotto)
     // controlla all'apertura e ogni volta che si torna nell'app (senza doverla chiudere del tutto); al massimo una domanda ogni 10 minuti
-    let last = 0;
-    const offer = () => {
+    let last = 0, chiesta = "";
+    const offer = (daSola = false) => {
       if (Date.now() - last < 10 * 60000) return;
       void checkUpdate().then((u) => {
         if (!u || !update.value || Date.now() - last < 10 * 60000) return;
-        last = Date.now();
         const v = update.value.version;
+        // mentre si usa l'app: una volta sola per versione, e mai sopra una schermata aperta (si riprova dopo)
+        if (daSola && (v === chiesta || overlays.value.length)) return;
+        last = Date.now(); chiesta = v;
         push({ t: "confirm", title: "Nuovo aggiornamento", text: `È disponibile la versione ${v}. Si scarica qui dentro, viene controllata e poi Android ti chiede di installarla. I tuoi dati restano.`, ok: "Scarica aggiornamento", onOk: () => void installUpdateAndroid().then(() => {
           const st = apkState.value;
           if (st === "permesso") showToast("Attiva «Consenti da questa fonte» e poi tocca di nuovo l'aggiornamento nelle Impostazioni");
@@ -379,8 +381,9 @@ export function App() {
       });
     };
     const t = setTimeout(offer, 4000);
+    const giro = setInterval(() => { if (!document.hidden) offer(true); }, 10 * 60000);
     void onResume(() => setTimeout(offer, 1500));
-    return () => clearTimeout(t);
+    return () => { clearTimeout(t); clearInterval(giro); };
   }, []);
   useEffect(() => {
     if (!isTauri) return;
@@ -388,19 +391,26 @@ export function App() {
     const c = setTimeout(() => {
       void confirmUpdate().then((prev) => { if (prev) showToast(`Calendario aggiornato alla versione ${APP_VERSION}`); });
     }, 5000);
-    let next: ReturnType<typeof setTimeout> | null = null;
-    const run = () => {
-      void autoUpdatePC().then((st) => {
-        if (st === "ready" && pcUpdate.value) showToast(`Versione ${pcUpdate.value.version} installata`, { label: "Riavvia", run: () => void restartApp() });
-        else if (st === "manual" && update.value) showToast(`Nuova versione ${update.value.version} disponibile`, { label: "Scarica", run: () => void openUrl(update.value!.url) });
-        next = setTimeout(run, 3 * 3600000);                   // controllo ogni 3 ore
-      }).catch((e) => {
-        console.warn("aggiornamento automatico", e);
-        next = setTimeout(run, 15 * 60000);                    // non riuscito: si riprova fra 15 minuti
-      });
+    // una finestra come sul telefono, una volta per versione; se c'e' gia' una schermata aperta si aspetta il giro dopo
+    let chiesta = "", ultimo = 0;
+    const chiedi = () => {
+      const pronta = pcUpdate.value?.state === "ready" ? pcUpdate.value.version : "";
+      const v = pronta || update.value?.version || "";
+      if (!v || v === chiesta || overlays.value.length) return;
+      chiesta = v;
+      push(pronta
+        ? { t: "confirm", title: "Nuovo aggiornamento", text: `La versione ${v} è pronta: è già stata scaricata e controllata. Riavvia il Calendario per usarla.`, ok: "Riavvia ora", onOk: () => void restartApp() }
+        : { t: "confirm", title: "Nuovo aggiornamento", text: `È disponibile la versione ${v}, da scaricare a mano.`, ok: "Scarica", onOk: () => void openUrl(update.value!.url) });
     };
-    next = setTimeout(run, 8000);
-    return () => { clearTimeout(c); if (next) clearTimeout(next); };
+    const run = () => {
+      ultimo = Date.now();
+      void autoUpdatePC().catch((e) => console.warn("aggiornamento automatico", e)).finally(chiedi);
+    };
+    const primo = setTimeout(run, 8000);
+    const giro = setInterval(run, 10 * 60000);
+    const davanti = () => { if (Date.now() - ultimo > 60000) run(); };      // tornando alla finestra
+    window.addEventListener("focus", davanti);
+    return () => { clearTimeout(c); clearTimeout(primo); clearInterval(giro); window.removeEventListener("focus", davanti); };
   }, []);
   useEffect(() => {
     void onBack(() => {

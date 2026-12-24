@@ -15,7 +15,8 @@ w.__aggiorna = (stato, build) => {
 };
 let ultimo = 0;
 export function controllaAggiornamento(subito = false) {
-  if (RICETTE || !w.Aggiorna || (!subito && Date.now() - ultimo < 600000)) return;
+  if (RICETTE || !w.Aggiorna || (!subito && Date.now() - ultimo < 300000)) return;
+  if (!subito && agg.value.stato === "scarico") return;                    // non si disturba uno scaricamento in corso
   ultimo = Date.now();
   w.Aggiorna.controlla();
 }
