@@ -36,6 +36,7 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
       json: [{ day: "2026-03-03", slots: ["09:30-13:30", "14:00-18:00"] }, { day: "2026-03-04", slots: [] }] });
   });
   await ctx.addInitScript(() => {
+    window.Aggiorna = { controlla: () => { window.controlli = (window.controlli || 0) + 1; }, installa: () => { window.installato = true; } };
     window.tel = { scelti: [], salvati: [], aperti: 0, condivisi: [], promemoria: [] };
     window.Telefono = { apri: () => window.tel.aperti++, scegliPdf: (t) => window.tel.scelti.push(t), salva: (n, b) => window.tel.salvati.push([n, b]), condividi: (n, b) => window.tel.condivisi.push([n, b]),
       promemoria: (s) => window.tel.promemoria.push(s), notificheOk: () => true, chiediNotifiche: () => {}, tema: () => {} };
@@ -48,7 +49,20 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   await pg.goto("http://localhost:8796/");
   ok((await testo()).includes("Collega il Calendario") && richieste.length === 0, "senza codice non chiama il server");
 
+  // aggiornamento: controlla da sola all'apertura e la finestra compare in qualsiasi schermata
+  ok(await pg.evaluate(() => window.controlli) === 1, "controlla gli aggiornamenti all'apertura");
+  await nav("Buste");
+  await pg.evaluate(() => window.__aggiorna("nuova", 9));
+  await pg.getByRole("dialog", { name: "Nuovo aggiornamento" }).getByText("1.0.9").waitFor();
+  await pg.getByRole("button", { name: "Scarica aggiornamento" }).click();
+  ok(await pg.evaluate(() => window.installato === true), "il tasto scarica l'aggiornamento");
+  await pg.getByRole("button", { name: "Più tardi" }).click();
+  ok(await pg.getByRole("dialog").count() === 0, "si puo' rimandare");
   await nav("Opzioni");
+  await pg.getByRole("button", { name: "Controlla ora" }).click();
+  await pg.getByRole("dialog", { name: "Nuovo aggiornamento" }).waitFor();
+  await pg.evaluate(() => window.__aggiorna("aggiornata", 1));
+  ok(await pg.getByRole("dialog").count() === 0, "se e' aggiornata la finestra sparisce");
   await pg.getByPlaceholder("Incolla il codice").fill("sbagliato");
   await pg.getByRole("button", { name: "Collega" }).click();
   ok((await testo()).includes("Codice non valido") && richieste.length === 0, "codice sbagliato rifiutato");

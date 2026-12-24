@@ -6,7 +6,7 @@ import { Correzione, Giorno, Tipo, hm, spostaMese, stima, totali, ymd } from "./
 import { leggiBusta, testoPdf, Anagrafica } from "./busta";
 import { compila, controllaModulo, nomeMese } from "./rapportino";
 import * as T from "./telefono";
-import { agg, controllaAggiornamento, installa, TESTO } from "./aggiorna";
+import { agg, rimandato, controllaAggiornamento, installa, TESTO } from "./aggiorna";
 
 type Pagina = "ore" | "foglio" | "buste" | "opzioni";
 const n = (x: number) => String(Math.round(x * 100) / 100).replace(".", ",");
@@ -172,7 +172,7 @@ function Opzioni({ mese, avviso }: { mese: string; avviso: string }) {
     </section>
     <section class="carta"><span class="eti">Aggiornamenti</span>
       {TESTO[agg.value.stato] && <p>{TESTO[agg.value.stato]}</p>}
-      <button onClick={() => (agg.value.nuova ? installa() : controllaAggiornamento(true))}>{agg.value.nuova ? "Installa la nuova versione" : "Controlla"}</button>
+      <button onClick={() => { rimandato.value = false; controllaAggiornamento(true); }}>Controlla ora</button>
     </section>
   </>;
 }
@@ -219,12 +219,16 @@ function App() {
   useEffect(() => { if (nascosto) void S.leggiTurni(mese); }, [nascosto]);
   return <>
     <main>
-      {agg.value.nuova > 0 && pagina !== "opzioni" && <button class="avviso" onClick={installa}><b>Nuova versione</b><small>{TESTO[agg.value.stato] || "Tocca per installarla"}</small></button>}
       {S.errore.value && <p class="nota" role="status">{S.errore.value}</p>}
       {pagina === "ore" ? <Ore mese={mese} cambia={setMese} opzioni={() => setPagina("opzioni")} />
         : pagina === "foglio" ? <Rapportino mese={mese} cambia={setMese} avviso={avviso} />
         : pagina === "buste" ? <Buste avviso={avviso} /> : <Opzioni mese={mese} avviso={avviso} />}
     </main>
+    {agg.value.nuova > 0 && !rimandato.value && <div class="velo centro"><div class="conferma" role="dialog" aria-label="Nuovo aggiornamento">
+      <h2>Nuovo aggiornamento</h2><p>È disponibile la versione 1.0.{agg.value.nuova}.</p><p class="nota">{TESTO[agg.value.stato]}</p>
+      <button class="pieno" disabled={agg.value.stato === "scarico"} onClick={installa}>Scarica aggiornamento</button>
+      <button onClick={() => { rimandato.value = true; }}>Più tardi</button>
+    </div></div>}
     {salvato !== null && <div class="velo centro"><div class="conferma" role="alertdialog">
       <span class={salvato ? "segno" : "segno no"}>{salvato ? "✓" : "!"}</span>
       <h2>{salvato ? "PDF scaricato" : "PDF non salvato"}</h2>
