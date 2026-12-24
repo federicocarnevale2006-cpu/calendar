@@ -113,6 +113,18 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   await pg.locator("nav").getByText("Spesa").click();
   ok((await testo()).includes("Nel carrello") && (await pg.locator(".voce input:checked").count()) === 1, "spunte salvate");
   await pg.screenshot({ path: path.join(os.tmpdir(), "p-spesa.png") });
+  {
+    const frigo = () => pg.evaluate(() => JSON.parse(localStorage.getItem("pasti-scadenze") || "[]"));
+    const prima = await frigo();
+    ok(prima.every((x) => x.s), "le spunte gia' messe hanno portato in frigo solo date stimate");
+    const riga = pg.locator(".voce", { has: pg.locator("span", { hasText: /^(Uova|Mozzarella|Insalata|Carote|Finocchi|Yogurt bianco)/ }) }).filter({ has: pg.locator("input:not(:checked)") }).first();
+    const nome = (await riga.locator("span").first().evaluate((e) => e.firstChild.textContent)).trim();
+    await riga.locator("input").click();
+    const nuova = (await frigo()).find((x) => x.nome === nome);
+    ok(!!nuova && nuova.s === true && nuova.il > nuova.dal && (await frigo()).length === prima.length + 1, "spesa spuntata: la cosa fresca va in frigo con la data stimata");
+    await pg.locator(".voce", { hasText: nome }).locator("input").click();
+    ok((await frigo()).length === prima.length, "tolta la spunta, va via anche la scadenza");
+  }
 
   // spesa: aggiunte, casa, condividi, giorni
   await pg.locator("nav").getByText("Spesa").click();
@@ -253,6 +265,8 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   // scadenze in frigo
   await pg.locator("nav").getByText("Oggi").click();
   await pg.getByRole("button", { name: /Scadenze in frigo/ }).click();
+  // via quelle arrivate dalla spesa di prova
+  while (await pg.getByRole("button", { name: /^Finito:/ }).count()) await pg.getByRole("button", { name: /^Finito:/ }).first().click();
   await pg.getByLabel("Cosa", { exact: true }).fill("Mozzarella");
   await pg.getByRole("button", { name: "Domani", exact: true }).click();
   await pg.getByRole("button", { name: "Aggiungi" }).click();
@@ -293,6 +307,8 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   ok((await testo()).includes("sono diverse") && copie.length === 0, "copia: password diverse rifiutate");
   await pg.getByPlaceholder("Ripetila").fill(password); await pg.getByRole("button", { name: "Attiva la copia" }).click();
   await pg.getByText("si salva da sola").waitFor();
+  // la scritta compare appena attivata: l'invio finisce un attimo dopo
+  for (let i = 0; i < 100 && !copie.length; i++) await pg.waitForTimeout(100);
   ok(copie.length === 1 && copie[0].key === chiave && Object.keys(JSON.parse(copie[0].data)).sort().join() === "c,iv,s,v", "copia: mandata una volta, cifrata");
   ok(!/pesce|piano|esclusi|pasti/i.test(copie[0].data) && !copie[0].data.includes(password), "copia: niente in chiaro");
   ok(!(await pg.evaluate((p) => Object.values(localStorage).join().includes(p), password)), "copia: password non salvata");

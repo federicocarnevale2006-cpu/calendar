@@ -1,7 +1,7 @@
 // Schermata «Scadenze in frigo».
 import { useState } from "preact/hooks";
 import { avvisi, avvisoScadenze, dispensa, scadenze } from "./store";
-import { aggiungi, corrispondenti, giorniA, inOrdine, PRESTO_GIORNI, quando, urgenti } from "./scadenze";
+import { aggiungi, conData, corrispondenti, giorniA, inOrdine, PRESTO_GIORNI, quando, urgenti } from "./scadenze";
 import { scelte } from "./dispensa";
 import { piu, ymd } from "./shifts";
 import { RICETTE } from "./edizione";
@@ -30,14 +30,16 @@ export function Scadenze({ cucina }: { cucina: () => void }) {
         <label>Scade il <input type="date" value={il} onInput={(e) => setIl(e.currentTarget.value)} /></label>
         <button class="pieno" type="submit" disabled={!nome.trim() || !il}>Aggiungi</button>
       </form>
-      {usabili.length > 0 && <button class="idea" onClick={() => { dispensa.value = usabili; cucina(); }}><b>Cosa cucino con quello che scade?</b><small>{usabili.join(", ")} ›</small></button>}
+      {usabili.length > 0 && <button class="idea" onClick={() => { dispensa.value = usabili; cucina(); }}><b>Cosa cucino con quello che scade?</b><small>{usabili.join(", ")}</small></button>}
       {!l.length && <div class="carta">Ancora niente. Aggiungi quello che hai in frigo con la sua data.</div>}
       {l.map((x) => (
         <div class={giorniA(x.il, oggi) <= PRESTO_GIORNI ? "carta scadenza urgente" : "carta scadenza"}>
-          <span class="cresci"><b>{x.nome}</b><small>{quando(x.il, oggi)} · {x.il.slice(8)}/{x.il.slice(5, 7)}</small></span>
+          <span class="cresci"><b>{x.nome}</b><small>{quando(x.il, oggi)} · {x.il.slice(8)}/{x.il.slice(5, 7)}{x.s ? " · stimata" : ""}</small>
+            <input type="date" class="data-voce" aria-label={`Data di ${x.nome}`} value={x.il} onChange={(e) => { scadenze.value = conData(scadenze.value, x.k, e.currentTarget.value); }} /></span>
           <button aria-label={`Finito: ${x.nome}`} onClick={() => { scadenze.value = scadenze.value.filter((y) => y.k !== x.k); }}>Finito</button>
         </div>
       ))}
+      <p class="nota">Le date «stimate» vengono dalla spesa spuntata: controlla la confezione e, se è diversa, cambiala.</p>
       <p class="nota">«Da consumare entro»: dopo quella data non mangiarlo. «Preferibilmente entro»: di solito è ancora buono, controllalo.</p>
       {!RICETTE && <label class="carta riga-scelta"><input type="checkbox" checked={avvisoScadenze.value} onChange={(e) => { avvisoScadenze.value = e.currentTarget.checked; if (avvisoScadenze.value && !notificheOk.value) chiediNotifiche(); }} /> Avvisami il giorno prima, alle {avvisi.value.ora}:00</label>}
       {!RICETTE && avvisoScadenze.value && l.length > 0 && !notificheOk.value && <p class="nota">Le notifiche sono bloccate: consentile per ricevere l'avviso.</p>}

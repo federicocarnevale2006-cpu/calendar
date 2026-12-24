@@ -15,7 +15,10 @@ section{display:flex;flex-direction:column;gap:8px}
 .carta{background:var(--carta);border-radius:24px;padding:14px;box-shadow:var(--ombra)}
 .eti{display:block;color:var(--verde);font-weight:700;font-size:12px;text-transform:uppercase;margin-bottom:6px}
 
-.avviso,.idea,.prep{border:2px dashed var(--verde);border-radius:14px;padding:12px 16px;text-align:left;display:flex;flex-direction:column}
+.avviso,.idea{position:relative;display:flex;flex-direction:column;justify-content:center;text-align:left;background:var(--carta);border-radius:22px;padding:14px 68px 14px 18px;min-height:72px;box-shadow:var(--ombra)}
+.avviso::after,.idea:not(.tessera)::after{content:"›";position:absolute;right:14px;top:calc(50% - 20px);width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--verde);color:var(--su-verde);font-size:24px;line-height:1;padding-bottom:3px}
+.idea:active,.avviso:active,.leggero:active,.tessera:active{filter:brightness(.92)}
+.prep{display:flex;flex-direction:column;text-align:left;background:var(--tenue);border-radius:22px;padding:14px 18px}
 .piatto{display:flex;flex-direction:column;gap:8px;text-align:left;width:100%}.piatto.riga0{flex-direction:row;gap:12px;align-items:center}.piatto b{display:block;font-size:19px}.piatto small{display:block}
 .riga{display:flex;gap:12px;align-items:center;background:var(--carta);border-radius:20px;padding:10px;text-align:left;width:100%;box-shadow:var(--ombra)}.riga b,.riga small{display:block}
 .cresci{flex:1;min-width:0}
@@ -69,3 +72,5 @@ textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px;border-radiu
 .turno{background:var(--tenue)}.fascia{white-space:nowrap}
 .tessera.idea{border:0;background:var(--carta);box-shadow:var(--ombra)}.tessera.idea.scadono{background:var(--ambra-fondo)}.tessera.scadono small{color:var(--ambra)}
 .dettagli p{margin:6px 0 0}
+.leggero{background:var(--tenue);color:var(--verde);border-radius:999px;width:100%;min-height:46px;font-weight:700;margin-top:8px;text-align:center}
+.data-voce{display:block;margin-top:6px;max-width:180px;min-height:40px;padding:0 10px;border:1px solid var(--bordo);border-radius:12px;background:var(--carta);color:inherit;font:inherit;font-size:14px}

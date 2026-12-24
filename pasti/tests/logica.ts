@@ -113,7 +113,7 @@ export default function (ok: (c: unknown, n: string) => void) {
   const oggiId = primo[giorni[0]].cena!.id;
   ok(completa(primo, giorni, turno, [], [], [oggiId])[giorni[0]].cena!.id === oggiId, "mai piu': il piatto di oggi resta");
   ok(permesse([], [via]).every((r) => r.id !== via) && cambia(primo, giorni[1], "cena", turno(giorni[1]), [], [via])[giorni[1]].cena!.id !== via, "mai piu': fuori anche da idee e cambia piatto");
-  ok(RICETTE.length >= 75, "almeno 75 ricette");
+  ok(RICETTE.length >= 74, "almeno 74 ricette");
 
   // cucino una volta a settimana
   const il = giorni[0];

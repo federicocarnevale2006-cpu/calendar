@@ -20,7 +20,7 @@ import { Cucina } from "./Cucina";
 import { Timers } from "./timer";
 import { Freezer } from "./Freezer";
 import { Scadenze } from "./Scadenze";
-import { urgenti, quando } from "./scadenze";
+import { urgenti, quando, daSpesa } from "./scadenze";
 import { Dispensa } from "./Dispensa";
 import { metti as gela, porzioni as quante } from "./freezer";
 import "./style.css";
@@ -121,7 +121,7 @@ function Oggi() {
   const presto = urgenti(scadenze.value, d);
   // il riquadro del frigo: se qualcosa sta per scadere lo dice subito
   const frigo = <button class={presto.length ? "tessera idea scadono" : "tessera idea"} onClick={() => apri({ t: "scadenze" })}>
-    {presto.length ? <><small>{quando(presto[0].il, d)}</small><b>{presto.filter((x) => x.il === presto[0].il).map((x) => x.nome).join(", ")}</b>{presto.length > presto.filter((x) => x.il === presto[0].il).length && <small>e altro</small>}</>
+    {presto.length ? <><small>{quando(presto[0].il, d)}</small><b>{presto.filter((x) => x.il === presto[0].il).slice(0, 2).map((x) => x.nome).join(", ")}</b>{presto.length > Math.min(2, presto.filter((x) => x.il === presto[0].il).length) && <small>e altro</small>}</>
       : <><small>Scadenze in frigo</small><b>Segna cosa scade</b></>}
   </button>;
   return (
@@ -135,7 +135,7 @@ function Oggi() {
         {errore.value && <div class="nota">{errore.value}</div>}
       </CartaPasto>
       <CartaPasto key={d + "c"} d={d} q="cena" />
-      {(RICETTE || g.tipo === "riposo") && <button class="idea" onClick={() => apri({ t: "idea" })}><b>{RICETTE ? "Non hai idee?" : "Giorno libero: non hai idee?"}</b><small>Ti propongo una ricetta con più calma ›</small></button>}
+      {(RICETTE || g.tipo === "riposo") && <button class="idea" onClick={() => apri({ t: "idea" })}><b>{RICETTE ? "Non hai idee?" : "Giorno libero: non hai idee?"}</b><small>Ti propongo una ricetta con più calma</small></button>}
       {prep.length > 0 && <div class="prep"><b>Stasera prepara per domani</b>{prep.map((r) => <button class="link" onClick={() => apri({ t: "ricetta", id: r.id })}>{r.nome} ›</button>)}</div>}
       {gd.tipo === "riposo" && <div class="nota">Domani sei a riposo.</div>}
     </>
@@ -146,8 +146,8 @@ function Settimana() {
   return (
     <>
       <header><small>I prossimi 7 giorni</small><h1>Settimana</h1></header>
-      {!RICETTE && <button class="idea" onClick={() => apri({ t: "cucino" })}><b>Cucino una volta</b><small>Cucini un giorno per tutta la settimana dopo ›</small></button>}
-      <button class="idea" onClick={() => apri({ t: "freezer" })}><b>Nel freezer</b><small>{quante(freezer.value) ? `${quante(freezer.value)} ${quante(freezer.value) === 1 ? "porzione" : "porzioni"} ›` : "Niente per ora ›"}</small></button>
+      {!RICETTE && <button class="idea" onClick={() => apri({ t: "cucino" })}><b>Cucino una volta</b><small>Cucini un giorno per tutta la settimana dopo</small></button>}
+      <button class="idea" onClick={() => apri({ t: "freezer" })}><b>Nel freezer</b><small>{quante(freezer.value) ? `${quante(freezer.value)} ${quante(freezer.value) === 1 ? "porzione" : "porzioni"}` : "Niente per ora"}</small></button>
       {giorni().map((d) => {
         const g = turno(d);
         return (
@@ -182,8 +182,10 @@ function Cucino() {
   };
   const spunta = (v: Voce) => {
     const x = { ...spunte.value };
-    if (presa(x[v.chiave], v.q, oggi.value)) delete x[v.chiave]; else x[v.chiave] = { q: v.q, fino: il };
+    const prendo = !presa(x[v.chiave], v.q, oggi.value);
+    if (prendo) x[v.chiave] = { q: v.q, fino: il }; else delete x[v.chiave];
     spunte.value = x;
+    scadenze.value = daSpesa(scadenze.value, v, oggi.value, prendo);
   };
   return (
     <>
@@ -239,8 +241,8 @@ function Ricette() {
   return (
     <>
       <header><small>{l.length} ricette</small><h1>Ricette</h1></header>
-      <button class="idea" onClick={() => apri({ t: "dispensa" })}><b>Cucina con quello che ho</b><small>Scegli gli ingredienti ›</small></button>
-      <button class="idea" onClick={() => apri({ t: "idea" })}><b>Non ho idee</b><small>Scegli tu per me, con calma ›</small></button>
+      <button class="idea" onClick={() => apri({ t: "dispensa" })}><b>Cucina con quello che ho</b><small>Scegli gli ingredienti</small></button>
+      <button class="idea" onClick={() => apri({ t: "idea" })}><b>Non ho idee</b><small>Scegli tu per me, con calma</small></button>
       <div class="filtri">{([["tutte", "Tutte"], ["lavoro", "Da lavoro"], ["libero", "Libero"], ["preferiti", "♥"]] as const).map(([k, t]) => <button class={filtro.value === k ? "on" : ""} aria-label={k === "preferiti" ? "Preferiti" : undefined} onClick={() => { filtro.value = k; }}>{t}</button>)}</div>
       <input type="search" placeholder="Cerca piatto o ingrediente" value={cerca} onInput={(e) => setCerca((e.target as HTMLInputElement).value)} />
       {filtro.value === "preferiti" && !l.length && <div class="nota">Tocca ♡ Buono in fondo a una ricetta per salvarla qui.</div>}
@@ -321,8 +323,10 @@ function Spesa() {
   const da = voci.filter((v) => !presaV(v)), prese = voci.filter(presaV);
   const spunta = (v: Voce) => {
     const x = { ...spunte.value };
-    if (presaV(v)) delete x[v.chiave]; else x[v.chiave] = { q: v.q, fino: piu(oggi.value, n - 1) };
+    const prendo = !presaV(v);
+    if (prendo) x[v.chiave] = { q: v.q, fino: piu(oggi.value, n - 1) }; else delete x[v.chiave];
     spunte.value = x;
+    scadenze.value = daSpesa(scadenze.value, v, oggi.value, prendo);
   };
   const aggiungi = (e: Event) => {
     e.preventDefault();
@@ -354,6 +358,7 @@ function Spesa() {
         ))}
         <form class="aggiungi" onSubmit={aggiungi}><input type="text" maxLength={60} placeholder="Aggiungi: latte, caffè…" value={testo} onInput={(e) => setTesto((e.target as HTMLInputElement).value)} /><button type="submit">Aggiungi</button></form>
       </div>
+      <p class="nota">Le cose fresche che spunti vanno da sole in «Scadenze in frigo», con una data stimata.</p>
       {prese.length > 0 && <div class="carta"><h3>Nel carrello</h3>{prese.map(riga)}</div>}
       <button class="pieno" onClick={async () => setMsg(await condividi(testoLista(da, aggiunte.value)))}>Condividi la lista</button>
       {msg && <p class="nota">{msg}</p>}
