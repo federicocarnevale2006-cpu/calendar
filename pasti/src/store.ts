@@ -5,6 +5,7 @@ import type { Piano } from "./plan";
 import type { Fasce } from "./shifts";
 import { RICETTE } from "./edizione";
 import type { Congelato } from "./freezer";
+import type { Scadenza } from "./scadenze";
 import { CASA_INIZIALE, Spunta, Aggiunta } from "./spesa";
 
 export const SUPABASE_URL = "https://ittsmkvywqnoqyugfckh.supabase.co";
@@ -35,6 +36,9 @@ export const errore = signal("");
 
 export const freezer = salvato<Congelato[]>("freezer", []);
 export const dispensa = salvato<string[]>("dispensa", []);
+
+export const scadenze = salvato<Scadenza[]>("scadenze", []);
+export const avvisoScadenze = salvato<boolean>("scadenze-avviso", true);
 
 export const CHIAVE_OK = /^tl_[0-9a-f]{48}$/;
 

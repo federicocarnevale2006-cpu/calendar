@@ -8,18 +8,20 @@ import { completa, cambia, perId, permesse, spesa, quantita, avanzo, doppio, dop
 import { presa, negozio, testoLista } from "./spesa";
 import { promemoria } from "./promemoria";
 import { condividi, mandaPromemoria, chiediNotifiche, notificheOk, rileggiPermesso } from "./telefono";
-import { persone, esclusi, chiave, piano, turni, errore, leggiTurni, CHIAVE_OK, spunte, casa, aggiunte, giorniSpesa, preferiti, avvisi, voti, Voto, primaSpesa, freezer } from "./store";
+import { persone, esclusi, chiave, piano, turni, errore, leggiTurni, CHIAVE_OK, spunte, casa, aggiunte, giorniSpesa, preferiti, avvisi, voti, Voto, primaSpesa, freezer, scadenze, avvisoScadenze } from "./store";
 import FOTO from "./foto.json";
 import { RICETTE, WEB } from "./edizione";
 import { agg, rimandato, controllaAggiornamento, installa, TESTO } from "./aggiorna";
 import { Cucina } from "./Cucina";
 import { Timers } from "./timer";
 import { Freezer } from "./Freezer";
+import { Scadenze } from "./Scadenze";
+import { urgenti, quando } from "./scadenze";
 import { Dispensa } from "./Dispensa";
 import { metti as gela, porzioni as quante } from "./freezer";
 import "./style.css";
 
-type Vista = { t: "oggi" | "settimana" | "ricette" | "spesa" | "opzioni" | "crediti" } | { t: "ricetta"; id: string; n?: number } | { t: "idea" } | { t: "cucino" } | { t: "cucina"; id: string; n: number } | { t: "freezer" } | { t: "dispensa" };
+type Vista = { t: "oggi" | "settimana" | "ricette" | "spesa" | "opzioni" | "crediti" } | { t: "ricetta"; id: string; n?: number } | { t: "idea" } | { t: "cucino" } | { t: "cucina"; id: string; n: number } | { t: "freezer" } | { t: "scadenze" } | { t: "dispensa" };
 const vista = signal<Vista>({ t: "oggi" });
 const apri = (v: Vista) => { history.pushState(v, ""); vista.value = v; scrollTo(0, 0); };
 const scheda = (v: Vista) => { history.replaceState(v, ""); vista.value = v; scrollTo(0, 0); };
@@ -85,9 +87,12 @@ function CartaPasto({ d, q, grande }: { d: string; q: Quale; grande?: boolean })
 function Oggi() {
   const d = oggi.value, g = turno(d), dom = piu(d, 1), gd = turno(dom);
   const prep = (["pranzo", "cena"] as Quale[]).filter((q) => !avanzo(piano.value, dom, q) && !piano.value[dom]?.[q]?.pronto).map((q) => piano.value[dom]?.[q]).filter((p) => p?.w).map((p) => perId(p!.id)!).filter(Boolean);
+  const presto = urgenti(scadenze.value, d);
+  const frigo = <button class={presto.length ? "idea scadono" : "idea"} onClick={() => apri({ t: "scadenze" })}><b>Scadenze in frigo</b><small>{presto.length ? presto.slice(0, 3).map((x) => `${x.nome}: ${quando(x.il, d).toLowerCase()}`).join(" · ") : "Segna cosa scade ›"}</small></button>;
   return (
     <>
       <header><small>{nomeGiorno(d, true)}</small><h1>Oggi</h1></header>
+      {presto.length > 0 && frigo}
       {!RICETTE && !chiave.value && <button class="avviso" onClick={() => apri({ t: "opzioni" })}>Collega il Calendario per vedere i turni ›</button>}
       {chiave.value && <div class="turno"><small>Turno dal Calendario</small><b>{g.testo}</b>{(g.pausa || g.nota) && <small>{g.pausa ? g.pausa + ", mangi al lavoro" : g.nota}</small>}</div>}
       {errore.value && <div class="nota">{errore.value}</div>}
@@ -96,6 +101,7 @@ function Oggi() {
       <CartaPasto key={d + "c"} d={d} q="cena" />
       {prep.length > 0 && <div class="prep"><b>Stasera prepara per domani</b>{prep.map((r) => <button class="link" onClick={() => apri({ t: "ricetta", id: r.id })}>{r.nome} ›</button>)}</div>}
       {gd.tipo === "riposo" && <div class="nota">Domani sei a riposo.</div>}
+      {!presto.length && frigo}
     </>
   );
 }
@@ -408,6 +414,7 @@ function App() {
         {v.t === "ricetta" && <Scheda key={v.id} id={v.id} porzioni={v.n} />}
         {v.t === "cucino" && <Cucino />}
         {v.t === "freezer" && <Freezer foto={foto} apri={(id) => apri({ t: "ricetta", id })} />}
+        {v.t === "scadenze" && <Scadenze cucina={() => apri({ t: "dispensa" })} />}
         {v.t === "dispensa" && <Dispensa foto={foto} apri={(id) => apri({ t: "ricetta", id })} />}
       </main>
       <Aggiornamento />
@@ -417,7 +424,11 @@ function App() {
 }
 
 // i promemoria seguono da soli il menu, i turni e le Opzioni
-effect(() => { mandaPromemoria(!RICETTE && (avvisi.value.on || primaSpesa.value) ? promemoria(piano.value, giorni(), avvisi.value.ora, Date.now(), avvisi.value.on, primaSpesa.value, freezer.value.map((x) => ({ nome: perId(x.id)?.nome || "un piatto", il: x.il }))) : ""); });
+effect(() => {
+  const menu = avvisi.value.on || primaSpesa.value > 0, frigo = avvisoScadenze.value && scadenze.value.length > 0;
+  mandaPromemoria(!RICETTE && (menu || frigo) ? promemoria(piano.value, giorni(), avvisi.value.ora, Date.now(), avvisi.value.on, primaSpesa.value,
+    menu ? freezer.value.map((x) => ({ nome: perId(x.id)?.nome || "un piatto", il: x.il })) : [], frigo ? scadenze.value : []) : "");
+});
 
 // versione web per iPhone: si salva sul telefono per funzionare anche senza rete
 if (WEB && "serviceWorker" in navigator && location.protocol === "https:" || WEB && location.hostname === "localhost") void navigator.serviceWorker.register("./sw.js").catch(() => { /* senza: funziona comunque, ma solo in linea */ });

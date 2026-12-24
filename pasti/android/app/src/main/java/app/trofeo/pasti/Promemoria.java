@@ -64,6 +64,6 @@ public final class Promemoria extends BroadcastReceiver {
                 .setContentIntent(apri)
                 .setAutoCancel(true)
                 .build();
-        try { c.getSystemService(NotificationManager.class).notify(1, n); } catch (SecurityException ignored) { /* permesso tolto */ }
+        try { c.getSystemService(NotificationManager.class).notify(testo.hashCode(), n); } catch (SecurityException ignored) { /* permesso tolto */ }
     }
 }

@@ -2,11 +2,12 @@
 import { avanzo, perId, Piano, Quale } from "./plan";
 import { piu } from "./shifts";
 import { avvisoDel, PRESTO } from "./freezer";
+import { avvisaIl } from "./scadenze";
 
 const alle = (d: string, ora: number) => new Date(`${d}T${String(ora).padStart(2, "0")}:00:00`).getTime();
 
 /** «prima» giorni prima di un giorno di cucina: comprare gli ingredienti (0 = spento). */
-export function promemoria(piano: Piano, giorni: string[], ora: number, adesso: number, sera = true, prima = 0, freezer: { nome: string; il: string }[] = []): string {
+export function promemoria(piano: Piano, giorni: string[], ora: number, adesso: number, sera = true, prima = 0, freezer: { nome: string; il: string }[] = [], scadono: { nome: string; il: string }[] = []): string {
   const righe: string[] = [];
   const cucine = new Set(Object.values(piano).flatMap((m) => [m.pranzo?.pronto?.il, m.cena?.pronto?.il]));
   if (prima > 0) for (const il of [...cucine].sort()) {
@@ -31,5 +32,13 @@ export function promemoria(piano: Piano, giorni: string[], ora: number, adesso: 
     if (quando > adesso && quando - adesso < 15 * 86400000) vecchi.set(quando, [...(vecchi.get(quando) || []), x.nome]);
   }
   for (const [quando, nomi] of [...vecchi].sort((a, b) => a[0] - b[0])) righe.push(`${quando}\t${("Nel freezer da " + PRESTO + " giorni: " + nomi.join(", ")).slice(0, 170)}. Da mangiare presto.`);
-  return righe.join("\n");
+  // scadenze in frigo: il giorno prima, un avviso per giorno
+  const domani = new Map<number, string[]>();
+  for (const x of scadono) {
+    const quando = alle(avvisaIl(x.il), ora);
+    if (quando > adesso) domani.set(quando, [...(domani.get(quando) || []), x.nome]);
+  }
+  for (const [quando, nomi] of domani) righe.push(`${quando}\t${("Domani scade: " + nomi.join(", ")).slice(0, 180)}. Usalo stasera.`);
+  // il telefono ne tiene 14: prima i piu' vicini
+  return righe.sort((a, b) => parseInt(a) - parseInt(b)).slice(0, 14).join("\n");
 }

@@ -7,6 +7,7 @@ import { tempi, restano, passiCucina, serveDopo, quantoManca, nominato, aVoce } 
 import { metti, mangia, togli, daGiorni, porzioni } from "../src/freezer";
 import { cosaCucino, scelte, nomeBase } from "../src/dispensa";
 import { comando } from "../src/comandi";
+import { aggiungi, giorniA, inOrdine, urgenti, quando, corrispondenti } from "../src/scadenze";
 import FOTO from "../src/foto.json";
 
 export default function (ok: (c: unknown, n: string) => void) {
@@ -183,4 +184,19 @@ export default function (ok: (c: unknown, n: string) => void) {
   const mai = RICETTE.flatMap((r) => r.ing.filter((x) => !r.passi.some((p) => nominato(x.n, x.r, p))).map((x) => r.id + ":" + x.n));
   if (mai.length) console.log("ingredienti mai riconosciuti nei passi (" + mai.length + "): " + mai.join(", "));
   ok(quantoManca([{ id: 1, nome: "riso", fine: 200_000 }], 0) === "Mancano 3 minuti e 20 secondi per riso." && quantoManca([{ id: 1, nome: "riso", fine: 0 }], 5) === "Il timer di riso è finito." && aVoce("Riso, 80 g") === "Riso, 80 grammi", "cucina: quanto manca");
+
+  // scadenze in frigo
+  let fr = aggiungi(aggiungi([], "  Mozzarella\tdi bufala ", "2026-12-26"), "Latte", "2026-12-25");
+  ok(fr.length === 2 && fr[0].nome === "Mozzarella di bufala" && fr[0].k !== fr[1].k && inOrdine(fr)[0].nome === "Latte", "scadenze: nome ripulito e ordine");
+  ok(aggiungi(fr, "  ", "2026-12-25") === fr && aggiungi(fr, "Uova", "") === fr && aggiungi(fr, "Uova", "2026-13-40") === fr, "scadenze: dati non validi scartati");
+  ok(giorniA("2026-12-26", "2026-12-24") === 2 && urgenti(fr, "2026-12-24").length === 2 && urgenti(fr, "2026-12-20").length === 0, "scadenze: quelle vicine");
+  ok(quando("2026-12-24", "2026-12-24") === "Scade oggi" && quando("2026-12-25", "2026-12-24") === "Scade domani" && quando("2026-12-23", "2026-12-24") === "Scaduto ieri" && quando("2026-12-30", "2026-12-24") === "Scade tra 6 giorni", "scadenze: testo");
+  ok(corrispondenti(fr, ["Mozzarella", "Uova", "Pasta"]).join() === "Mozzarella", "scadenze: ingredienti corrispondenti");
+  const ad = new Date("2026-12-24T10:00:00").getTime(), alle20 = new Date("2026-12-24T20:00:00").getTime();
+  ok(promemoria({}, [], 20, ad, false, 0, [], fr) === `${alle20}\tDomani scade: Latte. Usalo stasera.\n${alle20 + 86400000}\tDomani scade: Mozzarella di bufala. Usalo stasera.`, "scadenze: avviso il giorno prima");
+  let tanti: ReturnType<typeof aggiungi> = [];
+  for (let k = 30; k >= 1; k--) tanti = aggiungi(tanti, "cosa" + k, piu("2026-12-24", k));
+  const tl = promemoria({}, [], 20, ad, false, 0, [], tanti).split("\n");
+  ok(tl.length === 14 && tl[0].includes("cosa1.") && tl.every((r, i) => !i || parseInt(r) > parseInt(tl[i - 1])), "scadenze: i 14 avvisi piu' vicini");
+  ok(promemoria({}, [], 20, ad, false, 0, [], [{ nome: "x", il: "2026-12-24" }]) === "", "scadenze: niente avvisi passati");
 }

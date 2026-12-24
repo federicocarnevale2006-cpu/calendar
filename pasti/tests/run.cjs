@@ -227,8 +227,27 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   ok((await testo()).includes("Ancora niente"), "tolto dal freezer");
   await pg.locator("nav").getByText("Settimana").click();
   ok((await testo()).includes("Nel freezer"), "freezer dalla Settimana");
+  // scadenze in frigo
+  await pg.locator("nav").getByText("Oggi").click();
+  await pg.getByRole("button", { name: /Scadenze in frigo/ }).click();
+  await pg.getByLabel("Cosa", { exact: true }).fill("Mozzarella");
+  await pg.getByRole("button", { name: "Domani", exact: true }).click();
+  await pg.getByRole("button", { name: "Aggiungi" }).click();
+  ok((await testo()).includes("Scade domani") && (await pg.locator(".scadenza.urgente").count()) === 1, "aggiunta la scadenza");
+  await pg.screenshot({ path: path.join(os.tmpdir(), "p-scadenze.png") });
+  await pg.getByRole("button", { name: /Cosa cucino con quello che scade/ }).click();
+  ok((await testo()).includes("Cucina con quello che ho") && (await pg.locator("main .riga").count()) > 0, "ricette con quello che scade");
+  await pg.goBack();
+  await pg.goBack();
+  await pg.locator(".idea.scadono").waitFor({ timeout: 5000 }).catch(() => {});
+  ok((await pg.locator(".idea.scadono").innerText()).includes("Mozzarella: scade domani"), "in Oggi si vede cosa scade");
+  await pg.locator(".idea.scadono").click();
+  await pg.getByRole("button", { name: "Finito: Mozzarella" }).click();
+  ok((await testo()).includes("Ancora niente"), "scadenza tolta");
+  await pg.goBack();
   // promemoria: spenti di base, poi accesi
-  ok((await pg.evaluate(() => window.tel.avvisi.every((e) => e === ""))), "promemoria spenti di base");
+  ok(await pg.evaluate(() => window.tel.avvisi.some((e) => e.includes("Domani scade: Mozzarella"))), "scadenza: avviso programmato");
+  ok((await pg.evaluate(() => window.tel.avvisi.at(-1) === "" && window.tel.avvisi.every((e) => !e.includes("Domani mangi al lavoro")))), "promemoria spenti di base");
   await pg.locator("nav").getByText("Oggi").click();
   await pg.getByRole("button", { name: "Opzioni" }).click();
   await pg.getByRole("button", { name: "Attiva i promemoria" }).click();

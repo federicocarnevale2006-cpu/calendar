@@ -48,3 +48,7 @@ textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px;border-radiu
 .timer.finito{background:#a3360f}
 .ghiaccio .filtri{margin-top:8px}.chip button{min-height:44px}
 .ascolto{background:#dcebe2;border-radius:12px;padding:10px 12px;margin:0}
+.scade{display:flex;flex-direction:column;gap:10px}.scade input[type=text],.scade input[type=date]{min-height:48px;font-size:17px;border:1px solid #c6d5cc;border-radius:12px;padding:0 12px;background:#fff;color:inherit}
+.scadenza{display:flex;align-items:center;gap:10px}.scadenza span b,.scadenza span small{display:block}.scadenza button{min-height:44px;border:1px solid #1e6b47;border-radius:12px;padding:0 14px}
+.scadenza.urgente{border-left:5px solid #a3360f}.idea.scadono{border:2px solid #a3360f}
+.riga-scelta{display:flex;gap:10px;align-items:center;min-height:48px}
