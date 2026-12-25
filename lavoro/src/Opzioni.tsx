@@ -6,7 +6,7 @@ import { Anagrafica } from "./busta";
 import * as T from "./telefono";
 import { MIN_PASSWORD, cifra, decifra } from "./copia";
 import { CartaNuvola } from "./Nuvola";
-import { agg, rimandato, controllaAggiornamento, TESTO } from "./aggiorna";
+import { agg, rimandato, controllaAggiornamento, testoStato } from "./aggiorna";
 import { Riquadro, n, useIndietro } from "./ui";
 
 export type Sezione = "" | "calendario" | "paga" | "dati" | "notifiche" | "copie" | "aggiornamenti";
@@ -117,7 +117,7 @@ export function Opzioni({ sezione, apri, chiudi, mese, avviso, copia, lascia }: 
     </>}
     {sezione === "copie" && <><CartaNuvola /><Copia file={copia} lascia={lascia} /></>}
     {sezione === "aggiornamenti" && <section class="carta">
-      {TESTO[agg.value.stato] && <p>{TESTO[agg.value.stato]}</p>}
+      {testoStato() && <p>{testoStato()}</p>}
       <button class="pieno" onClick={() => { rimandato.value = false; controllaAggiornamento(true); }}>Controlla ora</button>
     </section>}
   </>;

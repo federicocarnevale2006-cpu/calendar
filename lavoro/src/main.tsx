@@ -9,7 +9,7 @@ import * as T from "./telefono";
 import { prossimiAvvisi } from "./conferme";
 import { controlla, esito } from "./controllo";
 import { copiaAutomatica } from "./nuvola";
-import { agg, rimandato, controllaAggiornamento, installa, TESTO } from "./aggiorna";
+import { agg, rimandato, controllaAggiornamento, installa, testoStato } from "./aggiorna";
 import { Oggi, Vai } from "./Oggi";
 import { Turni } from "./Turni";
 import { Soldi, Parte } from "./Soldi";
@@ -96,7 +96,7 @@ function App() {
         : <Opzioni sezione={sezione} apri={(s) => { setSezione(s); scrollTo(0, 0); }} chiudi={() => apri("oggi")} mese={mese} avviso={avviso} copia={copia} lascia={() => setCopia(null)} />}
     </main>
     {agg.value.nuova > 0 && !rimandato.value && <div class="velo centro"><div class="conferma" role="dialog" aria-label="Nuovo aggiornamento">
-      <h2>Nuovo aggiornamento</h2><p>È disponibile la versione 1.0.{agg.value.nuova}.</p><p class="nota">{TESTO[agg.value.stato]}</p>
+      <h2>Nuovo aggiornamento</h2><p>È disponibile la versione 1.0.{agg.value.nuova}.</p><p class="nota" role="status">{testoStato()}</p>
       <button class="pieno" disabled={agg.value.stato === "scarico"} onClick={installa}>Scarica aggiornamento</button>
       <button onClick={() => { rimandato.value = true; }}>Più tardi</button>
     </div></div>}

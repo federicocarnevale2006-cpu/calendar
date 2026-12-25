@@ -69,6 +69,9 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   ok(await pg.evaluate(() => window.controlli) === 1, "controlla gli aggiornamenti all'apertura");
   await tab("Soldi");
   await pg.evaluate(() => window.__aggiorna("nuova", 9));
+  await pg.evaluate(() => { window.__aggiorna("scarico", 9); window.__scaricato(40); });
+  ok((await pg.getByRole("dialog").innerText()).includes("Scaricamento 40%"), "si vede a che punto e' lo scaricamento");
+  await pg.evaluate(() => window.__aggiorna("nuova", 9));
   await pg.getByRole("dialog", { name: "Nuovo aggiornamento" }).getByText("1.0.9").waitFor();
   await pg.getByRole("button", { name: "Scarica aggiornamento" }).click();
   ok(await pg.evaluate(() => window.installato === true), "il tasto scarica l'aggiornamento");

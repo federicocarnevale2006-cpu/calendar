@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.net.Uri;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
@@ -29,6 +30,7 @@ import java.util.concurrent.Executors;
  */
 public final class Aggiornamento {
     private static final long MAX_BYTES = 40L * 1024 * 1024;
+    private static final long MAX_ATTESA = 3L * 60 * 1000;              // oltre, si smette e si puo' riprovare
     private final Activity app;
     private final WebView web;
     private final ExecutorService coda = Executors.newSingleThreadExecutor();
@@ -40,6 +42,10 @@ public final class Aggiornamento {
     /** Dice alle pagine a che punto siamo. `stato` e' sempre una parola scritta qui. */
     private void avvisa(String stato, int build) {
         app.runOnUiThread(() -> web.evaluateJavascript("window.__aggiorna&&window.__aggiorna('" + stato + "'," + build + ")", null));
+    }
+
+    private void avanzamento(int percento) {
+        app.runOnUiThread(() -> web.evaluateJavascript("window.__scaricato&&window.__scaricato(" + percento + ")", null));
     }
 
     private long miaVersione() throws Exception {
@@ -113,7 +119,16 @@ public final class Aggiornamento {
         MessageDigest md = MessageDigest.getInstance("SHA-256");
         HttpURLConnection c = apri(Controlli.apkUrl(v.build));
         try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(apk)) {
-            copia(in, out, md, MAX_BYTES);
+            long totale = c.getContentLengthLong(), fatti = 0, inizio = SystemClock.elapsedRealtime();
+            byte[] buf = new byte[65536]; int n, detto = -1;
+            while ((n = in.read(buf)) > 0) {
+                if ((fatti += n) > MAX_BYTES) throw new SecurityException("troppo grande");
+                if (SystemClock.elapsedRealtime() - inizio > MAX_ATTESA) throw new Exception("troppo lento");
+                md.update(buf, 0, n);
+                out.write(buf, 0, n);
+                int percento = totale > 0 ? (int) Math.min(100, fatti * 100 / totale) : -1;
+                if (percento >= detto + 5 || (percento == 100 && detto < 100)) { detto = percento; avanzamento(percento); }
+            }
         } finally { c.disconnect(); }
         PackageInfo p = app.getPackageManager().getPackageArchiveInfo(apk.getPath(), 0);
         if (!Controlli.hex(md).equals(v.sha) || p == null || !app.getPackageName().equals(p.packageName)

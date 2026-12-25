@@ -4,10 +4,13 @@ import { signal } from "@preact/signals";
 export type Stato = "" | "nuova" | "scarico" | "permesso" | "aperto" | "aggiornata" | "senzarete" | "rifiutato" | "errore";
 export const agg = signal<{ stato: Stato; build: number; nuova: number }>({ stato: "", build: 0, nuova: 0 });
 export const rimandato = signal(false);
+export const percento = signal(0);
 
 interface Ponte { controlla(): void; installa(): void }
-const w = window as unknown as { Aggiorna?: Ponte; __aggiorna?: (s: Stato, b: number) => void };
+const w = window as unknown as { Aggiorna?: Ponte; __aggiorna?: (s: Stato, b: number) => void; __scaricato?: (p: number) => void };
+w.__scaricato = (p) => { percento.value = p; };
 w.__aggiorna = (stato, build) => {
+  if (stato === "scarico") percento.value = 0;
   // «nuova» resta segnata anche se poi qualcosa va storto, cosi' si puo' riprovare
   const nuova = stato === "aggiornata" ? 0 : build || agg.value.nuova;
   agg.value = { stato, build, nuova };
@@ -27,3 +30,4 @@ export const TESTO: Record<Stato, string> = {
   senzarete: "Non riesco a controllare: riprova con la rete.", rifiutato: "Il file non ha superato i controlli: NON installato.",
   errore: "Scaricamento non riuscito: riprova.",
 };
+export const testoStato = () => agg.value.stato === "scarico" && percento.value > 0 ? `Scaricamento ${percento.value}%…` : TESTO[agg.value.stato];
