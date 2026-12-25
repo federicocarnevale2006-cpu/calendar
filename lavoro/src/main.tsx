@@ -66,13 +66,15 @@ function Ore({ mese, cambia, opzioni }: { mese: string; cambia: (m: string) => v
       <span>Stima netta del mese</span>
       <strong>{S.paga.value.oraria ? "circa " + euro(s.netto) : "—"}</strong>
       <small>{S.paga.value.oraria ? `lordo circa ${euro(s.lordo)} · tredicesima esclusa` : "Aggiungi una busta paga per la stima"}</small>
-      <div class="numeri"><div><b>{n(t.lavorate)}</b>ore totali</div><div><b>{n(t.ord)}</b>ordinarie</div><div><b>{n(t.str + t.fest)}</b>straordinari</div></div>
+      {t.lavorate > 0 && <div class="misura" aria-hidden="true"><i style={{ flexGrow: t.ord }} /><i class="piu" style={{ flexGrow: t.str + t.fest }} /></div>}
+      <div class="numeri"><div><b>{n(t.lavorate)}</b>ore totali</div><div class="ord"><b>{n(t.ord)}</b>ordinarie</div><div class="piu"><b>{n(t.str + t.fest)}</b>straordinari</div></div>
       {(t.ass > 0 || t.mal > 0) && <small>Assenze {n(t.ass)} h · Malattia {n(t.mal)} h</small>}
     </section>
     {t.ignoti > 0 && <p class="nota">{t.ignoti} giorni senza turno: toccali per scriverli.</p>}
     <div class="elenco">{giorni.map((g) => { const d = new Date(g.day + "T12:00:00"), h = g.ord + g.str + g.fest; return (
-      <button class={"riga " + g.tipo + (g.day === oggi ? " oggi" : "")} onClick={() => setApri(g.day)}>
+      <button class={"riga " + g.tipo + (g.str + g.fest ? " piu" : "") + (g.day === oggi ? " oggi" : "")} onClick={() => setApri(g.day)}>
         <span class={"data" + (g.festivo ? " festa" : "")}><b>{d.getDate()}</b>{SETTIMANA[d.getDay()]}</span>
+        <i class="barra" aria-hidden="true" />
         <span class="cosa">{g.fasce.length ? testoFasce(g.fasce) : NOME[g.tipo]}{g.corretto && <small>corretto da te</small>}</span>
         <span class="h">{h ? n(h) + " h" : g.ass ? n(g.ass) + " h ass." : g.mal ? n(g.mal) + " h mal." : ""}</span>
       </button>); })}</div>
@@ -145,7 +147,7 @@ function Opzioni({ mese, avviso }: { mese: string; avviso: string }) {
   };
   return <>
     <section class="carta"><span class="eti">Calendario</span>
-      {S.chiave.value ? <><p>Collegato: legge solo giorni e orari.</p><button onClick={() => { S.chiave.value = ""; }}>Scollega</button></>
+      {S.chiave.value ? <><p>Collegato: legge solo giorni, orari e motivo delle assenze.</p><button onClick={() => { S.chiave.value = ""; }}>Scollega</button></>
         : <><p>Nel Calendario: Impostazioni → Dispositivi collegati → «Collega app Pasti», poi incolla qui il codice.</p>
           <input type="password" placeholder="Incolla il codice" value={codice} onInput={(e) => setCodice((e.target as HTMLInputElement).value)} />
           <button class="pieno" onClick={() => void collega()}>Collega</button></>}
@@ -209,12 +211,11 @@ function App() {
     T.quandoSalvato(setSalvato);
     T.impostaPromemoria(S.promemoria.value);
     if (S.promemoria.value && !T.notificheOk()) T.chiediNotifiche();
-    const scuro = matchMedia("(prefers-color-scheme: dark)"), barre = () => T.temaBarre(scuro.matches);
-    barre(); scuro.addEventListener("change", barre);
+    T.temaBarre(true);                                                  // l'app e' solo in stile «notte"
     const torna = () => { if (!document.hidden) { setNascosto((x) => x + 1); controllaAggiornamento(); } };
     document.addEventListener("visibilitychange", torna);
     const ogni = setInterval(() => { if (!document.hidden) controllaAggiornamento(); }, 60000);
-    return () => { document.removeEventListener("visibilitychange", torna); scuro.removeEventListener("change", barre); clearInterval(ogni); };
+    return () => { document.removeEventListener("visibilitychange", torna); clearInterval(ogni); };
   }, []);
   useEffect(() => { if (nascosto) void S.leggiTurni(mese); }, [nascosto]);
   return <>
