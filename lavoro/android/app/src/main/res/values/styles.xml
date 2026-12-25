@@ -7,5 +7,5 @@
         <item name="android:windowLightNavigationBar" tools:targetApi="27" xmlns:tools="http://schemas.android.com/tools">false</item>
     </style>
     <color name="sfondo">#0B1020</color>
-    <color name="icona">#10261D</color>
+    <color name="icona">#141E45</color>
 </resources>
