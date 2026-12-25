@@ -5,6 +5,7 @@ import type { Anagrafica, Busta } from "./busta";
 
 export const SUPABASE_URL = "https://ittsmkvywqnoqyugfckh.supabase.co";
 export const SUPABASE_KEY = "sb_publishable_XGU1Aw_MuNkJV67cp1wLoQ_FATnQfLJ";      // chiave pubblica, fatta per stare nelle app
+const ASSENZE = ["malattia", "sciopero", "ferie", "permesso"];
 export const CHIAVE_OK = /^tl_[0-9a-f]{48}$/;
 
 function salvato<T>(nome: string, vuoto: T) {
@@ -16,6 +17,7 @@ function salvato<T>(nome: string, vuoto: T) {
 export const errore = signal("");
 export const chiave = salvato<string>("chiave", "");
 export const turni = salvato<Record<string, string[]>>("turni", {});
+export const motivi = salvato<Record<string, string>>("motivi", {});           // malattia, sciopero... scritti nella mail
 export const correzioni = salvato<Record<string, Correzione>>("correzioni", {});
 export const paga = salvato<Paga>("paga", PAGA_INIZIALE);
 export const oreGiorno = salvato<number>("ore-giorno", 4);
@@ -25,7 +27,7 @@ export const modulo = salvato<string>("modulo", "");
 export const promemoria = salvato<boolean>("promemoria", true);
 export const aggiornato = salvato<number>("aggiornato", 0);
 
-export const giorniMese = (mese: string): Giorno[] => giorniDi(mese).map((d) => giorno(d, turni.value[d], correzioni.value[d], { oreGiorno: oreGiorno.value }));
+export const giorniMese = (mese: string): Giorno[] => giorniDi(mese).map((d) => giorno(d, turni.value[d], correzioni.value[d], { oreGiorno: oreGiorno.value }, motivi.value[d]));
 
 /** Legge un mese di turni. I giorni che il server non ha restano come erano. */
 export async function leggiTurni(mese: string): Promise<void> {
@@ -33,14 +35,20 @@ export async function leggiTurni(mese: string): Promise<void> {
   if (!k) return;
   try {
     const g = giorniDi(mese);
-    const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/meal_shifts`, {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/work_days`, {
       method: "POST", headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ p_key: k, p_from: g[0], p_to: g[g.length - 1] }),
     });
     if (!r.ok) { errore.value = r.status === 400 ? "Il codice non è più valido: creane uno nuovo nel Calendario." : "Turni non letti, riprovo più tardi."; return; }
-    const righe = (await r.json()) as { day: string; slots: string[] | null }[];
+    const righe = (await r.json()) as { day: string; slots: string[] | null; kind?: string | null }[];
     if (chiave.value !== k) return;                                                   // scollegato nel frattempo
     const t = { ...turni.value };
-    for (const x of righe) if (/^\d{4}-\d\d-\d\d$/.test(x.day) && Array.isArray(x.slots)) t[x.day] = x.slots.map(String);
+    const m = { ...motivi.value };
+    for (const x of righe) {
+      if (!/^\d{4}-\d\d-\d\d$/.test(x.day) || !Array.isArray(x.slots)) continue;
+      t[x.day] = x.slots.map(String);
+      if (x.kind && ASSENZE.includes(x.kind)) m[x.day] = x.kind; else delete m[x.day];
+    }
+    motivi.value = m;
     turni.value = t;
     aggiornato.value = Date.now();
     errore.value = "";

@@ -43,9 +43,9 @@ export function unisci(fasce: string[]): [number, number][] {
 }
 export const oreDi = (t: [number, number][]) => Math.round(t.reduce((s, [a, b]) => s + b - a, 0) / 60 * 100) / 100;
 
-/** `turno` e' quello arrivato dal Calendario (undefined = non ancora arrivato, [] = riposo); la correzione vince sempre. */
-export function giorno(day: string, turno: string[] | undefined, corr: Correzione | undefined, regole: Regole): Giorno {
-  const tipo: Giorno["tipo"] = corr ? corr.tipo : turno === undefined ? "ignoto" : turno.length ? "lavoro" : "riposo";
+/** `motivo`: assenza scritta nella mail. `turno` e' quello arrivato dal Calendario (undefined = non ancora arrivato, [] = riposo); la correzione vince sempre. */
+export function giorno(day: string, turno: string[] | undefined, corr: Correzione | undefined, regole: Regole, motivo?: string): Giorno {
+  const tipo: Giorno["tipo"] = corr ? corr.tipo : motivo ? motivo as Tipo : turno === undefined ? "ignoto" : turno.length ? "lavoro" : "riposo";
   const lavorato = tipo === "lavoro" || tipo === "extra";
   const fasce = lavorato ? unisci(corr ? corr.fasce : turno ?? []) : [];
   const festivo = corr?.festivo ?? (domenica(day) || festaNazionale(day));

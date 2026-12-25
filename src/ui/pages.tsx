@@ -248,7 +248,7 @@ export function ShiftsPage() {
           <li>Lo script gira <b>solo nel tuo account Google</b>: nessun altro legge la tua posta.</li>
           <li>Ha il permesso di Gmail in <b>sola lettura</b> e cerca solo le mail del mittente dei turni: non può scrivere, inviare o cancellare mail.</li>
           <li>L'indirizzo dei turni è salvato <b>solo nel tuo account</b>, non nel codice dell'app (che è pubblico).</li>
-          <li>Al calendario arrivano <b>solo date, riposi e orari di lavoro</b>: niente testo, oggetto, nomi o sede della mail.</li>
+          <li>Al calendario arrivano <b>solo date, riposi, orari di lavoro e il motivo delle assenze</b> (malattia, sciopero, ferie, permesso): niente testo, oggetto, nomi o sede della mail.</li>
           <li>La chiave dello script può <b>solo importare i turni</b>: non legge e non modifica gli altri eventi.</li>
           <li>Il calendario sta sul tuo spazio Supabase in Europa (Francoforte), con connessione cifrata, visibile solo dal tuo account.</li>
         </ul>
@@ -267,7 +267,7 @@ export function ShiftsPage() {
           <li>Nel registro compare «Fatto»: da ora le mail dei turni vengono controllate <b>ogni 10 minuti</b>.</li>
         </ol>
         {script && <textarea class="inp code" readOnly rows={5} value={script} onFocus={(e) => (e.target as HTMLTextAreaElement).select()} />}
-        <div class="note">Se cambi il promemoria, copia di nuovo lo script e sostituiscilo nel progetto. Hai lo script di prima del 25/12? Sostituiscilo: non toglieva le ore di permesso dal turno.</div>
+        <div class="note">Se cambi il promemoria, copia di nuovo lo script e sostituiscilo nel progetto. Hai lo script di prima del 25/12? Sostituiscilo: non leggeva permessi, malattia e sciopero.</div>
       </div>
       {err && <div class="note" style={{ color: "var(--danger)" }}>{err}</div>}
     </Page>

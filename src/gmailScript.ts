@@ -10,7 +10,7 @@ const TEMPLATE = String.raw`// Calendario · turni dalla mail (versione con Gmai
 // Ogni 10 minuti cerca le mail dei turni e mette nel calendario i giorni di riposo, con un promemoria.
 // Privacy: lo script gira solo nel tuo account Google. Legge solo le mail del mittente dei turni (permesso di sola
 // lettura: non puo' scrivere, inviare o cancellare mail) e al calendario manda SOLO le date, i riposi e gli orari di
-// lavoro: niente testo della mail, oggetto, nomi o sede.
+// lavoro (e, per le assenze, il motivo: malattia, sciopero, ferie o permesso): niente testo della mail, oggetto, nomi o sede.
 // Per attivarlo: qui sopra scegli la funzione «installa» e premi ▶ Esegui (la prima volta Google chiede il permesso).
 
 const CHIAVE = "__CHIAVE__";
@@ -30,7 +30,7 @@ function installa() {
 
 function controllaTurni() {
   var props = PropertiesService.getScriptProperties();
-  var fatte = JSON.parse(props.getProperty("fatte4") || "[]");
+  var fatte = JSON.parse(props.getProperty("fatte5") || "[]");
   var elenco = Gmail.Users.Messages.list("me", { q: "from:" + MITTENTE + " newer_than:120d", maxResults: 40 });
   var msgs = (elenco.messages || [])
     .filter(function (m) { return fatte.indexOf(m.id) < 0; })
@@ -40,7 +40,7 @@ function controllaTurni() {
   msgs.every(function (m) {                                              // al primo errore si ferma: l'ordine conta
     if (intestazione(m, "From").toLowerCase().indexOf(MITTENTE.toLowerCase()) < 0) { fatte.push(m.id); return true; }
     var corpo = testoMail(m.payload);
-    var giorni = leggiTurni(corpo.html, corpo.text).map(function (g) { return { date: g.date, rest: g.rest, slots: g.slots }; });
+    var giorni = leggiTurni(corpo.html, corpo.text).map(function (g) { return { date: g.date, rest: g.rest, slots: g.slots, kind: g.kind }; });
     if (!giorni.length) { fatte.push(m.id); return true; }                 // mail senza la tabella dei turni
     var r = UrlFetchApp.fetch(SERVER, {
       method: "post", contentType: "application/json", headers: { apikey: APIKEY }, muteHttpExceptions: true,
@@ -55,7 +55,7 @@ function controllaTurni() {
     n++;
     return true;
   });
-  props.setProperty("fatte4", JSON.stringify(fatte.slice(-300)));
+  props.setProperty("fatte5", JSON.stringify(fatte.slice(-300)));
   return n;
 }
 
@@ -124,15 +124,20 @@ function righe(t) {
     var orario = seg.match(/(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})/);
     var ir = seg.search(/riposo/i);
     var riposo = ir >= 0 && (!orario || ir < orario.index);             // «Riposo» al posto dell'orario del turno
-    if (!riposo && !orario && !permessi.length) continue;                                   // non e' una riga dei turni (es. data della mail)
+    // assenza scritta al posto dell'orario («MALATTIA», «SCIOPERO», «FERIE», «PERMESSO»)
+    var am = /\b(malattia|sciopero|ferie|permesso)\b/i.exec(seg);
+    var assenza = !riposo && am && (!orario || am.index < orario.index) ? am[1].toLowerCase() : "";
+    if (!riposo && !orario && !permessi.length && !assenza) continue;                                   // non e' una riga dei turni (es. data della mail)
     var data = p.y + "-" + (p.mo < 10 ? "0" : "") + p.mo + "-" + (p.d < 10 ? "0" : "") + p.d;
     if (visti[data]) continue;
     visti[data] = 1;
-    var turno = riposo ? [] : fasce(seg);
+    var turno = riposo || assenza ? [] : fasce(seg);
     var voce = { date: data, rest: riposo, slots: senza(turno, permessi) };
+    if (assenza) voce.kind = assenza;
+    else if (!riposo && permessi.length && !voce.slots.length) voce.kind = "permesso";
     // orario che non si capisce: non mandarlo, altrimenti il giorno sembrerebbe libero
     // (se invece il permesso copre tutto il turno, l'elenco vuoto e' giusto)
-    if (!riposo && !turno.length && (orario || !permessi.length)) delete voce.slots;
+    if (!riposo && !assenza && !turno.length && (orario || !permessi.length)) delete voce.slots;
     out.push(voce);
   }
   return out;

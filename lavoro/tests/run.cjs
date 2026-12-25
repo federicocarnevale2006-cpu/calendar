@@ -30,10 +30,10 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   await ctx.route("**/*", (route) => {
     const u = route.request().url();
     if (u.startsWith("http://localhost:8796/")) return route.continue();
-    if (u !== SUPA + "/rest/v1/rpc/meal_shifts") { fuori.push(u); return route.abort(); }
+    if (u !== SUPA + "/rest/v1/rpc/work_days") { fuori.push(u); return route.abort(); }
     if (route.request().method() === "POST") richieste.push(JSON.parse(route.request().postData()));
     return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" },
-      json: [{ day: "2026-03-03", slots: ["09:30-13:30", "14:00-18:00"] }, { day: "2026-03-04", slots: [] }] });
+      json: [{ day: "2026-03-03", slots: ["09:30-13:30", "14:00-18:00"] }, { day: "2026-03-04", slots: [] }, { day: "2026-03-05", slots: [], kind: "malattia" }] });
   });
   await ctx.addInitScript(() => {
     window.Aggiorna = { controlla: () => { window.controlli = (window.controlli || 0) + 1; }, installa: () => { window.installato = true; } };
@@ -74,6 +74,7 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   ok((await testo()).match(/8\s*\n?\s*ore totali/), "ore totali dal turno");
   ok(richieste.every((r) => r.p_key === chiave && Object.keys(r).length === 3), "al server vanno solo chiave e date");
 
+  ok((await pg.locator(".riga").nth(4).innerText()).includes("Malattia"), "malattia letta dalla mail");
   // correzione di un giorno: tolgo lo straordinario
   await pg.locator(".riga").nth(2).click();
   await pg.locator(".ore4 input").nth(2).fill(""); await pg.locator(".ore4 input").nth(3).fill("");

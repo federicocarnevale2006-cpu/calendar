@@ -34,6 +34,9 @@ export default function (ok: (c: boolean, n: string) => void) {
   ok(g("2026-03-03", undefined, { tipo: "malattia", fasce: [] }).mal === 4 && g("2026-03-01", undefined, { tipo: "malattia", fasce: [] }).mal === 0, "malattia, non di domenica");
   ok(g("2026-03-03", undefined, { tipo: "ferie", fasce: [] }).ferie === 4 && g("2026-03-01", undefined, { tipo: "ferie", fasce: [] }).ferie === 0, "ferie, non nei festivi");
   ok(g("2026-03-03").tipo === "ignoto" && g("2026-03-03", []).tipo === "riposo", "non arrivato e riposo sono diversi");
+  const m = (day: string, motivo: string) => giorno(day, [], undefined, r, motivo);
+  ok(m("2026-03-03", "malattia").mal === 4 && m("2026-03-03", "sciopero").ass === 4 && m("2026-03-03", "permesso").permesso === 4, "assenze dalla mail");
+  ok(giorno("2026-03-03", [], { tipo: "lavoro", fasce: ["09:00-13:00"] }, r, "malattia").ord === 4, "la correzione vince sul motivo");
   ok(unisci(["08:00-12:00", "12:00-14:00", "boh"]).length === 1 && unisci(["20:00-24:00"])[0][1] === 1440, "fasce attaccate e mezzanotte");
   ok(festaNazionale("2026-04-05") && festaNazionale("2026-04-06") && festaNazionale("2026-10-04") && !festaNazionale("2025-10-04") && !festaNazionale("2026-03-03"), "feste");
   ok(giorniDi("2026-02").length === 28 && spostaMese("2026-12", 1) === "2027-01", "mesi");
