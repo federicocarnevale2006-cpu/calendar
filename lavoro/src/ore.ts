@@ -90,6 +90,18 @@ export function netto(lordo: number, giorni: number): number {
   return Math.round((imp - Math.max(0, imp * 0.23 - 1955 * giorni / 365) + imp * 0.053) * 100) / 100;
 }
 
+/** Ore di malattia «pagate», come nelle buste di luglio e agosto 2026: i primi 3 giorni di ogni malattia pieni, poi circa il 74,5%
+ *  (INPS più integrazione). La malattia è segnata 6 giorni a settimana, la paga ne conta 5. È un'approssimazione. */
+export function orePagateMalattia(g: Giorno[]): number {
+  let giorno = 0, ore = 0;                                              // giorno = da quanti giorni di calendario dura
+  for (const x of g) {
+    if (x.tipo === "malattia") { giorno++; ore += x.mal * (giorno <= 3 ? 1 : 0.745); }
+    else if (giorno && domenica(x.day)) giorno++;                        // la domenica in mezzo non la interrompe
+    else giorno = 0;
+  }
+  return Math.round(ore * 5 / 6 * 100) / 100;
+}
+
 /** Stima: ore per paga oraria con le maggiorazioni. Niente tredicesima. */
 export function stima(g: Giorno[], p: Paga, piu = { str: 0, fest: 0 }): { lordo: number; netto: number } {
   const t = totali(g);
@@ -100,7 +112,7 @@ export function stima(g: Giorno[], p: Paga, piu = { str: 0, fest: 0 }): { lordo:
   const s1 = Math.min(t.str, p.soglia), s2 = Math.max(0, t.str - p.soglia);
   // il 4 novembre (festa soppressa) viene pagato a novembre come una festa
   const quattro = g.length && g[0].day.slice(5, 7) === "11" ? 1 : 0;
-  const ore = t.ord + t.ferie + t.permesso + t.mal + (feste + quattro) * settimana / 6
+  const ore = t.ord + t.ferie + t.permesso + orePagateMalattia(g) + (feste + quattro) * settimana / 6
     + s1 * (1 + p.perc1 / 100) + s2 * (1 + p.perc2 / 100) + t.fest * (1 + p.percFest / 100) + t.maggiorate * p.percDomenica / 100 + t.notte * p.percNotte / 100;
   const lordo = Math.round((ore * p.oraria + (p.oraria ? p.fisso : 0)) * 100) / 100;
   return { lordo, netto: netto(lordo, g.length) };

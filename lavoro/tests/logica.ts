@@ -1,5 +1,5 @@
 // Prove dei calcoli. Dati inventati.
-import { giorno, totali, stima, netto, unisci, festaNazionale, giorniDi, spostaMese, PAGA_INIZIALE, Correzione, inPiu } from "../src/ore";
+import { giorno, totali, stima, netto, unisci, festaNazionale, giorniDi, spostaMese, PAGA_INIZIALE, Correzione, inPiu, orePagateMalattia } from "../src/ore";
 import { domande, nonControllate, riepilogo } from "../src/anno";
 import { leggiBusta, maturato } from "../src/busta";
 import { controlla, esito } from "../src/controllo";
@@ -120,6 +120,12 @@ export default function (ok: (c: boolean, n: string) => void) {
   ok(male.find((x) => x.nome === "Ferie e permessi usati")!.testo === "In busta: 8 h di ferie. Nell'app: 4 h.", "dice che cosa hanno scalato");
   const vecchia = controlla({ mese: "2026-11", suppl: 4 }, [], giorniDi("2026-11").map((d) => giorno(d, undefined, undefined, { oreGiorno: 4 })), PAGA_INIZIALE);
   ok(vecchia.every((x) => x.stato === "boh") && vecchia.length === 2 && !esito(vecchia).testo.includes("Tutto"), "senza turni e con busta vecchia non dice che torna");
+
+  // malattia: 8 giorni di fila da lunedi' 6 luglio (domenica compresa) piu' un giorno solo il 20
+  const ml = giorniDi("2026-07").map((d) => giorno(d, undefined, (d >= "2026-07-06" && d <= "2026-07-13") || d === "2026-07-20" ? { tipo: "malattia", fasce: [] } : { tipo: "riposo", fasce: [] }, { oreGiorno: 4 }));
+  ok(orePagateMalattia(ml) === Math.round((12 + 16 * 0.745 + 4) * 5 / 6 * 100) / 100, "malattia: primi 3 giorni pieni, poi ridotta, su 5 giorni");
+  const paga = { ...PAGA_INIZIALE, oraria: 10, fisso: 0 };
+  ok(stima(ml, paga).lordo < stima(ml.map((x) => ({ ...x, tipo: "riposo" as const })), paga).lordo + 36 * 10, "la stima conta la malattia meno delle ore piene");
 
   ok(leggiBusta("una lettera qualsiasi") === null, "non e' una busta");
 }

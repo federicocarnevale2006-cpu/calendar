@@ -28,6 +28,7 @@ function QuestoMese({ mese, cambia }: { mese: string; cambia: (m: string) => voi
       {t.lavorate > 0 && <div class="misura" aria-hidden="true"><i style={{ flexGrow: t.ord }} /><i class="piu" style={{ flexGrow: t.str + t.fest }} /></div>}
       <div class="numeri"><div><b>{n(t.lavorate)}</b>ore totali</div><div class="ord"><b>{n(t.ord)}</b>ordinarie</div><div class="piu"><b>{n(t.str + t.fest)}</b>straordinari</div></div>
       {(t.ass > 0 || t.mal > 0) && <small>Assenze {n(t.ass)} h · Malattia {n(t.mal)} h</small>}
+      {t.mal > 0 && vero === undefined && <small>Malattia nella stima: primi 3 giorni pieni, poi circa 74%. È indicativa.</small>}
       {t.notte > 0 && <small>Notturne (dalle 22:00) {n(t.notte)} h · +{n(S.paga.value.percNotte)}%</small>}
     </section>
   </>;
