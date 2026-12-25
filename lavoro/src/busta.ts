@@ -21,7 +21,7 @@ export function leggiBusta(testo: string): { busta: Busta; anagrafica: Partial<A
   const retr = testo.match(new RegExp(`Retribuzione\\s+(${NUM})\\s+(${NUM})\\s+(${NUM})`));
   if (retr) { busta.oreOrd = num(retr[1]); busta.oraria = num(retr[2]); }
   let suppl = 0, trovato = false;
-  for (const x of testo.matchAll(new RegExp(`Lavoro (?:supplementare|straordinario)[^\\n]*?%\\s+(${NUM})`, "gi"))) { suppl += num(x[1]); trovato = true; }
+  for (const x of testo.matchAll(new RegExp(`(?:Lavoro (?:supplementare|straordinario)|\\bStraordinario)[^\\n]*?%\\s+(${NUM})`, "gi"))) { suppl += num(x[1]); trovato = true; }
   if (trovato) busta.suppl = Math.round(suppl * 1000) / 1000;
   const saldo = (voce: string) => primo(new RegExp(`${voce}\\s*:[^\\n]*?Saldo\\s+(${NUM})`, "i"));
   busta.ferie = saldo("FERIE"); busta.rol = saldo("R\\.O\\.L\\."); busta.exfest = saldo("ExFEST");
@@ -102,14 +102,16 @@ export function maturato(buste: Busta[], assunzione: string, oreGiorno: number) 
   let prossimo;
   if (oraria) {
     const mensile = oraria * oreGiorno * 260 / 12;
-    const minimo = mensile * 13 / 13.5 - mensile * 13 * 0.005;          // sola paga base, meno lo 0,5% di legge
-    const massimo = Math.max(minimo, lette.length ? lette.reduce((s, b) => s + b.tfr!, 0) / lette.length * 12 : 0);
-    const restano = 11 - fine % 12;                                     // mesi dopo l'ultima busta, nello stesso anno
-    const totale = (q: number) => tfr === undefined ? undefined : tondo(tfr + q * restano / 12 + q);
+    const quota = (lordo: number) => lordo / 13.5 - lordo * 0.005;      // TFR: un 13,5esimo meno lo 0,5% di legge
+    // il mese tipo e' la mediana delle buste senza tredicesima (che gonfia l'accantonamento)
+    const v = lette.filter((b) => !b.tredicesima).map((b) => b.tfr!).sort((x, y) => x - y);
+    const mese = v.length ? (v[(v.length - 1) >> 1] + v[v.length >> 1]) / 2 : quota(mensile);
+    const delAnno = mese * 12 + quota(mensile);                          // 12 mesi piu' la parte della tredicesima
+    const restano = 11 - fine % 12;                                      // mesi dopo l'ultima busta, nello stesso anno
     prossimo = {
       anno: anno + 1, tredicesima: tondo(mensile),
       tredicesimaNetta: tondo(mensile * (1 - 0.0934) * (1 - 0.23)),     // contributi 9,34% e Irpef 23%, senza detrazioni
-      tfr: [tondo(minimo), tondo(massimo)], totale: [totale(minimo), totale(massimo)],
+      tfr: tondo(delAnno), totale: tfr === undefined ? undefined : tondo(tfr + restano * mese + delAnno),
     };
   }
   return { prossimo, mese: ultima.mese, ferie: ultima.ferie, rol: ultima.rol, exfest: ultima.exfest, tfr, stimati, tredicesima, pagata };

@@ -1,5 +1,5 @@
 // Prove dei calcoli. Dati inventati.
-import { giorno, totali, stima, unisci, festaNazionale, giorniDi, spostaMese, PAGA_INIZIALE, Correzione } from "../src/ore";
+import { giorno, totali, stima, netto, unisci, festaNazionale, giorniDi, spostaMese, PAGA_INIZIALE, Correzione } from "../src/ore";
 import { leggiBusta, maturato } from "../src/busta";
 
 export const BUSTA_FINTA = `PERIODO DI RETRIBUZIONE
@@ -44,7 +44,7 @@ export default function (ok: (c: boolean, n: string) => void) {
   ok(giorniDi("2026-02").length === 28 && spostaMese("2026-12", 1) === "2027-01", "mesi");
   const mese = giorniDi("2026-03").map((d) => g(d, d === "2026-03-03" ? otto : []));
   const t = totali(mese); ok(t.ord === 4 && t.str === 4 && t.lavorate === 8, "totali");
-  const s = stima(mese, { ...PAGA_INIZIALE, oraria: 10 }); ok(s.lordo === 86 && s.netto === 68.8, "stima " + s.lordo);
+  const s = stima(mese, { ...PAGA_INIZIALE, oraria: 10 }); ok(s.lordo === 86 && s.netto === netto(86, mese.length), "stima " + s.lordo);
   ok(stima(mese, PAGA_INIZIALE).lordo === 0, "senza paga oraria niente stima");
 
   const b = leggiBusta(BUSTA_FINTA)!;
@@ -56,8 +56,11 @@ export default function (ok: (c: boolean, n: string) => void) {
   const mt = maturato([b.busta], "02/02/2026", 4)!;
   ok(mt.tfr === 100 && mt.stimati === 1 && mt.tredicesima === 144.44 && mt.pagata === 100, "maturato " + JSON.stringify(mt));
   const p = mt.prossimo!;
-  ok(p.anno === 2027 && p.tredicesima === 866.67 && p.tredicesimaNetta === 605 && p.tfr[0] === 778.23 && p.tfr[1] === 778.23 && p.totale[0] === 1461.91, "previsione " + JSON.stringify(p));
+  ok(p.anno === 2027 && p.tredicesima === 866.67 && p.tredicesimaNetta === 605 && p.tfr === 778.23 && p.totale === 1417.01, "previsione " + JSON.stringify(p));
   ok(maturato([b.busta], "20/02/2026", 4)!.tfr === 50, "assunto dopo il 15: il mese non conta");
   ok(maturato([b.busta], "", 4)!.tfr === undefined && maturato([], "02/02/2026", 4) === null, "senza dati niente stima");
+  // netto: sopra la soglia paga l'Irpef, sotto la detrazione la azzera
+  ok(netto(1000, 31) === 912.17 && netto(2000, 31) === 1658.3, "netto " + netto(1000, 31) + " " + netto(2000, 31));
+  ok(leggiBusta(BUSTA_FINTA.replace("SS1800 Lavoro supplementare 18%", "S02500 Straordinario 25%"))!.busta.suppl === 36.5, "anche lo straordinario al 25% conta");
   ok(leggiBusta("una lettera qualsiasi") === null, "non e' una busta");
 }

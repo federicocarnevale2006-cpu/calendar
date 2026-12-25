@@ -80,15 +80,24 @@ export interface Paga { oraria: number; soglia: number; perc1: number; perc2: nu
 /** Valori di partenza vuoti: la paga oraria arriva dalla busta paga o si scrive nelle Opzioni. */
 export const PAGA_INIZIALE: Paga = { oraria: 0, soglia: 30, perc1: 15, perc2: 18, percFest: 50, percDomenica: 50, netto: 80, fisso: 0 };
 
-/** Stima: ore per paga oraria con le maggiorazioni; il netto in proporzione all'ultima busta. Niente tredicesima. */
+/** Netto di un mese come in busta: contributi 9,34%, Irpef 23% meno la detrazione per i giorni (1.955 € l'anno), più l'indennità L.207 (5,3%).
+ *  Vale per redditi bassi (primo scaglione), senza addizionali né conguaglio. */
+export function netto(lordo: number, giorni: number): number {
+  const imp = lordo * (1 - 0.0934);
+  return Math.round((imp - Math.max(0, imp * 0.23 - 1955 * giorni / 365) + imp * 0.053) * 100) / 100;
+}
+
+/** Stima: ore per paga oraria con le maggiorazioni. Niente tredicesima. */
 export function stima(g: Giorno[], p: Paga): { lordo: number; netto: number } {
   const t = totali(g);
   // festa non lavorata (o che cade di domenica): pagata un sesto della settimana
   const feste = g.filter((x) => festaNazionale(x.day) && (domenica(x.day) || !(x.ord + x.str + x.fest))).length;
   const settimana = 5 * (g.length ? Math.max(...g.map((x) => x.ord + x.permesso + x.ferie), 0) : 0);
   const s1 = Math.min(t.str, p.soglia), s2 = Math.max(0, t.str - p.soglia);
-  const ore = t.ord + t.ferie + t.permesso + t.mal + feste * settimana / 6
+  // il 4 novembre (festa soppressa) viene pagato a novembre come una festa
+  const quattro = g.length && g[0].day.slice(5, 7) === "11" ? 1 : 0;
+  const ore = t.ord + t.ferie + t.permesso + t.mal + (feste + quattro) * settimana / 6
     + s1 * (1 + p.perc1 / 100) + s2 * (1 + p.perc2 / 100) + t.fest * (1 + p.percFest / 100) + t.maggiorate * p.percDomenica / 100;
   const lordo = Math.round((ore * p.oraria + (p.oraria ? p.fisso : 0)) * 100) / 100;
-  return { lordo, netto: Math.round(lordo * p.netto) / 100 };
+  return { lordo, netto: netto(lordo, g.length) };
 }

@@ -14,7 +14,6 @@ const euro = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 2
 const NOME: Record<Tipo | "ignoto", string> = { lavoro: "Lavoro", extra: "Straordinario nel riposo", riposo: "Riposo", ferie: "Ferie", permesso: "Permesso", sciopero: "Sciopero", malattia: "Malattia", ignoto: "Turno non arrivato" };
 const SETTIMANA = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"];
 const intero = (x: number) => (Math.round(x / 10) * 10).toLocaleString("it-IT", { useGrouping: true }) + " €";
-const forbice = ([a, b]: (number | undefined)[]) => intero(a!) === intero(b!) ? intero(a!) : `${intero(a!)} – ${intero(b!)}`;
 const testoFasce = (f: [number, number][]) => f.map(([a, b]) => `${hm(a)}–${hm(b)}`).join(" · ");
 
 function Mese({ mese, cambia }: { mese: string; cambia: (m: string) => void }) {
@@ -125,8 +124,8 @@ function Buste({ avviso }: { avviso: string }) {
     </section>}
     {m?.prossimo && <section class="carta tabella maturato"><span class="eti">Previsione {m.prossimo.anno}</span>
       <p><span>Tredicesima</span><b>circa {intero(m.prossimo.tredicesimaNetta)} netti<small>{intero(m.prossimo.tredicesima)} lordi</small></b></p>
-      <p><span>TFR dell'anno (lordo)</span><b>{forbice(m.prossimo.tfr)}</b></p>
-      {m.prossimo.totale[0] !== undefined && <p><span>TFR totale a fine {m.prossimo.anno} (lordo)</span><b>{forbice(m.prossimo.totale)}</b></p>}
+      <p><span>TFR dell'anno (lordo)</span><b>circa {intero(m.prossimo.tfr)}</b></p>
+      {m.prossimo.totale !== undefined && <p><span>TFR totale a fine {m.prossimo.anno} (lordo)</span><b>circa {intero(m.prossimo.totale)}</b></p>}
       <p class="nota">Se lavori tutto l'anno con le stesse ore e paga. Il netto del TFR è più basso. Se il TFR va a un fondo pensione non ti arriva in busta.</p>
     </section>}
     {elenco.map((b) => {
@@ -136,7 +135,7 @@ function Buste({ avviso }: { avviso: string }) {
         {b.netto !== undefined && <p><span>Netto</span><b>{euro(b.netto)}</b></p>}
         {b.lordo !== undefined && <p><span>Lordo</span><b>{euro(b.lordo)}</b></p>}
         {b.suppl !== undefined && <p><span>Straordinari pagati</span><b>{n(b.suppl)} h</b></p>}
-        {confronta && <p class={diff > 0 ? "errore" : "buono"}>{diff > 0 ? `Nell'app sono ${n(mie)} h: ne mancano ${n(diff)}.` : "Straordinari: tornano."}</p>}
+        {confronta && <p class={diff ? "errore" : "buono"}>{diff > 0 ? `Nell'app sono ${n(mie)} h: ne mancano ${n(diff)}.` : diff < 0 ? `Nell'app sono solo ${n(mie)} h: controlla i giorni di quel mese.` : "Straordinari: tornano."}</p>}
         {togli === b.mese ? <button class="errore" onClick={() => { S.buste.value = S.buste.value.filter((x) => x.mese !== b.mese); setTogli(""); }}>Tocca ancora per togliere</button>
           : <button class="piccolo" onClick={() => setTogli(b.mese)}>Togli</button>}
       </section>; })}
@@ -181,7 +180,6 @@ function Opzioni({ mese, avviso }: { mese: string; avviso: string }) {
       <Numero etichetta="Maggiorazione dopo %" valore={p.perc2} salva={P("perc2")} />
       <Numero etichetta="Straordinario festivo %" valore={p.percFest} salva={P("percFest")} />
       <Numero etichetta="Domenica e festivi %" valore={p.percDomenica} salva={P("percDomenica")} />
-      <Numero etichetta="Netto rispetto al lordo %" valore={p.netto} salva={P("netto")} />
       <Numero etichetta="Voci fisse ogni mese € (lordi)" valore={p.fisso} salva={P("fisso")} />
     </section>
     <section class="carta"><span class="eti">Promemoria di fine mese</span>
@@ -219,7 +217,7 @@ function App() {
         S.anagrafica.value = a;
         // la paga oraria e il rapporto netto/lordo vengono dalla busta piu' recente
         const ultima = S.buste.value.slice().sort((x, y) => y.mese.localeCompare(x.mese))[0];
-        S.paga.value = { ...S.paga.value, oraria: ultima.oraria ?? S.paga.value.oraria, netto: ultima.netto && ultima.lordo ? Math.round(ultima.netto / ultima.lordo * 1000) / 10 : S.paga.value.netto };
+        S.paga.value = { ...S.paga.value, oraria: ultima.oraria ?? S.paga.value.oraria };
         setAvviso(`Busta di ${nomeMese(r.busta.mese)} aggiunta.`);
       } catch { setAvviso("Non riesco a leggere il file."); }
     });
