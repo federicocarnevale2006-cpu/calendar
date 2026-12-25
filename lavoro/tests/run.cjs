@@ -186,6 +186,9 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   await soldi("Buste");
   const titoli = (await pg.locator("section .eti").allInnerTexts()).map((x) => x.toLowerCase()).filter((x) => /^(gennaio|marzo) 2026$/.test(x));
   ok(titoli.join() === "gennaio 2026,marzo 2026", "buste in ordine di mese " + titoli.join());
+  const busta = pg.getByRole("region", { name: "marzo 2026" });
+  ok(/da controllare|torna/i.test(await busta.locator(".esito").innerText()) && (await busta.locator(".controllo").count()) >= 2, "la busta mostra il controllo");
+  await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-controllo.png"), fullPage: true });
   await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-maturato.png") });
   await soldi();
   ok((await testo()).includes("circa") && (await testo()).includes("€"), "stima con la paga della busta");

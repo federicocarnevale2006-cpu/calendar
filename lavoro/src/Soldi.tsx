@@ -4,7 +4,7 @@ import * as S from "./store";
 import { stima, totali } from "./ore";
 import { maturato } from "./busta";
 import { domande, nonControllate, riepilogo } from "./anno";
-import { mancanti } from "./conferme";
+import { controlla, esito } from "./controllo";
 import { nomeMese } from "./rapportino";
 import * as T from "./telefono";
 import { Maturato } from "./Maturato";
@@ -65,12 +65,12 @@ export function Soldi({ parte, scegli, mese, cambia, apriMese, avviso, agenzia, 
     {parte === "anno" && <Riepilogo apri={apriMese} />}
     {parte === "buste" && <>{aggiungi}
       {elenco.map((b) => {
-        const c = mancanti(S.giorniMese(b.mese), b.suppl, S.paga.value);
-        return <section class="carta tabella"><span class="eti">{nomeMese(b.mese)}</span>
+        const voci = controlla(b, elenco, S.giorniMese(b.mese), S.paga.value), e = esito(voci);
+        return <section class="carta tabella" aria-label={nomeMese(b.mese)}><span class="eti">{nomeMese(b.mese)}</span>
           {b.netto !== undefined && <p><span>Netto</span><b>{euro(b.netto)}</b></p>}
           {b.lordo !== undefined && <p><span>Lordo</span><b>{euro(b.lordo)}</b></p>}
-          {b.suppl !== undefined && <p><span>Straordinari pagati</span><b>{n(b.suppl)} h</b></p>}
-          {c && <p class={c.ore ? "errore" : "buono"}>{c.ore > 0 ? `Nell'app sono ${n(c.nostre)} h: in busta ne mancano ${n(c.ore)}${c.euro ? `, almeno ${euro(c.euro)} lordi` : ""}.` : c.ore < 0 ? `Nell'app sono solo ${n(c.nostre)} h: controlla i giorni di quel mese.` : "Straordinari: tornano."}</p>}
+          <p class={"esito " + (e.bene ? "buono" : "errore")}>{e.testo}</p>
+          {voci.map((v) => <div class={"controllo " + v.stato}><i aria-label={v.stato === "ok" ? "Torna" : v.stato === "no" ? "Da controllare" : "Non controllato"}>{v.stato === "ok" ? "✓" : v.stato === "no" ? "!" : "?"}</i><span><b>{v.nome}</b>{v.testo}</span></div>)}
           {togli === b.mese ? <button class="errore" onClick={() => { S.buste.value = S.buste.value.filter((x) => x.mese !== b.mese); setTogli(""); }}>Tocca ancora per togliere</button>
             : <button class="piccolo" onClick={() => setTogli(b.mese)}>Togli</button>}
         </section>; })}

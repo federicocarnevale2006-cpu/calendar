@@ -6,7 +6,8 @@ import { spostaMese } from "./ore";
 import { leggiBusta, testoPdf, Anagrafica } from "./busta";
 import { controllaModulo, nomeMese } from "./rapportino";
 import * as T from "./telefono";
-import { mancanti, prossimiAvvisi } from "./conferme";
+import { prossimiAvvisi } from "./conferme";
+import { controlla, esito } from "./controllo";
 import { copiaAutomatica } from "./nuvola";
 import { agg, rimandato, controllaAggiornamento, installa, TESTO } from "./aggiorna";
 import { Oggi, Vai } from "./Oggi";
@@ -14,7 +15,7 @@ import { Turni } from "./Turni";
 import { Soldi, Parte } from "./Soldi";
 import { Foglio } from "./Foglio";
 import { Opzioni, Sezione } from "./Opzioni";
-import { Icona, euro, n, quandoBase } from "./ui";
+import { Icona, quandoBase } from "./ui";
 
 type Pagina = "oggi" | "turni" | "soldi" | "foglio" | "opzioni";
 
@@ -62,8 +63,9 @@ function App() {
         // la paga oraria e il rapporto netto/lordo vengono dalla busta piu' recente
         const ultima = S.buste.value.slice().sort((x, y) => y.mese.localeCompare(x.mese))[0];
         S.paga.value = { ...S.paga.value, oraria: ultima.oraria ?? S.paga.value.oraria };
-        const c = mancanti(S.giorniMese(r.busta.mese), r.busta.suppl, S.paga.value);
-        setAvviso(`Busta di ${nomeMese(r.busta.mese)} aggiunta.` + (c && c.ore > 0 ? ` Attenzione: mancano ${n(c.ore)} h di straordinario${c.euro ? ` (almeno ${euro(c.euro)} lordi)` : ""}.` : ""));
+        await S.leggiTurni(r.busta.mese);
+        const e = esito(controlla(r.busta, S.buste.value, S.giorniMese(r.busta.mese), S.paga.value));
+        setAvviso(`Busta di ${nomeMese(r.busta.mese)} aggiunta. ${e.testo}${e.bene ? "." : ": guarda in «Buste»."}`);
       } catch { setAvviso("Non riesco a leggere il file."); }
     });
     T.quandoSalvato(setSalvato);

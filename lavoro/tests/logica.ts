@@ -2,6 +2,7 @@
 import { giorno, totali, stima, netto, unisci, festaNazionale, giorniDi, spostaMese, PAGA_INIZIALE, Correzione, inPiu } from "../src/ore";
 import { domande, nonControllate, riepilogo } from "../src/anno";
 import { leggiBusta, maturato } from "../src/busta";
+import { controlla, esito } from "../src/controllo";
 import { daConfermare, daControllare, mancanti, prossimiAvvisi, quandoChiedere } from "../src/conferme";
 
 export const BUSTA_FINTA = `PERIODO DI RETRIBUZIONE
@@ -99,5 +100,23 @@ export default function (ok: (c: boolean, n: string) => void) {
   ok(manca.ore === 3 && manca.euro === 34.5 && mancanti([lav], undefined, PAGA_INIZIALE) === null, "straordinari mancanti " + JSON.stringify(manca));
   const conNotte = stima([g("2026-03-03", ["20:00-00:00"])], { ...PAGA_INIZIALE, oraria: 10 });
   ok(conNotte.lordo === 43, "2 ore notturne al 15%: " + conNotte.lordo);
+  // controllo della busta
+  const letta = leggiBusta("Novembre 2026\nRetribuzione 1,00 8,80 1,00\nM05003 Maggiorazione 50% 8,000 4,37754 35,02\nW0350 Sciopero 4,000 8,79801 35,19\nSS1500 Lavoro supplementare 15% 4,000 10,0 40,00\nZTFRME * TFR accantonato mese 72,32")!.busta;
+  ok(letta.domeniche === 8 && letta.sciopero === 4 && letta.notte === 0, "lette domeniche, sciopero e nessuna notte");
+  // 1 e 8 novembre domeniche lavorate 4 h, il 3 (martedi') 8 h, il 4 sciopero, il 5 ferie
+  const novembre = giorniDi("2026-11").map((d) => {
+    const g = d.slice(8);
+    return giorno(d, g === "01" || g === "08" ? ["9:00-13:00"] : g === "03" ? ["9:00-17:00"] : [], g === "04" ? { tipo: "sciopero", fasce: [] } : g === "05" ? { tipo: "ferie", fasce: [] } : undefined, { oreGiorno: 4 });
+  });
+  const ott = { mese: "2026-10", oraria: 8.8, ferieGod: 0, rolGod: 2, exfestGod: 0 };
+  const nov = { ...letta, ferie: 6, ferieMat: 10, ferieGod: 4, ferieRes: 0, rol: 1, rolMat: 3, rolGod: 2, rolRes: 0 };
+  const v = controlla(nov, [ott, nov], novembre, PAGA_INIZIALE), stato = (n: string) => v.find((x) => x.nome === n)?.stato;
+  ok(stato("Straordinari") === "ok" && stato("Domeniche e festivi") === "ok" && stato("Sciopero") === "ok", "ore che tornano");
+  ok(stato("Conti di ferie e permessi") === "ok" && stato("Ferie e permessi usati") === "ok" && stato("Paga oraria") === "ok" && esito(v).testo === "Tutto torna", "tutto torna");
+  const male = controlla({ ...nov, suppl: 0, domeniche: 0, sciopero: 8, ferie: 9, ferieGod: 8, oraria: 8, tfr: undefined }, [ott], novembre, { ...PAGA_INIZIALE, oraria: 8 });
+  ok(male.filter((x) => x.stato === "no").length === 7 && esito(male).testo === "7 cose da controllare", "le differenze si vedono tutte");
+  const vecchia = controlla({ mese: "2026-11", suppl: 4 }, [], giorniDi("2026-11").map((d) => giorno(d, undefined, undefined, { oreGiorno: 4 })), PAGA_INIZIALE);
+  ok(vecchia.every((x) => x.stato === "boh") && vecchia.length === 2 && !esito(vecchia).testo.includes("Tutto"), "senza turni e con busta vecchia non dice che torna");
+
   ok(leggiBusta("una lettera qualsiasi") === null, "non e' una busta");
 }

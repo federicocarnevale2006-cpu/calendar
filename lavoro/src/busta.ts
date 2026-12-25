@@ -6,6 +6,7 @@ export interface Busta {
   ferieMat?: number; ferieGod?: number; rolMat?: number; rolGod?: number; exfestMat?: number; exfestGod?: number;   // maturate e usate nell'anno
   ferieRes?: number; rolRes?: number; exfestRes?: number;                                                         // avanzate dall'anno prima
   tfr?: number; tredicesima?: number;                 // TFR accantonato nel mese, 13ª pagata in questa busta
+  domeniche?: number; sciopero?: number; notte?: number;     // ore maggiorate al 50%, ore di sciopero, 1 se c'è una voce notturna
 }
 export interface Anagrafica { dipendente: string; azienda: string; matr: string; contratto: string; telefono: string; riferimento: string; assunzione: string; ccnl: string; sede: string }
 
@@ -37,6 +38,11 @@ export function leggiBusta(testo: string): { busta: Busta; anagrafica: Partial<A
   let tred = 0;
   for (const x of testo.matchAll(new RegExp(`Tredicesima[^\\n]*?(${NUM})[ \\t]*$`, "gim"))) tred += num(x[1]);
   if (tred) busta.tredicesima = Math.round(tred * 100) / 100;
+  // ore di una voce (0 se la voce non c'è): servono per il controllo della busta
+  const ore = (re: RegExp) => Math.round([...testo.matchAll(re)].reduce((s, x) => s + num(x[1]), 0) * 1000) / 1000;
+  busta.domeniche = ore(new RegExp(`Maggiorazione\\s+50\\s*%\\s+(${NUM})`, "gi"));
+  busta.sciopero = ore(new RegExp(`\\bSciopero\\s+(${NUM})`, "gi"));
+  busta.notte = /nottur|\bnotte\b/i.test(testo) ? 1 : 0;
   // il lordo: nella riga dei totali e' il numero che, tolte le trattenute, da' il netto
   if (busta.netto) {
     for (const riga of testo.split("\n")) {
