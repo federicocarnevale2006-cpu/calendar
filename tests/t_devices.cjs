@@ -30,6 +30,10 @@ module.exports = async function () {
     await p.context().grantPermissions(["clipboard-read", "clipboard-write"]);
     await p.click('text=Codice di recupero Pasti'); await p.waitForTimeout(900);
     c.check("recupero Pasti: codice copiato", await p.evaluate(() => navigator.clipboard.readText()), "A".repeat(43) + "=");
+    a.db.lavoroCopie = [{ data: '{"v":1,"s":"bGF2","iv":"aXY=","c":"Yw=="}', updated_at: "2026-12-25T10:00:00Z" }];
+    a.db.lavoroChiavi = [{ s: "bGF2", k: "B".repeat(43) + "=" }];
+    await p.click('text=Codice di recupero Lavoro'); await p.waitForTimeout(900);
+    c.check("recupero Lavoro: codice copiato", await p.evaluate(() => navigator.clipboard.readText()), "B".repeat(43) + "=");
     c.check("codice Pasti creato", a.db.writes.filter((w) => w.table === "meal_key").length, 1);
     c.check("nessun errore", a.errors, []);
   } finally { await a.close(); }

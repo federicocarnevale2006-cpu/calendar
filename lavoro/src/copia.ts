@@ -42,7 +42,11 @@ const FORMA: Record<string, (x: unknown) => boolean> = {
 export async function decifra(file: Uint8Array, password: string): Promise<Record<string, unknown>> {
   if (file.length < 52 || file.length > MAX || new TextDecoder().decode(file.slice(0, 7)) !== TESTA) throw new Error("non e' una copia");
   const chiaro = await crypto.subtle.decrypt({ name: "AES-GCM", iv: file.slice(23, 35) }, await chiave(password, file.slice(7, 23)), file.slice(35));
-  const d = JSON.parse(new TextDecoder().decode(chiaro)) as unknown;
+  return controlla(JSON.parse(new TextDecoder().decode(chiaro)));
+}
+
+/** Tiene solo i dati conosciuti e della forma giusta; errore altrimenti. */
+export function controlla(d: unknown): Record<string, unknown> {
   if (!oggetto(d)) throw new Error("contenuto");
   const out: Record<string, unknown> = {};
   for (const n of NOMI) if (n in d) { if (!FORMA[n](d[n])) throw new Error("contenuto " + n); out[n] = d[n]; }

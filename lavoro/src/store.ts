@@ -35,6 +35,15 @@ export const chiediDal = salvato<string>("conferme-dal", "");                  /
 if (!chiediDal.value) chiediDal.value = ymd(new Date());
 export const mostraOre = salvato<boolean>("mostra-ore", false);             // orari scritti nella notifica
 export const ultimaCopia = salvato<string>("ultima-copia", "");
+// copia online: sale e chiave ricavata dalla password (la password non viene salvata)
+export type Nuvola = { s: string; k: string; impronta: string; il: number; r?: boolean } | null;
+export const nuvola = salvato<Nuvola>("nuvola", null);
+export const nuvolaDaScegliere = salvato<boolean>("nuvola-nuova", false);
+/** Scrive direttamente in memoria, senza avviare la copia: la pagina viene ricaricata subito dopo un recupero. */
+export function scriviNuvola(n: Nuvola, daScegliere: boolean) {
+  localStorage.setItem("lavoro-nuvola", JSON.stringify(n));
+  localStorage.setItem("lavoro-nuvola-nuova", JSON.stringify(daScegliere));
+}
 export const aggiornato = salvato<number>("aggiornato", 0);
 
 export const giorniMese = (mese: string): Giorno[] => giorniDi(mese).map((d) => giorno(d, turni.value[d], correzioni.value[d], { oreGiorno: oreGiorno.value }, motivi.value[d]));

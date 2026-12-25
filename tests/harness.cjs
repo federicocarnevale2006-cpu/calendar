@@ -77,6 +77,8 @@ async function openApp({ port = 8790, viewport = { width: 420, height: 860 }, db
     }
     if (u.pathname.startsWith("/rest/v1/pasti_copie")) return route.fulfill({ json: db.pastiCopie || [] });
     if (u.pathname.startsWith("/rest/v1/pasti_chiavi")) return route.fulfill({ json: (db.pastiChiavi || []).filter((r) => "eq." + r.s === u.searchParams.get("s")) });
+    if (u.pathname.startsWith("/rest/v1/lavoro_copie")) return route.fulfill({ json: db.lavoroCopie || [] });
+    if (u.pathname.startsWith("/rest/v1/lavoro_chiavi")) return route.fulfill({ json: (db.lavoroChiavi || []).filter((r) => "eq." + r.s === u.searchParams.get("s")) });
     if (u.pathname.startsWith("/rest/v1/device_keys")) {
       db.keys = db.keys || [];
       if (m === "DELETE") {

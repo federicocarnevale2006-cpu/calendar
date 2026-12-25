@@ -8,6 +8,8 @@ import { compila, controllaModulo, nomeMese } from "./rapportino";
 import * as T from "./telefono";
 import { daConfermare, daControllare, mancanti, prossimiAvvisi } from "./conferme";
 import { MIN_PASSWORD, cifra, decifra } from "./copia";
+import { CartaNuvola } from "./Nuvola";
+import { copiaAutomatica } from "./nuvola";
 import { agg, rimandato, controllaAggiornamento, installa, TESTO } from "./aggiorna";
 
 type Pagina = "ore" | "foglio" | "buste" | "opzioni";
@@ -208,8 +210,8 @@ function Copia({ file, lascia }: { file: Uint8Array | null; lascia: () => void }
     catch { setMsg("Password sbagliata o file non valido. Non ho cambiato nulla."); }
     setLavora(false);
   };
-  return <section class="carta campi"><span class="eti">Copia di sicurezza</span>
-    <label>Password della copia<input type="password" autoComplete="off" maxLength={100} value={password} onInput={(e) => setPassword((e.target as HTMLInputElement).value)} /></label>
+  return <section class="carta campi"><span class="eti">Copia su file</span>
+    <label>Password del file<input type="password" autoComplete="off" maxLength={100} value={password} onInput={(e) => setPassword((e.target as HTMLInputElement).value)} /></label>
     {file ? <>
       <p>File scelto. Scrivi la sua password: i dati dell'app saranno sostituiti con quelli della copia.</p>
       <button class="pieno" disabled={lavora || !password} onClick={() => void rimetti()}>Sostituisci i dati</button>
@@ -268,6 +270,7 @@ function Opzioni({ mese, avviso, copia, lascia }: { mese: string; avviso: string
     <section class="carta"><span class="eti">Promemoria di fine mese</span>
       <label class="spunta"><input type="checkbox" checked={S.promemoria.value} onChange={(e) => { const si = (e.target as HTMLInputElement).checked; S.promemoria.value = si; if (si && !T.notificheOk()) T.chiediNotifiche(); T.impostaPromemoria(si); }} /> Avvisami di mandare il foglio</label>
     </section>
+    <CartaNuvola />
     <Copia file={copia} lascia={lascia} />
     <section class="carta"><span class="eti">Aggiornamenti</span>
       {TESTO[agg.value.stato] && <p>{TESTO[agg.value.stato]}</p>}
@@ -350,3 +353,4 @@ function App() {
   </>;
 }
 render(<App />, document.getElementById("app")!);
+copiaAutomatica();

@@ -27,8 +27,19 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   const browser = await chromium.launch(), ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const d0 = new Date("2026-03-20T12:00:00"); await ctx.clock.setFixedTime(d0);
   const chiave = "tl_" + "b".repeat(48), richieste = [], fuori = [], errori = [];
+  const online = { copie: [], chiavi: [], rotta: false };
   await ctx.route("**/*", (route) => {
     const u = route.request().url();
+    const rete = u.match(/\/rpc\/lavoro_(save|load|key_save)$/);
+    if (u.startsWith(SUPA) && rete) {
+      const h = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+      if (route.request().method() !== "POST") return route.fulfill({ status: 200, headers: h });
+      const b = JSON.parse(route.request().postData());
+      if (online.rotta) return route.fulfill({ status: 500, headers: h, body: "" });
+      if (rete[1] === "key_save") { online.chiavi.push(b); return route.fulfill({ status: 204, headers: h }); }
+      if (rete[1] === "save") { online.copie.unshift({ data: b.p_data, updated_at: "2026-03-20T12:00:00Z" }); return route.fulfill({ status: 200, headers: h, json: "2026-03-20T12:00:00Z" }); }
+      return route.fulfill({ status: 200, headers: h, json: online.copie });
+    }
     if (u.startsWith("http://localhost:8796/")) return route.continue();
     if (u !== SUPA + "/rest/v1/rpc/work_days") { fuori.push(u); return route.abort(); }
     if (route.request().method() === "POST") richieste.push(JSON.parse(route.request().postData()));
@@ -168,7 +179,7 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
 
   // copia cifrata e ripristino
   await nav("Opzioni");
-  const campo = pg.getByLabel("Password della copia");
+  const campo = pg.getByLabel("Password del file");
   await campo.fill("corta"); await pg.getByRole("button", { name: "Salva copia" }).click();
   ok((await testo()).includes("almeno 8") && await pg.evaluate(() => window.tel.salvati.length) === 1, "password troppo corta");
   await campo.fill("password di prova"); await pg.getByRole("button", { name: "Salva copia" }).click();
@@ -191,6 +202,33 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   await pg.evaluate((b) => window.__pdf("copia", b), copia);
   await Promise.all([pg.waitForEvent("load", { timeout: 20000 }), pg.getByRole("button", { name: "Sostituisci i dati" }).click()]);
   ok(await pg.evaluate(() => localStorage.getItem("lavoro-buste")) === prima2, "ripristino dalla copia");
+
+  // copia online: cifrata, si salva da sola, si recupera con la password o col codice del Calendario
+  await nav("Opzioni");
+  const online1 = pg.locator("section", { has: pg.locator(".eti", { hasText: /copia online/i }) });
+  await pg.getByLabel("Scegli una password").fill("password online"); await pg.getByLabel("Ripetila").fill("password online");
+  ok(online.copie.length === 0, "senza attivarla non esce niente");
+  await pg.getByRole("button", { name: "Attiva la copia online" }).click();
+  await online1.getByText("Attiva: si salva da sola").waitFor({ timeout: 20000 });
+  await pg.waitForTimeout(500);
+  ok(online.copie.length === 1 && online.chiavi.length === 1 && !/ROSSI|correzioni|password online/.test(online.copie[0].data), "copia online cifrata");
+  const bustePrima = await pg.evaluate(() => localStorage.getItem("lavoro-buste"));
+  const altro = async () => { await pg.evaluate(() => { localStorage.removeItem("lavoro-nuvola"); localStorage.setItem("lavoro-buste", "[]"); }); await pg.reload(); await nav("Opzioni"); };
+  await altro();
+  await pg.getByLabel("Password della copia online").fill("password sbagliata");
+  await pg.getByRole("button", { name: "Recupera", exact: true }).click();
+  await online1.getByText("Password sbagliata").waitFor({ timeout: 20000 });
+  ok(await pg.evaluate(() => localStorage.getItem("lavoro-buste")) === "[]" && online.copie.length === 1, "telefono vuoto: non sovrascrive la copia online");
+  await pg.getByLabel("Password della copia online").fill("password online");
+  await Promise.all([pg.waitForEvent("load", { timeout: 20000 }), pg.getByRole("button", { name: "Recupera", exact: true }).click()]);
+  ok(await pg.evaluate(() => localStorage.getItem("lavoro-buste")) === bustePrima, "recupero online con la password");
+  await altro();
+  await pg.getByRole("button", { name: "Ho dimenticato la password" }).click();
+  await pg.getByLabel("Codice di recupero").fill(online.chiavi[0].p_k);
+  await Promise.all([pg.waitForEvent("load", { timeout: 20000 }), pg.getByRole("button", { name: "Recupera col codice" }).click()]);
+  await nav("Opzioni");
+  await online1.getByText("scegli una password nuova").waitFor();
+  ok(await pg.evaluate(() => localStorage.getItem("lavoro-buste")) === bustePrima, "recupero col codice del Calendario");
 
   await nav("Opzioni");
   ok(await pg.locator("label", { hasText: "Dipendente" }).locator("input").inputValue() === "ROSSI MARIO", "dati del foglio presi dalla busta");
