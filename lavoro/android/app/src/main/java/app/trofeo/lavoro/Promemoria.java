@@ -23,6 +23,20 @@ public final class Promemoria extends BroadcastReceiver {
     private static final String COINCIDE = "app.trofeo.lavoro.COINCIDE";
     private static final String CANALE = "promemoria";
 
+    static void imposta(Context c, boolean si) {
+        c.getSharedPreferences(CANALE, Context.MODE_PRIVATE).edit().putBoolean("si", si).apply();
+        programma(c);
+    }
+
+    private static void programma(Context c) {
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        PendingIntent p = PendingIntent.getBroadcast(c, 0, new Intent(c, Promemoria.class).setAction(AVVISA),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        am.cancel(p);
+        if (c.getSharedPreferences(CANALE, Context.MODE_PRIVATE).getBoolean("si", false))
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, Regole.prossimoPromemoria(System.currentTimeMillis(), TimeZone.getDefault()), p);
+    }
+
     static void giornate(Context c, String voci, boolean mostraOre) {
         c.getSharedPreferences(CANALE, Context.MODE_PRIVATE).edit().putString("giorni", voci).putBoolean("ore", mostraOre).apply();
         programmaGiorno(c);
