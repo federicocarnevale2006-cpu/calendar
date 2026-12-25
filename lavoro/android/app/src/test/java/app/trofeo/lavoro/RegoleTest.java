@@ -50,7 +50,7 @@ public class RegoleTest {
     }
 
     @Test
-    public void nomiDeiFile() {
+    public void nomiDelleCopie() {
         assertTrue(Regole.nomeValido("Lavoro copia 2026-12-25.lavoro"));
         assertFalse(Regole.nomeValido("../x.lavoro"));
         assertFalse(Regole.nomeValido("x.apk"));
