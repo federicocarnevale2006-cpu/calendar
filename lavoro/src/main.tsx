@@ -69,8 +69,9 @@ function Conferma() {
     <span class="eti">Da confermare{g.day === ymd(new Date()) ? " · oggi" : ""}</span>
     <b>{SETTIMANA[d.getDay()]} {d.getDate()} {nomeMese(g.day.slice(0, 7))}</b>
     <p>{g.tipo === "ignoto" ? "Turno non arrivato" : g.fasce.length ? testoFasce(g.fasce) : NOME[g.tipo]}</p>
-    {g.tipo !== "ignoto" && <button class="pieno" onClick={() => S.conferma(g)}>Coincide</button>}
-    <button onClick={() => setApri(true)}>{g.tipo === "ignoto" ? "Scrivo l'orario" : "No, scrivo l'orario"}</button>
+    {g.tipo !== "ignoto" && <button class="pieno" onClick={() => S.conferma(g)}>{g.tipo === "riposo" ? "Sì, riposo" : "Coincide"}</button>}
+    <button onClick={() => setApri(true)}>{g.tipo === "ignoto" ? "Scrivo l'orario" : g.tipo === "riposo" ? "No, ho lavorato" : "No, scrivo l'orario"}</button>
+    {g.tipo !== "riposo" && <button onClick={() => S.riposo(g.day)}>Riposo</button>}
     {attesa.length > 1 && <small>Poi {attesa.length - 1 === 1 ? "un altro giorno" : `altri ${attesa.length - 1} giorni`}</small>}
     {apri && <Modifica key={g.day} g={g} lavorato chiudi={() => setApri(false)} />}
   </section>;

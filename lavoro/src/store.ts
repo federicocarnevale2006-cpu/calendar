@@ -65,5 +65,6 @@ export function conferma(g: Giorno): void {
   const fasce = g.tipo === "lavoro" || g.tipo === "extra" ? turni.value[g.day] ?? [] : [];
   correzioni.value = { ...correzioni.value, [g.day]: { tipo: g.tipo, fasce, confermato: true } };
 }
+export const riposo = (day: string) => { correzioni.value = { ...correzioni.value, [day]: { tipo: "riposo", fasce: [] } }; };
 export const meseOra = () => ymd(new Date()).slice(0, 7);
 export const mesePrima = () => spostaMese(meseOra(), -1);

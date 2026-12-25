@@ -90,12 +90,14 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   ok((await attesa.innerText()).includes("9:30–13:30 · 14:00–18:00"), "chiede il giorno piu' vecchio");
   await attesa.getByRole("button", { name: "Coincide", exact: true }).click();
   ok((await testo()).includes("✓ confermato") && (await attesa.innerText()).match(/mer 4/i), "coincide: confermato e passa al giorno dopo");
-  await attesa.getByRole("button", { name: "No, scrivo l'orario" }).click();
+  await attesa.getByRole("button", { name: "No, ho lavorato" }).click();
   const campi = pg.locator(".ore4 input");
   await campi.nth(0).fill("09:00"); await campi.nth(1).fill("11:00");
   await pg.getByRole("button", { name: "Salva" }).click();
   const salvate = await pg.evaluate(() => JSON.parse(localStorage.getItem("lavoro-correzioni")));
   ok(salvate["2026-03-03"].fasce.length === 2 && salvate["2026-03-04"].tipo === "extra" && salvate["2026-03-04"].fasce.join() === "09:00-11:00", "l'orario scritto sostituisce il riposo");
+  await attesa.getByRole("button", { name: "Riposo", exact: true }).click();
+  ok((await pg.evaluate(() => JSON.parse(localStorage.getItem("lavoro-correzioni"))))["2026-03-05"].tipo === "riposo", "tasto Riposo al posto del turno");
   ok((await pg.evaluate(() => window.tel.avvisi)).some((s) => /^\d{13}(,\d{13})*$/.test(s)), "al telefono passano solo gli istanti delle notifiche");
   await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-conferma.png") });
 
