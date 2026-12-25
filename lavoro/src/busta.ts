@@ -114,5 +114,8 @@ export function maturato(buste: Busta[], assunzione: string, oreGiorno: number) 
       tfr: tondo(delAnno), totale: tfr === undefined ? undefined : tondo(tfr + restano * mese + delAnno),
     };
   }
-  return { prossimo, mese: ultima.mese, ferie: ultima.ferie, rol: ultima.rol, exfest: ultima.exfest, tfr, stimati, tredicesima, pagata };
+  // ferie e permessi residui: se non goduti vengono liquidati alla paga oraria (lordo)
+  const saldi = [ultima.ferie, ultima.rol, ultima.exfest].filter((x): x is number => x !== undefined);
+  const nonGodute = oraria && saldi.length ? tondo(Math.max(0, saldi.reduce((s, x) => s + x, 0)) * oraria) : undefined;
+  return { nonGodute, prossimo, mese: ultima.mese, ferie: ultima.ferie, rol: ultima.rol, exfest: ultima.exfest, tfr, stimati, tredicesima, pagata };
 }

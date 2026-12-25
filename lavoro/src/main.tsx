@@ -118,6 +118,7 @@ function Buste({ avviso }: { avviso: string }) {
       {m.tfr !== undefined && <p><span>TFR (lordo)</span><b>circa {euro(m.tfr)}</b></p>}
       {([["Ferie", m.ferie], ["Permessi (ROL)", m.rol], ["Ex festività", m.exfest]] as [string, number | undefined][]).map(([a, v]) => v !== undefined &&
         <p><span>{a}</span><b>{n(v)} h<small>≈ {n(Math.round(v / S.oreGiorno.value * 10) / 10)} giorni</small></b></p>)}
+      {m.nonGodute !== undefined && m.nonGodute > 0 && <p><span>Ferie e permessi non goduti (lordo)</span><b>circa {euro(m.nonGodute)}</b></p>}
       {m.tredicesima !== undefined && <p><span>Tredicesima (lorda)</span><b>circa {euro(m.tredicesima)}</b></p>}
       {m.pagata > 0 && <p><span>di cui già in busta</span><b>{euro(m.pagata)}</b></p>}
       {m.tfr === undefined ? <p class="nota">Per il TFR togli e aggiungi di nuovo l'ultima busta.</p>

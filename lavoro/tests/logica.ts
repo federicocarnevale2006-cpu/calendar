@@ -55,6 +55,8 @@ export default function (ok: (c: boolean, n: string) => void) {
   ok(b.busta.tfr === 50 && b.busta.tredicesima === 100, "busta: TFR e tredicesima " + JSON.stringify(b.busta));
   const mt = maturato([b.busta], "02/02/2026", 4)!;
   ok(mt.tfr === 100 && mt.stimati === 1 && mt.tredicesima === 144.44 && mt.pagata === 100, "maturato " + JSON.stringify(mt));
+  ok(maturato([{ ...b.busta, oraria: 10, ferie: 20, rol: 6, exfest: 1.5 }], "02/02/2026", 4)!.nonGodute === 275, "ferie non godute in euro");
+  ok(maturato([{ ...b.busta, ferie: undefined, rol: undefined, exfest: undefined }], "02/02/2026", 4)!.nonGodute === undefined, "senza saldi niente euro");
   const p = mt.prossimo!;
   ok(p.anno === 2027 && p.tredicesima === 866.67 && p.tredicesimaNetta === 605 && p.tfr === 778.23 && p.totale === 1417.01, "previsione " + JSON.stringify(p));
   ok(maturato([b.busta], "20/02/2026", 4)!.tfr === 50, "assunto dopo il 15: il mese non conta");
