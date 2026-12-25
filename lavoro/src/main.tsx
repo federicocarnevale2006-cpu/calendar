@@ -11,6 +11,7 @@ import { MIN_PASSWORD, cifra, decifra } from "./copia";
 import { CartaNuvola } from "./Nuvola";
 import { Maturato } from "./Maturato";
 import { Extra } from "./Extra";
+import { Orario } from "./Orario";
 import { Domande } from "./Domande";
 import { Anno } from "./Anno";
 import { domande, nonControllate, riepilogo } from "./anno";
@@ -54,8 +55,8 @@ function Modifica({ g, chiudi, lavorato }: { g: Giorno; chiudi: () => void; lavo
     <h2>{SETTIMANA[d.getDay()]} {d.getDate()} {nomeMese(g.day.slice(0, 7))}</h2>
     <div class="tipi">{(["lavoro", "extra", "riposo", "ferie", "permesso", "sciopero", "malattia"] as Tipo[]).map((x) =>
       <button class={x === tipo ? "on" : ""} onClick={() => { setTipo(x); setErr(""); }}>{NOME[x]}</button>)}</div>
-    {conOre && <div class="ore4">{["Entrata", "Uscita", "Rientro", "Uscita"].map((e, i) =>
-      <label>{e}<input type="time" value={t[i]} onInput={(ev) => { const v = t.slice(); v[i] = (ev.target as HTMLInputElement).value; setT(v); }} /></label>)}</div>}
+    {conOre && <div class="ore4">{([["Entrata", "Entrata"], ["Uscita", "Uscita"], ["Rientro", "Rientro"], ["Uscita", "Uscita dopo il rientro"]] as const).map(([e, nome], i) =>
+      <Orario etichetta={e} nome={nome} valore={t[i]} salva={(x) => { const v = t.slice(); v[i] = x; setT(v); setErr(""); }} />)}</div>}
     <label class="spunta"><input type="checkbox" checked={festivo} onChange={(e) => setFestivo((e.target as HTMLInputElement).checked)} /> Giorno festivo</label>
     {err && <p class="errore">{err}</p>}
     <button class="pieno" onClick={salva}>Salva</button>

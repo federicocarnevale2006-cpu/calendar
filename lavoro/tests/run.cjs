@@ -86,9 +86,26 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   ok(richieste.every((r) => r.p_key === chiave && Object.keys(r).length === 3), "al server vanno solo chiave e date");
 
   ok((await pg.locator(".riga").nth(4).innerText()).includes("Malattia"), "malattia letta dalla mail");
+  // l'orario si sceglie dalla finestra dell'app: un tocco per l'ora, uno per i minuti
+  const NOMI_ORA = ["Entrata", "Uscita", "Rientro", "Uscita dopo il rientro"];
+  const orario = async (i, v) => {
+    await pg.getByRole("button", { name: NOMI_ORA[i], exact: true }).click();
+    const d = pg.getByRole("dialog", { name: "Orario: " + NOMI_ORA[i], exact: true });
+    if (!v) return d.getByRole("button", { name: "Svuota" }).click();
+    await d.getByRole("button", { name: "ore " + Number(v.slice(0, 2)), exact: true }).click();
+    await d.getByRole("button", { name: "minuti " + v.slice(3), exact: true }).click();
+    await d.getByRole("button", { name: "Fatto" }).click();
+  };
   // correzione di un giorno: tolgo lo straordinario
   await pg.locator(".riga").nth(2).click();
-  await pg.locator(".ore4 input").nth(2).fill(""); await pg.locator(".ore4 input").nth(3).fill("");
+  await pg.getByRole("button", { name: "Entrata", exact: true }).click();
+  const scelta = pg.getByRole("dialog", { name: "Orario: Entrata" });
+  ok(/09\s*:\s*30/.test(await scelta.innerText()) && await pg.locator("input[type=time]").count() === 0, "orario: finestra dell'app con l'ora di adesso");
+  await scelta.getByRole("button", { name: "+ 5 min" }).click();
+  await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-orario.png") });
+  await scelta.getByRole("button", { name: "Annulla" }).click();
+  ok((await pg.getByRole("button", { name: "Entrata", exact: true }).innerText()) === "09:30", "annulla non cambia niente");
+  await orario(2, ""); await orario(3, "");
   await pg.getByRole("button", { name: "Salva" }).click();
   ok((await testo()).includes("corretto da te") && (await testo()).match(/4\s*\n?\s*ore totali/), "correzione salvata");
   await pg.reload(); await pg.getByText("corretto da te").waitFor();
@@ -102,8 +119,7 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   await attesa.getByRole("button", { name: "Coincide", exact: true }).click();
   ok((await testo()).includes("✓ confermato") && (await attesa.innerText()).match(/mer 4/i), "coincide: confermato e passa al giorno dopo");
   await attesa.getByRole("button", { name: "No, ho lavorato" }).click();
-  const campi = pg.locator(".ore4 input");
-  await campi.nth(0).fill("09:00"); await campi.nth(1).fill("11:00");
+  await orario(0, "09:00"); await orario(1, "11:00");
   await pg.getByRole("button", { name: "Salva" }).click();
   const salvate = await pg.evaluate(() => JSON.parse(localStorage.getItem("lavoro-correzioni")));
   ok(salvate["2026-03-03"].fasce.length === 2 && salvate["2026-03-04"].tipo === "extra" && salvate["2026-03-04"].fasce.join() === "09:00-11:00", "l'orario scritto sostituisce il riposo");
