@@ -59,3 +59,19 @@ nav button{flex:1;border-color:transparent;background:none;border-radius:99px;pa
 .voce>button span{grid-column:1;grid-row:1}
 .perche{font-size:15px;line-height:1.5;padding:0 0 12px}
 .perche p{margin:0 0 10px}
+.passo{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.passo button{width:64px;font-size:26px;padding:0;background:var(--sfondo)}.passo b{font-size:24px;font-weight:800}
+.passo button:disabled{opacity:.4}
+.scelta{display:grid;grid-template-columns:1fr 1fr;gap:6px}.scelta button{font-size:14px;padding:8px;background:var(--sfondo)}
+.scelta button.on{border-color:var(--ambra);color:var(--ambra);font-weight:800}
+.extra strong{font-size:28px;font-weight:800;color:var(--ambra)}
+.domanda{display:flex;flex-direction:column;gap:8px}.domanda+.domanda{border-top:1px solid var(--bordo);padding-top:12px}
+.domanda>b{font-size:19px}.domanda>b::first-letter{text-transform:uppercase}
+.messaggio{white-space:pre-wrap;user-select:text;font-size:14px;line-height:1.5;background:var(--sfondo);border-radius:12px;padding:12px}
+.legenda{display:flex;align-items:center;gap:6px;margin:0;font-size:13px;color:var(--muto)}.legenda i{width:12px;height:12px;border-radius:3px}.legenda i.s{margin-left:12px}
+.legenda i.o,.barre i.o{background:var(--blu)}.legenda i.s,.barre i.s{background:var(--ambra)}
+.mesi{display:grid;grid-template-columns:1fr auto;gap:6px 12px;text-align:left;background:var(--carta);border:0;border-radius:18px;padding:14px;margin-bottom:8px}
+.mesi b{text-transform:capitalize;font-size:16px}.mesi small{display:block;font-size:12px;color:var(--muto);font-weight:400}
+.mesi .soldi{text-align:right;font-weight:800;font-size:18px}
+.mesi .barre{grid-column:1/-1;display:flex;gap:2px;height:10px}.barre i{border-radius:4px}
+.mesi .sotto{grid-column:1/-1}

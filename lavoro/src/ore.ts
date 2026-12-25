@@ -91,8 +91,9 @@ export function netto(lordo: number, giorni: number): number {
 }
 
 /** Stima: ore per paga oraria con le maggiorazioni. Niente tredicesima. */
-export function stima(g: Giorno[], p: Paga): { lordo: number; netto: number } {
+export function stima(g: Giorno[], p: Paga, piu = { str: 0, fest: 0 }): { lordo: number; netto: number } {
   const t = totali(g);
+  t.str += piu.str; t.fest += piu.fest;                                 // ore ipotetiche di «se faccio ore in più»
   // festa non lavorata (o che cade di domenica): pagata un sesto della settimana
   const feste = g.filter((x) => festaNazionale(x.day) && (domenica(x.day) || !(x.ord + x.str + x.fest))).length;
   const settimana = 5 * (g.length ? Math.max(...g.map((x) => x.ord + x.permesso + x.ferie), 0) : 0);
@@ -103,4 +104,10 @@ export function stima(g: Giorno[], p: Paga): { lordo: number; netto: number } {
     + s1 * (1 + p.perc1 / 100) + s2 * (1 + p.perc2 / 100) + t.fest * (1 + p.percFest / 100) + t.maggiorate * p.percDomenica / 100 + t.notte * p.percNotte / 100;
   const lordo = Math.round((ore * p.oraria + (p.oraria ? p.fisso : 0)) * 100) / 100;
   return { lordo, netto: netto(lordo, g.length) };
+}
+
+/** Quanto si prende in più facendo `ore` di straordinario oltre quelle del mese. */
+export function inPiu(g: Giorno[], p: Paga, ore: number, festivo: boolean): { lordo: number; netto: number } {
+  const prima = stima(g, p), dopo = stima(g, p, { str: festivo ? 0 : ore, fest: festivo ? ore : 0 });
+  return { lordo: Math.round((dopo.lordo - prima.lordo) * 100) / 100, netto: Math.round((dopo.netto - prima.netto) * 100) / 100 };
 }

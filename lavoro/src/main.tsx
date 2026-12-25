@@ -10,10 +10,14 @@ import { daConfermare, daControllare, mancanti, prossimiAvvisi } from "./conferm
 import { MIN_PASSWORD, cifra, decifra } from "./copia";
 import { CartaNuvola } from "./Nuvola";
 import { Maturato } from "./Maturato";
+import { Extra } from "./Extra";
+import { Domande } from "./Domande";
+import { Anno } from "./Anno";
+import { domande, nonControllate, riepilogo } from "./anno";
 import { copiaAutomatica } from "./nuvola";
 import { agg, rimandato, controllaAggiornamento, installa, TESTO } from "./aggiorna";
 
-type Pagina = "ore" | "foglio" | "buste" | "opzioni";
+type Pagina = "ore" | "foglio" | "buste" | "anno" | "opzioni";
 const n = (x: number) => String(Math.round(x * 100) / 100).replace(".", ",");
 const euro = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
 const NOME: Record<Tipo | "ignoto", string> = { lavoro: "Lavoro", extra: "Straordinario nel riposo", riposo: "Riposo", ferie: "Ferie", permesso: "Permesso", sciopero: "Sciopero", malattia: "Malattia", ignoto: "Turno non arrivato" };
@@ -106,6 +110,7 @@ function Ore({ mese, cambia, opzioni }: { mese: string; cambia: (m: string) => v
       {(t.ass > 0 || t.mal > 0) && <small>Assenze {n(t.ass)} h · Malattia {n(t.mal)} h</small>}
       {t.notte > 0 && <small>Notturne (dalle 22:00) {n(t.notte)} h · +{n(S.paga.value.percNotte)}%</small>}
     </section>
+    <Extra giorni={giorni} paga={S.paga.value} />
     {t.ignoti > 0 && <p class="nota">{t.ignoti} giorni senza turno: toccali per scriverli.</p>}
     <div class="elenco">{giorni.map((g) => { const d = new Date(g.day + "T12:00:00"), h = g.ord + g.str + g.fest; return (
       <button class={"riga " + g.tipo + (g.str + g.fest ? " piu" : "") + (g.day === oggi ? " oggi" : "")} onClick={() => setApri(g.day)}>
@@ -151,9 +156,13 @@ function Buste({ avviso }: { avviso: string }) {
   const elenco = S.buste.value.slice().sort((a, b) => a.mese.localeCompare(b.mese));      // in ordine di mese, comunque si aggiungano
   const m = maturato(elenco, S.anagrafica.value.assunzione, S.oreGiorno.value);
   const [togli, setTogli] = useState("");
+  const saltate = nonControllate(elenco, S.giorniMese, S.paga.value);
+  // i turni dei mesi con busta servono per il confronto, anche se quei mesi non sono mai stati aperti
+  useEffect(() => { void (async () => { for (const b of elenco) await S.leggiTurni(b.mese); })(); }, [elenco.map((b) => b.mese).join(), S.chiave.value]);
   return <>
     <button class="pieno" onClick={() => T.scegliPdf("busta")}>Aggiungi busta paga (PDF)</button>
     {avviso && <p class="nota" role="status">{avviso}</p>}
+    {elenco.length > 0 && <Domande elenco={domande(elenco, S.giorniMese, S.paga.value, S.anagrafica.value.dipendente)} saltate={saltate} controllate={elenco.length - saltate.length} />}
     {m && <Maturato m={m} oreGiorno={S.oreGiorno.value} />}
     {elenco.map((b) => {
       const c = mancanti(S.giorniMese(b.mese), b.suppl, S.paga.value);
@@ -167,6 +176,16 @@ function Buste({ avviso }: { avviso: string }) {
       </section>; })}
     <p class="nota">Il PDF viene letto qui sul telefono e non viene conservato: restano solo questi numeri.</p>
   </>;
+}
+
+function Riepilogo({ apri }: { apri: (m: string) => void }) {
+  const [anno, setAnno] = useState(Number(S.meseOra().slice(0, 4)));
+  useEffect(() => {
+    let basta = false;
+    void (async () => { for (let i = 1; i <= 12 && !basta; i++) { const m = `${anno}-${String(i).padStart(2, "0")}`; if (m <= S.meseOra()) await S.leggiTurni(m); } })();
+    return () => { basta = true; };
+  }, [anno, S.chiave.value]);
+  return <Anno anno={anno} mesi={riepilogo(anno, S.meseOra(), S.giorniMese, S.buste.value, S.paga.value)} cambia={setAnno} apri={apri} />;
 }
 
 const CAMPI: [keyof Anagrafica, string][] = [["dipendente", "Dipendente"], ["azienda", "Azienda"], ["matr", "N° matricola"], ["contratto", "Contratto N°"], ["telefono", "Telefono azienda"], ["riferimento", "Persona di riferimento"], ["assunzione", "Data assunzione"], ["ccnl", "CCNL"], ["sede", "Matricola di sede"]];
@@ -319,7 +338,8 @@ function App() {
       {S.errore.value && <p class="nota" role="status">{S.errore.value}</p>}
       {pagina === "ore" ? <Ore mese={mese} cambia={setMese} opzioni={() => setPagina("opzioni")} />
         : pagina === "foglio" ? <Rapportino mese={mese} cambia={setMese} avviso={avviso} />
-        : pagina === "buste" ? <Buste avviso={avviso} /> : <Opzioni mese={mese} avviso={avviso} copia={copia} lascia={() => setCopia(null)} />}
+        : pagina === "buste" ? <Buste avviso={avviso} />
+        : pagina === "anno" ? <Riepilogo apri={(x) => { setMese(x); setPagina("ore"); scrollTo(0, 0); }} /> : <Opzioni mese={mese} avviso={avviso} copia={copia} lascia={() => setCopia(null)} />}
     </main>
     {agg.value.nuova > 0 && !rimandato.value && <div class="velo centro"><div class="conferma" role="dialog" aria-label="Nuovo aggiornamento">
       <h2>Nuovo aggiornamento</h2><p>È disponibile la versione 1.0.{agg.value.nuova}.</p><p class="nota">{TESTO[agg.value.stato]}</p>
@@ -333,7 +353,7 @@ function App() {
       {salvato && !T.ultimoNome.endsWith(".lavoro") && <button class="pieno" onClick={() => { T.apri(); setSalvato(null); }}>Apri il PDF</button>}
       <button onClick={() => setSalvato(null)}>{salvato ? "Fatto" : "Chiudi"}</button>
     </div></div>}
-    <nav>{([["ore", "Ore"], ["foglio", "Foglio"], ["buste", "Buste"], ["opzioni", "Opzioni"]] as [Pagina, string][]).map(([k, t]) =>
+    <nav>{([["ore", "Ore"], ["foglio", "Foglio"], ["buste", "Buste"], ["anno", "Anno"], ["opzioni", "Opzioni"]] as [Pagina, string][]).map(([k, t]) =>
       <button class={k === pagina ? "on" : ""} onClick={() => { setPagina(k); scrollTo(0, 0); }}>{t}</button>)}</nav>
   </>;
 }

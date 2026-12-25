@@ -185,6 +185,24 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   await nav("Ore");
   ok(/netto in busta/i.test(await testo()) && (await testo()).match(/1\.?000,00 €/) && /dai turni dell'app circa/.test(await testo()), "netto vero al posto della stima");
 
+  // ore in più, domande per l'agenzia, riepilogo dell'anno
+  const piu = pg.getByRole("region", { name: "Ore in più" });
+  const primaPiu = await piu.locator("strong").innerText();
+  await piu.getByRole("button", { name: "Un'ora in più" }).click();
+  ok(/11 ore/.test(await piu.innerText()) && (await piu.locator("strong").innerText()) !== primaPiu, "ore in più: il netto cambia");
+  await piu.getByRole("button", { name: "Domenica o festivo" }).click();
+  await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-piu.png") });
+  await nav("Buste");
+  const chiedere = pg.getByRole("region", { name: "Da chiedere all'agenzia" });
+  await pg.getByRole("region", { name: "Da chiedere all'agenzia" }).or(pg.getByRole("region", { name: "Da chiedere all’agenzia" })).first().waitFor();
+  ok(/niente da chiedere|mancano|non controllati/i.test(await chiedere.innerText()), "domande: sempre in vista");
+  await nav("Anno");
+  const tot = pg.getByRole("region", { name: "Totale dell'anno" });
+  ok(/netto del 2026/i.test(await tot.innerText()) && (await pg.locator(".mesi").count()) >= 2, "riepilogo dell'anno");
+  await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-anno.png"), fullPage: true });
+  await pg.locator(".mesi", { hasText: /marzo/i }).click();
+  ok(/marzo 2026/i.test(await testo()) && await pg.locator(".riga").count() === 31, "dal mese si aprono i giorni");
+
   // copia cifrata e ripristino
   await nav("Opzioni");
   const campo = pg.getByLabel("Password del file");
@@ -242,7 +260,7 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   ok(await pg.locator("label", { hasText: "Dipendente" }).locator("input").inputValue() === "ROSSI MARIO", "dati del foglio presi dalla busta");
   ok((await pg.evaluate(() => window.tel.promemoria)).includes(true), "promemoria impostato");
   await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-opzioni.png") });
-  for (const n of ["Ore", "Foglio", "Buste"]) { await nav(n); await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-" + n + ".png") }); }
+  for (const n of ["Ore", "Foglio", "Buste", "Anno"]) { await nav(n); await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-" + n + ".png") }); }
   ok(fuori.length === 0, "nessun altro collegamento: " + fuori.join(" "));
   ok(errori.length === 0, "nessun errore nella pagina: " + errori.join(" | "));
   await browser.close(); srv.close();

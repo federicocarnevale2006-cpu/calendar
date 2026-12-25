@@ -1,5 +1,6 @@
 // Prove dei calcoli. Dati inventati.
-import { giorno, totali, stima, netto, unisci, festaNazionale, giorniDi, spostaMese, PAGA_INIZIALE, Correzione } from "../src/ore";
+import { giorno, totali, stima, netto, unisci, festaNazionale, giorniDi, spostaMese, PAGA_INIZIALE, Correzione, inPiu } from "../src/ore";
+import { domande, nonControllate, riepilogo } from "../src/anno";
 import { leggiBusta, maturato } from "../src/busta";
 import { daConfermare, daControllare, mancanti, prossimiAvvisi, quandoChiedere } from "../src/conferme";
 
@@ -23,6 +24,22 @@ IBAN IT00X0000000000000000000000
 
 export default function (ok: (c: boolean, n: string) => void) {
   const r = { oreGiorno: 4 };
+  {
+    const paga = { ...PAGA_INIZIALE, oraria: 10 };
+    const mese = (m: string) => giorniDi(m).map((d) => giorno(d, d.endsWith("-03") ? ["09:00-17:00"] : [], undefined, r));
+    const su = inPiu(mese("2026-03"), paga, 10, false), fest = inPiu(mese("2026-03"), paga, 10, true);
+    ok(su.lordo === 115 && fest.lordo === 150 && su.netto > 0 && su.netto < 115 && inPiu(mese("2026-03"), paga, 0, false).netto === 0, "ore in più " + JSON.stringify([su, fest]));
+    ok(inPiu(mese("2026-03"), paga, 30, false).lordo === 26 * 11.5 + 4 * 11.8, "ore in più: oltre la soglia cambia la maggiorazione");
+    const busta = { mese: "2026-03", netto: 900, suppl: 1.5 };
+    const d = domande([busta], mese, paga, "ROSSI MARIO");
+    ok(d.length === 1 && d[0].mancano === 2.5 && /marzo 2026 vedo 1,5 ore/.test(d[0].messaggio) && /3\/3: 4 h/.test(d[0].messaggio) && d[0].messaggio.endsWith("ROSSI MARIO"), "domanda all'agenzia " + JSON.stringify(d));
+    ok(domande([{ ...busta, suppl: 4 }], mese, paga, "").length === 0, "se torna non chiede niente");
+    const vuoto = (m: string) => giorniDi(m).map((x) => giorno(x, undefined, undefined, r));
+    ok(nonControllate([busta], vuoto, paga)[0]?.perche === "mancano i turni" && nonControllate([{ mese: "2026-03" }], mese, paga)[0]?.perche === "in busta non leggo straordinari" && nonControllate([busta], mese, paga).length === 0, "le buste non controllate si dicono");
+    const soloFeb = (m: string) => m === "2026-02" ? mese(m) : giorniDi(m).map((x) => giorno(x, undefined, undefined, r));
+    const a = riepilogo(2026, "2026-03", soloFeb, [busta], paga);
+    ok(a.length === 2 && a[0].mese === "2026-02" && a[0].str === 4 && !a[0].vero && a[0].netto! > 0 && a[1].netto === 900 && a[1].vero && !a[1].turni && a[1].inCorso, "riepilogo anno " + JSON.stringify(a));
+  }
   const g = (day: string, turno?: string[], c?: Correzione) => giorno(day, turno, c, r);
   const otto = ["14:00-18:00", "09:30-13:30"];
   let x = g("2026-03-03", otto);
