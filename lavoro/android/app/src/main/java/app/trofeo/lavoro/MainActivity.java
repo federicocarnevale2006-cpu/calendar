@@ -12,6 +12,7 @@ import android.hardware.biometrics.BiometricPrompt;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.CancellationSignal;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.Base64;
 import android.view.Gravity;
@@ -45,7 +46,8 @@ public class MainActivity extends Activity {
     private WebView web;
     private TextView velo;                              // sta sopra le schermate mentre sono bloccate
     private Aggiornamento aggiornamento;
-    private boolean sbloccato, chiedendo;
+    private boolean sbloccato, daChiedere;              // daChiedere: chiedi l'impronta appena l'app e' davvero davanti
+    private CancellationSignal richiestaInCorso;
     private long uscito;
     private String scelta;                              // "busta" o "modulo" mentre si sceglie un file
 
@@ -80,7 +82,7 @@ public class MainActivity extends Activity {
         velo.setBackgroundColor(0x40000000);
         velo.setClickable(true);                        // i tocchi si fermano qui
         velo.setFocusable(true);
-        velo.setOnClickListener(v -> chiedi());
+        velo.setOnClickListener(v -> chiedi());        // il tocco rifa' sempre la richiesta, anche se una si era persa
 
         // nell'elenco delle app recenti non si vede il contenuto
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false);
@@ -107,7 +109,7 @@ public class MainActivity extends Activity {
         InputMethodManager tastiera = getSystemService(InputMethodManager.class);
         if (tastiera != null) tastiera.hideSoftInputFromWindow(web.getWindowToken(), 0);
         web.clearFocus();
-        velo.setText("");
+        velo.setText("Tocca per sbloccare");
         velo.setVisibility(View.VISIBLE);
         velo.requestFocus();
     }
@@ -120,31 +122,46 @@ public class MainActivity extends Activity {
         web.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
     }
 
+    private void annulla() {
+        CancellationSignal c = richiestaInCorso;
+        richiestaInCorso = null;                        // le risposte della richiesta vecchia non contano piu'
+        if (c != null) c.cancel();
+    }
+
     private void chiedi() {
-        if (sbloccato || chiedendo) return;
+        if (sbloccato) return;
         if (!getSystemService(KeyguardManager.class).isDeviceSecure()) {
             Toast.makeText(this, "Metti un blocco schermo al telefono per proteggere Lavoro", Toast.LENGTH_LONG).show();
             mostra();
             return;
         }
-        chiedendo = true;
+        annulla();
+        final CancellationSignal questa = new CancellationSignal();
+        richiestaInCorso = questa;
         new BiometricPrompt.Builder(this)
                 .setTitle("Lavoro")
                 .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK | BiometricManager.Authenticators.DEVICE_CREDENTIAL)
                 .build()
-                .authenticate(new CancellationSignal(), getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
+                .authenticate(questa, getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
                     @Override
-                    public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { chiedendo = false; mostra(); consegnaRimasta(); }
+                    public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) {
+                        if (richiestaInCorso != questa) return;
+                        richiestaInCorso = null;
+                        mostra();
+                        consegnaRimasta();
+                    }
                     @Override
-                    public void onAuthenticationError(int codice, CharSequence testo) { chiedendo = false; velo.setText("Tocca per sbloccare"); }
+                    public void onAuthenticationError(int codice, CharSequence testo) {
+                        if (richiestaInCorso == questa) richiestaInCorso = null;
+                    }
                 });
     }
 
-    /** Toccata la notifica dell'orario: si torna alla pagina delle ore (resta il blocco con l'impronta). */
-    @Override
-    protected void onNewIntent(Intent i) {
-        super.onNewIntent(i);
-        if (i.getBooleanExtra("oggi", false)) pagina("window.__oggi&&window.__oggi()");
+    /** Chiede da sola una volta per ogni rientro, e solo quando il telefono e' sbloccato e l'app e' davanti. */
+    private void chiediSeTocca() {
+        if (!daChiedere || sbloccato || !hasWindowFocus() || getSystemService(KeyguardManager.class).isKeyguardLocked()) return;
+        daChiedere = false;
+        chiedi();
     }
 
     @Override
@@ -155,12 +172,21 @@ public class MainActivity extends Activity {
             blocca();
         }
         uscito = 0;
-        chiedi();
+        daChiedere = true;
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean davanti) {
+        super.onWindowFocusChanged(davanti);
+        if (davanti) chiediSeTocca();
     }
 
     @Override
     protected void onStop() {
         uscito = SystemClock.elapsedRealtime();
+        // schermo spento: la richiesta aperta andrebbe persa (con lo schermo acceso puo' essere la finestra del PIN)
+        PowerManager schermo = getSystemService(PowerManager.class);
+        if (schermo != null && !schermo.isInteractive()) annulla();
         super.onStop();
     }
 
@@ -208,5 +234,5 @@ public class MainActivity extends Activity {
     protected void onPause() { web.onPause(); super.onPause(); }
 
     @Override
-    protected void onResume() { super.onResume(); web.onResume(); }
+    protected void onResume() { super.onResume(); web.onResume(); chiediSeTocca(); }
 }
