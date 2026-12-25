@@ -9,6 +9,7 @@ import * as T from "./telefono";
 import { daConfermare, daControllare, mancanti, prossimiAvvisi } from "./conferme";
 import { MIN_PASSWORD, cifra, decifra } from "./copia";
 import { CartaNuvola } from "./Nuvola";
+import { Maturato } from "./Maturato";
 import { copiaAutomatica } from "./nuvola";
 import { agg, rimandato, controllaAggiornamento, installa, TESTO } from "./aggiorna";
 
@@ -17,7 +18,6 @@ const n = (x: number) => String(Math.round(x * 100) / 100).replace(".", ",");
 const euro = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
 const NOME: Record<Tipo | "ignoto", string> = { lavoro: "Lavoro", extra: "Straordinario nel riposo", riposo: "Riposo", ferie: "Ferie", permesso: "Permesso", sciopero: "Sciopero", malattia: "Malattia", ignoto: "Turno non arrivato" };
 const SETTIMANA = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"];
-const intero = (x: number) => (Math.round(x / 10) * 10).toLocaleString("it-IT", { useGrouping: true }) + " €";
 const testoFasce = (f: [number, number][]) => f.map(([a, b]) => `${hm(a)}–${hm(b)}`).join(" · ");
 
 function Mese({ mese, cambia }: { mese: string; cambia: (m: string) => void }) {
@@ -154,22 +154,7 @@ function Buste({ avviso }: { avviso: string }) {
   return <>
     <button class="pieno" onClick={() => T.scegliPdf("busta")}>Aggiungi busta paga (PDF)</button>
     {avviso && <p class="nota" role="status">{avviso}</p>}
-    {m && <section class="carta tabella maturato"><span class="eti">Maturato fino a {nomeMese(m.mese)}</span>
-      {m.tfr !== undefined && <p><span>TFR (lordo)</span><b>circa {euro(m.tfr)}</b></p>}
-      {([["Ferie", m.ferie], ["Permessi (ROL)", m.rol], ["Ex festività", m.exfest]] as [string, number | undefined][]).map(([a, v]) => v !== undefined &&
-        <p><span>{a}</span><b>{n(v)} h<small>≈ {n(Math.round(v / S.oreGiorno.value * 10) / 10)} giorni</small></b></p>)}
-      {m.nonGodute !== undefined && m.nonGodute > 0 && <p><span>Ferie e permessi non goduti (lordo)</span><b>circa {euro(m.nonGodute)}</b></p>}
-      {m.tredicesima !== undefined && <p><span>Tredicesima (lorda)</span><b>circa {euro(m.tredicesima)}</b></p>}
-      {m.pagata > 0 && <p><span>di cui già in busta</span><b>{euro(m.pagata)}</b></p>}
-      {m.tfr === undefined ? <p class="nota">Per il TFR togli e aggiungi di nuovo l'ultima busta.</p>
-        : m.stimati > 0 && <p class="nota">TFR: {m.stimati} {m.stimati === 1 ? "mese stimato" : "mesi stimati"} con la media. Aggiungi le altre buste per un numero più preciso.</p>}
-    </section>}
-    {m?.prossimo && <section class="carta tabella maturato"><span class="eti">Previsione {m.prossimo.anno}</span>
-      <p><span>Tredicesima</span><b>circa {intero(m.prossimo.tredicesimaNetta)} netti<small>{intero(m.prossimo.tredicesima)} lordi</small></b></p>
-      <p><span>TFR dell'anno (lordo)</span><b>circa {intero(m.prossimo.tfr)}</b></p>
-      {m.prossimo.totale !== undefined && <p><span>TFR totale a fine {m.prossimo.anno} (lordo)</span><b>circa {intero(m.prossimo.totale)}</b></p>}
-      <p class="nota">Se lavori tutto l'anno con le stesse ore e paga. Il netto del TFR è più basso. Se il TFR va a un fondo pensione non ti arriva in busta.</p>
-    </section>}
+    {m && <Maturato m={m} oreGiorno={S.oreGiorno.value} />}
     {elenco.map((b) => {
       const c = mancanti(S.giorniMese(b.mese), b.suppl, S.paga.value);
       return <section class="carta tabella"><span class="eti">{nomeMese(b.mese)}</span>

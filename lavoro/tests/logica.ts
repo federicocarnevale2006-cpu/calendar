@@ -51,6 +51,8 @@ export default function (ok: (c: boolean, n: string) => void) {
   const b = leggiBusta(BUSTA_FINTA)!;
   ok(!!b && b.busta.mese === "2026-03" && b.busta.netto === 1000 && b.busta.lordo === 1221.7 && b.busta.oraria === 10 && b.busta.suppl === 36.5, "busta: numeri " + JSON.stringify(b?.busta));
   ok(b.busta.ferie === 20.5 && b.busta.rol === 8 && b.busta.exfest === 4.25, "busta: saldi");
+  const dettaglio = leggiBusta("Novembre 2026\nRetribuzione 1,00 8,80 1,00\nR.O.L. : Res.AP Matur. 16,595 Goduto 2,000 Saldo 14,595\nFERIE : Res.AP Matur. 36,878 Goduto Saldo 36,878\nExFEST : Res.AP 1,500 Matur. 2,000 Goduto Saldo 3,500")!.busta;
+  ok(dettaglio.rolMat === 16.595 && dettaglio.rolGod === 2 && dettaglio.rol === 14.595 && dettaglio.ferieMat === 36.878 && dettaglio.ferieGod === 0 && dettaglio.exfestRes === 1.5 && dettaglio.exfestMat === 2 && dettaglio.ferieRes === 0, "busta: maturate e usate " + JSON.stringify(dettaglio));
   ok(b.anagrafica.dipendente === "ROSSI MARIO" && b.anagrafica.matr === "123456" && b.anagrafica.assunzione === "02/02/2026" && b.anagrafica.azienda === "ESEMPIO S.R.L.", "busta: dati per il foglio " + JSON.stringify(b.anagrafica));
   ok(!/RSSMRA|IT00X/.test(JSON.stringify(b)), "codice fiscale e IBAN non vengono tenuti");
   ok(b.busta.tfr === 50 && b.busta.tredicesima === 100, "busta: TFR e tredicesima " + JSON.stringify(b.busta));

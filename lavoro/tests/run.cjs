@@ -143,8 +143,16 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   ok((await testo()).includes("1000,00 €") || (await testo()).includes("1.000,00 €"), "netto mostrato");
   const memoria = await pg.evaluate(() => JSON.stringify(localStorage));
   ok(!/RSSMRA|IT00X|JVBER/.test(memoria), "in memoria niente codice fiscale, IBAN o PDF della busta");
-  ok(/maturato fino a marzo 2026/i.test(await testo()) && (await testo()).includes("circa 100,00"), "maturato nella pagina Buste");
-  ok(/previsione 2027/i.test(await testo()) && (await testo()).includes("870 € lordi") && (await testo()).includes("780 €"), "previsione anno prossimo");
+  const mat = pg.getByRole("region", { name: "Maturato" }), prev = pg.getByRole("region", { name: "Previsione" });
+  ok(/maturato fino a marzo 2026/i.test(await mat.innerText()) && (await mat.innerText()).includes("100 € lordi") && !(await mat.innerText()).includes("messa da parte"), "maturato: solo i numeri grandi");
+  await mat.getByRole("button", { name: /Giorni liberi/ }).click();
+  ok(/Un tuo giorno vale 4 ore/.test(await mat.innerText()), "giorni liberi: spiegazione al tocco");
+  await mat.getByRole("button", { name: /TFR/ }).click();
+  ok(/messa da parte/.test(await mat.innerText()) && /marzo: 50,00 €/ && /Totale: 100,00 €/.test(await mat.innerText()), "TFR: spiegazione mese per mese");
+  await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-perche.png"), fullPage: true });
+  await mat.getByRole("button", { name: /TFR/ }).click();
+  ok(!/messa da parte/.test(await mat.innerText()), "si richiude");
+  ok(/nel 2027/i.test(await prev.innerText()) && (await prev.innerText()).includes("780 € lordi"), "previsione anno prossimo");
   // un mese precedente aggiunto dopo va comunque al suo posto
   await pg.evaluate((b) => window.__pdf("busta", b), await pdf(righe.map((x) => x.replace("Marzo 2026", "Gennaio 2026"))));
   await pg.getByText("Busta di gennaio 2026 aggiunta.").waitFor({ timeout: 20000 });

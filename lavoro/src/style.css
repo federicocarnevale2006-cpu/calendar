@@ -48,3 +48,14 @@ nav button{flex:1;border-color:transparent;background:none;border-radius:99px;pa
 @media (prefers-reduced-motion:no-preference){.segno{animation:segno .35s ease-out}@keyframes segno{from{transform:scale(.3)}to{transform:scale(1)}}}
 .conferme{border:2px solid var(--ambra);margin-bottom:12px}.conferme b{font-size:19px;text-transform:capitalize}
 .dubbio{display:flex;gap:12px;text-align:left;align-items:baseline}.dubbio b{white-space:nowrap}.dubbio span{color:var(--muto);font-size:14px}
+.voce{border-top:1px solid #ffffff14}
+.voce:first-of-type{border-top:0}
+.voce>button{display:grid;grid-template-columns:1fr auto;gap:2px 12px;width:100%;text-align:left;background:none;border:0;padding:14px 0;margin:0;color:inherit;font:inherit}
+.voce>button span,.voce>button b,.voce>button small{grid-column:1/-1}
+.voce>button span{color:var(--muto);font-size:15px;font-weight:400}
+.voce>button b{font-size:28px;font-weight:800;line-height:1.2}
+.voce>button small{font-size:15px;color:var(--muto);font-weight:400}
+.voce>button i{grid-column:2;grid-row:1;font-style:normal;font-size:14px;font-weight:600;color:var(--ambra)}
+.voce>button span{grid-column:1;grid-row:1}
+.perche{font-size:15px;line-height:1.5;padding:0 0 12px}
+.perche p{margin:0 0 10px}

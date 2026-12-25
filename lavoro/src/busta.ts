@@ -3,6 +3,8 @@
 export interface Busta {
   mese: string; netto?: number; lordo?: number; oraria?: number; oreOrd?: number; suppl?: number;
   ferie?: number; rol?: number; exfest?: number;
+  ferieMat?: number; ferieGod?: number; rolMat?: number; rolGod?: number; exfestMat?: number; exfestGod?: number;   // maturate e usate nell'anno
+  ferieRes?: number; rolRes?: number; exfestRes?: number;                                                         // avanzate dall'anno prima
   tfr?: number; tredicesima?: number;                 // TFR accantonato nel mese, 13ª pagata in questa busta
 }
 export interface Anagrafica { dipendente: string; azienda: string; matr: string; contratto: string; telefono: string; riferimento: string; assunzione: string; ccnl: string; sede: string }
@@ -25,6 +27,12 @@ export function leggiBusta(testo: string): { busta: Busta; anagrafica: Partial<A
   if (trovato) busta.suppl = Math.round(suppl * 1000) / 1000;
   const saldo = (voce: string) => primo(new RegExp(`${voce}\\s*:[^\\n]*?Saldo\\s+(${NUM})`, "i"));
   busta.ferie = saldo("FERIE"); busta.rol = saldo("R\\.O\\.L\\."); busta.exfest = saldo("ExFEST");
+  for (const [campo, voce] of [["ferie", "FERIE"], ["rol", "R\\.O\\.L\\."], ["exfest", "ExFEST"]] as const) {
+    const riga = testo.match(new RegExp(`${voce}\\s*:([^\\n]*?)Saldo`, "i"))?.[1];
+    if (riga === undefined) continue;
+    const dopo = (nome: string) => { const x = riga.match(new RegExp(`${nome}\\s+(${NUM})`, "i")); return x ? num(x[1]) : 0; };
+    busta[`${campo}Mat`] = dopo("Matur\\."); busta[`${campo}God`] = dopo("Goduto"); busta[`${campo}Res`] = dopo("Res\\.AP");
+  }
   busta.tfr = primo(new RegExp(`TFR accantonato mese[^\\n]*?(${NUM})`, "i"));
   let tred = 0;
   for (const x of testo.matchAll(new RegExp(`Tredicesima[^\\n]*?(${NUM})[ \\t]*$`, "gim"))) tred += num(x[1]);
@@ -109,7 +117,7 @@ export function maturato(buste: Busta[], assunzione: string, oreGiorno: number) 
     const delAnno = mese * 12 + quota(mensile);                          // 12 mesi piu' la parte della tredicesima
     const restano = 11 - fine % 12;                                      // mesi dopo l'ultima busta, nello stesso anno
     prossimo = {
-      anno: anno + 1, tredicesima: tondo(mensile),
+      anno: anno + 1, tredicesima: tondo(mensile), mese: tondo(mese), restano,
       tredicesimaNetta: tondo(mensile * (1 - 0.0934) * (1 - 0.23)),     // contributi 9,34% e Irpef 23%, senza detrazioni
       tfr: tondo(delAnno), totale: tfr === undefined ? undefined : tondo(tfr + restano * mese + delAnno),
     };
@@ -117,5 +125,5 @@ export function maturato(buste: Busta[], assunzione: string, oreGiorno: number) 
   // ferie e permessi residui: se non goduti vengono liquidati alla paga oraria (lordo)
   const saldi = [ultima.ferie, ultima.rol, ultima.exfest].filter((x): x is number => x !== undefined);
   const nonGodute = oraria && saldi.length ? tondo(Math.max(0, saldi.reduce((s, x) => s + x, 0)) * oraria) : undefined;
-  return { nonGodute, prossimo, mese: ultima.mese, ferie: ultima.ferie, rol: ultima.rol, exfest: ultima.exfest, tfr, stimati, tredicesima, pagata };
+  return { nonGodute, prossimo, oraria, mesi13, lette: lette.slice().sort((a, b) => a.mese.localeCompare(b.mese)), ultima, mese: ultima.mese, ferie: ultima.ferie, rol: ultima.rol, exfest: ultima.exfest, tfr, stimati, tredicesima, pagata };
 }
