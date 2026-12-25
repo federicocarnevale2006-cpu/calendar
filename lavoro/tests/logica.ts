@@ -1,6 +1,7 @@
 // Prove dei calcoli. Dati inventati.
 import { giorno, totali, stima, netto, unisci, festaNazionale, giorniDi, spostaMese, PAGA_INIZIALE, Correzione } from "../src/ore";
 import { leggiBusta, maturato } from "../src/busta";
+import { daConfermare, prossimiAvvisi, quandoChiedere } from "../src/conferme";
 
 export const BUSTA_FINTA = `PERIODO DI RETRIBUZIONE
 Marzo 2026
@@ -66,6 +67,12 @@ export default function (ok: (c: boolean, n: string) => void) {
   ok(leggiBusta(BUSTA_FINTA.replace("SS1800 Lavoro supplementare 18%", "S02500 Straordinario 25%"))!.busta.suppl === 36.5, "anche lo straordinario al 25% conta");
   ok(g("2026-03-03", ["20:00-00:00"]).notte === 2 && g("2026-03-03", ["20:00-22:00"]).notte === 0, "notturne dalle 22");
   ok(g("2026-03-03", ["23:00-02:00"]).notte === 3 && g("2026-03-03", ["06:00-10:00"]).notte === 1, "notturne oltre mezzanotte e mattina presto");
+  const ora = (d: number, h: number, m = 0) => new Date(2026, 2, d, h, m).getTime();
+  const lav = g("2026-03-03", ["08:00-12:00", "12:30-16:30"]), notte = g("2026-03-03", ["20:00-00:00"]), rip = g("2026-03-04", []);
+  ok(quandoChiedere(lav) === ora(3, 16, 40) && quandoChiedere(notte) === ora(4, 0, 10) && quandoChiedere(rip) === ora(4, 20), "quando chiedere l'orario");
+  ok(daConfermare([lav, rip], "2026-03-01", ora(3, 17), true).length === 1 && daConfermare([lav, rip], "2026-03-01", ora(5, 0), false).length === 1
+    && daConfermare([lav, rip], "2026-03-04", ora(5, 0), true).length === 1 && daConfermare([{ ...lav, corretto: true }], "2026-03-01", ora(5, 0), true).length === 0, "giorni da confermare");
+  ok(prossimiAvvisi([rip, lav], ora(3, 12), true).join() === [ora(3, 16, 40), ora(4, 20)].join() && prossimiAvvisi([rip, lav], ora(3, 17), false).length === 0, "prossime notifiche");
   const conNotte = stima([g("2026-03-03", ["20:00-00:00"])], { ...PAGA_INIZIALE, oraria: 10 });
   ok(conNotte.lordo === 43, "2 ore notturne al 15%: " + conNotte.lordo);
   ok(leggiBusta("una lettera qualsiasi") === null, "non e' una busta");

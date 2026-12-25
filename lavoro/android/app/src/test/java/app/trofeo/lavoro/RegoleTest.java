@@ -1,5 +1,6 @@
 package app.trofeo.lavoro;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -30,5 +31,15 @@ public class RegoleTest {
         assertFalse(Regole.nomeValido(null));
         assertTrue(Regole.tipoValido("busta"));
         assertFalse(Regole.tipoValido("x');alert(1)//"));
+    }
+
+    @Test
+    public void istantiDelleNotifiche() {
+        assertArrayEquals(new long[] { 1772553600000L, 1772640000000L }, Regole.istanti("1772553600000,1772640000000"));
+        assertEquals(0, Regole.istanti("").length);
+        assertEquals(0, Regole.istanti(null).length);
+        assertEquals(0, Regole.istanti("ciao,1772553600000").length);
+        assertEquals(1772640000000L, Regole.prossimo(new long[] { 1772640000000L, 1772553600000L }, 1772553600000L));
+        assertEquals(0L, Regole.prossimo(new long[0], 1L));
     }
 }

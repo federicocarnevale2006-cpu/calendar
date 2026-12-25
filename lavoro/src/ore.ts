@@ -1,9 +1,9 @@
 // Ore, rapportino e stima della paga. Funzioni pure, provate in tests/.
 export type Tipo = "lavoro" | "extra" | "riposo" | "ferie" | "permesso" | "sciopero" | "malattia";
-export interface Correzione { tipo: Tipo; fasce: string[]; festivo?: boolean }
+export interface Correzione { tipo: Tipo; fasce: string[]; festivo?: boolean; confermato?: boolean }
 export interface Regole { oreGiorno: number }
 export interface Giorno {
-  day: string; tipo: Tipo | "ignoto"; fasce: [number, number][]; festivo: boolean; corretto: boolean;
+  day: string; tipo: Tipo | "ignoto"; fasce: [number, number][]; festivo: boolean; corretto: boolean; confermato?: boolean;
   ord: number; str: number; fest: number; ass: number; mal: number; ferie: number; permesso: number; maggiorate: number; notte: number;
 }
 
@@ -52,7 +52,7 @@ export function giorno(day: string, turno: string[] | undefined, corr: Correzion
   const lavorato = tipo === "lavoro" || tipo === "extra";
   const fasce = lavorato ? unisci(corr ? corr.fasce : turno ?? []) : [];
   const festivo = corr?.festivo ?? (domenica(day) || festaNazionale(day));
-  const g: Giorno = { day, tipo, fasce, festivo, corretto: !!corr, ord: 0, str: 0, fest: 0, ass: 0, mal: 0, ferie: 0, permesso: 0, maggiorate: 0, notte: oreNotte(fasce) };
+  const g: Giorno = { day, tipo, fasce, festivo, corretto: !!corr, confermato: corr?.confermato, ord: 0, str: 0, fest: 0, ass: 0, mal: 0, ferie: 0, permesso: 0, maggiorate: 0, notte: oreNotte(fasce) };
   const h = oreDi(fasce), base = regole.oreGiorno;
   // ore in un giorno che era di riposo: tutte straordinarie
   if (tipo === "extra" && h) { if (festivo) g.fest = h; else g.str = h; }

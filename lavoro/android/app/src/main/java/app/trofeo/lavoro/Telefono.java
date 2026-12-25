@@ -97,6 +97,10 @@ public final class Telefono {
     @JavascriptInterface
     public void promemoria(boolean si) { Promemoria.imposta(app.getApplicationContext(), si); }
 
+    /** Quando chiedere l'orario del giorno: arrivano solo numeri. */
+    @JavascriptInterface
+    public void avvisi(String istanti) { Promemoria.giornate(app.getApplicationContext(), istanti); }
+
     @JavascriptInterface
     public boolean notificheOk() { return NotificationManagerCompat.from(app).areNotificationsEnabled(); }
 

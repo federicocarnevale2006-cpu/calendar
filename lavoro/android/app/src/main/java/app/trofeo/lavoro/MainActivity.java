@@ -140,6 +140,13 @@ public class MainActivity extends Activity {
                 });
     }
 
+    /** Toccata la notifica dell'orario: si torna alla pagina delle ore (resta il blocco con l'impronta). */
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (i.getBooleanExtra("oggi", false)) pagina("window.__oggi&&window.__oggi()");
+    }
+
     @Override
     protected void onStart() {
         super.onStart();

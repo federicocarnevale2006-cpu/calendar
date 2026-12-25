@@ -6,6 +6,7 @@ import { Correzione, Giorno, Tipo, hm, spostaMese, stima, totali, ymd } from "./
 import { leggiBusta, maturato, testoPdf, Anagrafica } from "./busta";
 import { compila, controllaModulo, nomeMese } from "./rapportino";
 import * as T from "./telefono";
+import { daConfermare, prossimiAvvisi } from "./conferme";
 import { agg, rimandato, controllaAggiornamento, installa, TESTO } from "./aggiorna";
 
 type Pagina = "ore" | "foglio" | "buste" | "opzioni";
@@ -20,9 +21,9 @@ function Mese({ mese, cambia }: { mese: string; cambia: (m: string) => void }) {
   return <div class="mese"><button aria-label="Mese prima" onClick={() => cambia(spostaMese(mese, -1))}>‹</button><b>{nomeMese(mese)}</b><button aria-label="Mese dopo" onClick={() => cambia(spostaMese(mese, 1))}>›</button></div>;
 }
 
-function Modifica({ g, chiudi }: { g: Giorno; chiudi: () => void }) {
+function Modifica({ g, chiudi, lavorato }: { g: Giorno; chiudi: () => void; lavorato?: boolean }) {
   const testo = (m: number | undefined) => m === undefined ? "" : hm(m).padStart(5, "0");
-  const [tipo, setTipo] = useState<Tipo>(g.tipo === "ignoto" ? "lavoro" : g.tipo);
+  const [tipo, setTipo] = useState<Tipo>(g.tipo === "ignoto" ? "lavoro" : lavorato && g.tipo === "riposo" ? "extra" : g.tipo);
   const [t, setT] = useState<string[]>([0, 1, 2, 3].map((i) => testo(g.fasce[Math.floor(i / 2)]?.[i % 2])));
   const [festivo, setFestivo] = useState(g.festivo);
   const [err, setErr] = useState("");
@@ -56,11 +57,31 @@ function Modifica({ g, chiudi }: { g: Giorno; chiudi: () => void }) {
   </div></div>;
 }
 
+/** Il giorno piu' vecchio ancora senza risposta: «Coincide» oppure scrivi l'orario. */
+function Conferma() {
+  const [apri, setApri] = useState(false);
+  const mese = S.meseOra();
+  const attesa = S.chiedi.value ? daConfermare([...S.giorniMese(spostaMese(mese, -1)), ...S.giorniMese(mese)], S.chiediDal.value, Date.now(), S.chiediRiposi.value) : [];
+  const g = attesa[0];
+  if (!g) return null;
+  const d = new Date(g.day + "T12:00:00");
+  return <section class="carta conferme" aria-label="Da confermare">
+    <span class="eti">Da confermare{g.day === ymd(new Date()) ? " · oggi" : ""}</span>
+    <b>{SETTIMANA[d.getDay()]} {d.getDate()} {nomeMese(g.day.slice(0, 7))}</b>
+    <p>{g.tipo === "ignoto" ? "Turno non arrivato" : g.fasce.length ? testoFasce(g.fasce) : NOME[g.tipo]}</p>
+    {g.tipo !== "ignoto" && <button class="pieno" onClick={() => S.conferma(g)}>Coincide</button>}
+    <button onClick={() => setApri(true)}>{g.tipo === "ignoto" ? "Scrivo l'orario" : "No, scrivo l'orario"}</button>
+    {attesa.length > 1 && <small>Poi {attesa.length - 1 === 1 ? "un altro giorno" : `altri ${attesa.length - 1} giorni`}</small>}
+    {apri && <Modifica key={g.day} g={g} lavorato chiudi={() => setApri(false)} />}
+  </section>;
+}
+
 function Ore({ mese, cambia, opzioni }: { mese: string; cambia: (m: string) => void; opzioni: () => void }) {
   const giorni = S.giorniMese(mese), t = totali(giorni), s = stima(giorni, S.paga.value);
   const [apri, setApri] = useState("");
   const oggi = ymd(new Date());
   return <>
+    <Conferma />
     <Mese mese={mese} cambia={cambia} />
     {!S.chiave.value && <button class="avviso" onClick={opzioni}><b>Collega il Calendario</b><small>Così i turni si compilano da soli</small></button>}
     <section class="eroe">
@@ -77,7 +98,7 @@ function Ore({ mese, cambia, opzioni }: { mese: string; cambia: (m: string) => v
       <button class={"riga " + g.tipo + (g.str + g.fest ? " piu" : "") + (g.day === oggi ? " oggi" : "")} onClick={() => setApri(g.day)}>
         <span class={"data" + (g.festivo ? " festa" : "")}><b>{d.getDate()}</b>{SETTIMANA[d.getDay()]}</span>
         <i class="barra" aria-hidden="true" />
-        <span class="cosa">{g.fasce.length ? testoFasce(g.fasce) : NOME[g.tipo]}{g.notte > 0 && <small>{n(g.notte)} h notturne</small>}{g.corretto && <small>corretto da te</small>}</span>
+        <span class="cosa">{g.fasce.length ? testoFasce(g.fasce) : NOME[g.tipo]}{g.notte > 0 && <small>{n(g.notte)} h notturne</small>}{g.corretto && <small>{g.confermato ? "✓ confermato" : "corretto da te"}</small>}</span>
         <span class="h">{h ? n(h) + " h" : g.ass ? n(g.ass) + " h ass." : g.mal ? n(g.mal) + " h mal." : ""}</span>
       </button>); })}</div>
     {apri && <Modifica g={giorni.find((g) => g.day === apri)!} chiudi={() => setApri("")} />}
@@ -185,6 +206,10 @@ function Opzioni({ mese, avviso }: { mese: string; avviso: string }) {
       <Numero etichetta="Notturne (dalle 22:00) %" valore={p.percNotte} salva={P("percNotte")} />
       <Numero etichetta="Voci fisse ogni mese € (lordi)" valore={p.fisso} salva={P("fisso")} />
     </section>
+    <section class="carta"><span class="eti">Orario di ogni giorno</span>
+      <label class="spunta"><input type="checkbox" checked={S.chiedi.value} onChange={(e) => { const si = (e.target as HTMLInputElement).checked; if (si) { S.chiediDal.value = ymd(new Date()); if (!T.notificheOk()) T.chiediNotifiche(); } S.chiedi.value = si; }} /> Chiedimi che orario ho fatto</label>
+      {S.chiedi.value && <label class="spunta"><input type="checkbox" checked={S.chiediRiposi.value} onChange={(e) => { S.chiediRiposi.value = (e.target as HTMLInputElement).checked; }} /> Anche nei giorni di riposo (alle 20)</label>}
+    </section>
     <section class="carta"><span class="eti">Promemoria di fine mese</span>
       <label class="spunta"><input type="checkbox" checked={S.promemoria.value} onChange={(e) => { const si = (e.target as HTMLInputElement).checked; S.promemoria.value = si; if (si && !T.notificheOk()) T.chiediNotifiche(); T.impostaPromemoria(si); }} /> Avvisami di mandare il foglio</label>
     </section>
@@ -225,15 +250,22 @@ function App() {
       } catch { setAvviso("Non riesco a leggere il file."); }
     });
     T.quandoSalvato(setSalvato);
+    T.quandoToccata(() => { setPagina("ore"); setMese(S.meseOra()); scrollTo(0, 0); });
+    const turniVicini = () => { void S.leggiTurni(S.meseOra()); void S.leggiTurni(spostaMese(S.meseOra(), 1)); };
+    turniVicini();
     T.impostaPromemoria(S.promemoria.value);
-    if (S.promemoria.value && !T.notificheOk()) T.chiediNotifiche();
+    if ((S.promemoria.value || S.chiedi.value) && !T.notificheOk()) T.chiediNotifiche();
     T.temaBarre(true);                                                  // l'app e' solo in stile «notte"
-    const torna = () => { if (!document.hidden) { setNascosto((x) => x + 1); controllaAggiornamento(); } };
+    const torna = () => { if (!document.hidden) { setNascosto((x) => x + 1); controllaAggiornamento(); turniVicini(); } };
     document.addEventListener("visibilitychange", torna);
     const ogni = setInterval(() => { if (!document.hidden) controllaAggiornamento(); }, 60000);
     return () => { document.removeEventListener("visibilitychange", torna); clearInterval(ogni); };
   }, []);
   useEffect(() => { if (nascosto) void S.leggiTurni(mese); }, [nascosto]);
+  // ogni volta che cambiano turni o risposte si rifanno le notifiche
+  const mese0 = S.meseOra();
+  const avvisi = S.chiedi.value ? prossimiAvvisi([-1, 0, 1, 2].flatMap((i) => S.giorniMese(spostaMese(mese0, i))), Date.now(), S.chiediRiposi.value) : [];
+  useEffect(() => { T.impostaAvvisi(avvisi); }, [avvisi.join()]);
   return <>
     <main>
       {S.errore.value && <p class="nota" role="status">{S.errore.value}</p>}

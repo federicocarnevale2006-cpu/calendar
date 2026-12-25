@@ -26,6 +26,10 @@ export const anagrafica = salvato<Anagrafica>("anagrafica", { dipendente: "", az
 export const buste = salvato<Busta[]>("buste", []);
 export const modulo = salvato<string>("modulo", "");
 export const promemoria = salvato<boolean>("promemoria", true);
+export const chiedi = salvato<boolean>("chiedi", true);                       // notifica giornaliera
+export const chiediRiposi = salvato<boolean>("chiedi-riposi", true);
+export const chiediDal = salvato<string>("conferme-dal", "");                  // prima di questo giorno non si chiede
+if (!chiediDal.value) chiediDal.value = ymd(new Date());
 export const aggiornato = salvato<number>("aggiornato", 0);
 
 export const giorniMese = (mese: string): Giorno[] => giorniDi(mese).map((d) => giorno(d, turni.value[d], correzioni.value[d], { oreGiorno: oreGiorno.value }, motivi.value[d]));
@@ -54,6 +58,12 @@ export async function leggiTurni(mese: string): Promise<void> {
     aggiornato.value = Date.now();
     errore.value = "";
   } catch { errore.value = "Senza rete: uso gli ultimi turni salvati."; }
+}
+/** «Coincide»: l'orario di quel giorno resta fermo, anche se poi la mail cambia. */
+export function conferma(g: Giorno): void {
+  if (g.tipo === "ignoto") return;
+  const fasce = g.tipo === "lavoro" || g.tipo === "extra" ? turni.value[g.day] ?? [] : [];
+  correzioni.value = { ...correzioni.value, [g.day]: { tipo: g.tipo, fasce, confermato: true } };
 }
 export const meseOra = () => ymd(new Date()).slice(0, 7);
 export const mesePrima = () => spostaMese(meseOra(), -1);

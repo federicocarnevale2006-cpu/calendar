@@ -46,3 +46,4 @@ nav button{flex:1;border-color:transparent;background:none;border-radius:99px;pa
 .segno{align-self:center;width:76px;height:76px;border-radius:50%;background:var(--verde);color:var(--carta);font-size:42px;font-weight:700;display:flex;align-items:center;justify-content:center}
 .segno.no{background:var(--rosso)}
 @media (prefers-reduced-motion:no-preference){.segno{animation:segno .35s ease-out}@keyframes segno{from{transform:scale(.3)}to{transform:scale(1)}}}
+.conferme{border:2px solid var(--ambra);margin-bottom:12px}.conferme b{font-size:19px;text-transform:capitalize}

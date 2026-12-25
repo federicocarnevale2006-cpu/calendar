@@ -37,9 +37,9 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   });
   await ctx.addInitScript(() => {
     window.Aggiorna = { controlla: () => { window.controlli = (window.controlli || 0) + 1; }, installa: () => { window.installato = true; } };
-    window.tel = { scelti: [], salvati: [], aperti: 0, condivisi: [], promemoria: [] };
+    window.tel = { scelti: [], salvati: [], aperti: 0, condivisi: [], promemoria: [], avvisi: [] };
     window.Telefono = { apri: () => window.tel.aperti++, scegliPdf: (t) => window.tel.scelti.push(t), salva: (n, b) => window.tel.salvati.push([n, b]), condividi: (n, b) => window.tel.condivisi.push([n, b]),
-      promemoria: (s) => window.tel.promemoria.push(s), notificheOk: () => true, chiediNotifiche: () => {}, tema: () => {} };
+      promemoria: (s) => window.tel.promemoria.push(s), avvisi: (s) => window.tel.avvisi.push(s), notificheOk: () => true, chiediNotifiche: () => {}, tema: () => {} };
   });
   const pg = await ctx.newPage();
   pg.on("pageerror", (e) => errori.push(String(e)));
@@ -82,6 +82,22 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   ok((await testo()).includes("corretto da te") && (await testo()).match(/4\s*\n?\s*ore totali/), "correzione salvata");
   await pg.reload(); await pg.getByText("corretto da te").waitFor();
   ok(!(await testo()).includes("14:00"), "la correzione resta dopo il riavvio e sopra il turno della mail");
+
+  // orario di ogni giorno: conferma o correzione
+  await pg.evaluate(() => { localStorage.setItem("lavoro-conferme-dal", JSON.stringify("2026-03-03")); localStorage.removeItem("lavoro-correzioni"); });
+  await pg.reload();
+  const attesa = pg.getByRole("region", { name: "Da confermare" });
+  ok((await attesa.innerText()).includes("9:30–13:30 · 14:00–18:00"), "chiede il giorno piu' vecchio");
+  await attesa.getByRole("button", { name: "Coincide", exact: true }).click();
+  ok((await testo()).includes("✓ confermato") && (await attesa.innerText()).match(/mer 4/i), "coincide: confermato e passa al giorno dopo");
+  await attesa.getByRole("button", { name: "No, scrivo l'orario" }).click();
+  const campi = pg.locator(".ore4 input");
+  await campi.nth(0).fill("09:00"); await campi.nth(1).fill("11:00");
+  await pg.getByRole("button", { name: "Salva" }).click();
+  const salvate = await pg.evaluate(() => JSON.parse(localStorage.getItem("lavoro-correzioni")));
+  ok(salvate["2026-03-03"].fasce.length === 2 && salvate["2026-03-04"].tipo === "extra" && salvate["2026-03-04"].fasce.join() === "09:00-11:00", "l'orario scritto sostituisce il riposo");
+  ok((await pg.evaluate(() => window.tel.avvisi)).some((s) => /^\d{13}(,\d{13})*$/.test(s)), "al telefono passano solo gli istanti delle notifiche");
+  await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-conferma.png") });
 
   // busta paga
   await nav("Buste");
