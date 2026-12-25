@@ -12,6 +12,7 @@ import { CartaNuvola } from "./Nuvola";
 import { Maturato } from "./Maturato";
 import { Extra } from "./Extra";
 import { Orario } from "./Orario";
+import { Anteprima } from "./Anteprima";
 import { Domande } from "./Domande";
 import { Anno } from "./Anno";
 import { domande, nonControllate, riepilogo } from "./anno";
@@ -129,11 +130,13 @@ function Rapportino({ mese, cambia, avviso }: { mese: string; cambia: (m: string
   const [err, setErr] = useState("");
   const [apri, setApri] = useState("");
   const dubbi = daControllare(giorni, S.chiedi.value ? S.chiediDal.value : "9999", Date.now(), S.oreGiorno.value);
-  const crea = async (come: "salva" | "condividi") => {
+  const [vedi, setVedi] = useState<Uint8Array | null>(null);
+  const nome = `Rapportino ${nomeMese(mese)}.pdf`;
+  const crea = async (come: "salva" | "condividi" | "vedi") => {
     setErr("");
     try {
       const pdf = await compila(T.daB64(S.modulo.value), mese, giorni, S.anagrafica.value, S.paga.value.percDomenica, S.paga.value.percNotte);
-      T[come](`Rapportino ${nomeMese(mese)}.pdf`, pdf);
+      if (come === "vedi") setVedi(pdf); else T[come](nome, pdf);
     } catch { setErr("Non riesco a creare il PDF: ricarica il modulo vuoto nelle Opzioni."); }
   };
   return <>
@@ -146,7 +149,9 @@ function Rapportino({ mese, cambia, avviso }: { mese: string; cambia: (m: string
     </section>}
     {apri && <Modifica key={apri} g={giorni.find((g) => g.day === apri)!} chiudi={() => setApri("")} />}
     {t.ignoti > 0 && <p class="nota">Attenzione: {t.ignoti} giorni senza turno, nel foglio restano vuoti.</p>}
-    {S.modulo.value ? <><button class="pieno" onClick={() => void crea("salva")}>Scarica PDF</button><button onClick={() => void crea("condividi")}>Condividi</button>
+    {vedi && <Anteprima pdf={vedi} salva={() => T.salva(nome, vedi)} condividi={() => T.condividi(nome, vedi)} chiudi={() => setVedi(null)} />}
+    {S.modulo.value ? <><button class="pieno" onClick={() => void crea("vedi")}>Guarda l'anteprima</button>
+      <button onClick={() => void crea("salva")}>Scarica PDF</button><button onClick={() => void crea("condividi")}>Condividi</button>
       <p class="nota">Il PDF va in Download. La firma la metti tu.</p></>
       : <><button class="pieno" onClick={() => T.scegliPdf("modulo")}>Carica il modulo vuoto</button><p class="nota">Si fa una volta sola, con il PDF vuoto del rapportino.</p></>}
     {(err || avviso) && <p class="nota" role="status">{err || avviso}</p>}

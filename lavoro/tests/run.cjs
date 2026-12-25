@@ -183,6 +183,15 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   await pg.evaluate((b) => window.__pdf("modulo", b), Buffer.from("non un pdf").toString("base64"));
   await pg.getByText("Non è il modulo vuoto").waitFor();
   await pg.evaluate((b) => window.__pdf("modulo", b), await pdf(["MODULO"]));
+  await pg.getByRole("button", { name: "Guarda l'anteprima" }).click();
+  const ant = pg.getByRole("dialog", { name: "Anteprima del foglio" });
+  await ant.getByText("Preparo").waitFor({ state: "detached", timeout: 20000 });
+  const scuri = () => ant.locator("canvas").evaluate((c) => { const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 0 && d[i] < 100) n++; return n; });
+  ok(!/Non riesco/.test(await ant.innerText()) && await scuri() > 300 && await pg.evaluate(() => window.tel.salvati.length) === 0, "anteprima disegnata, niente salvato " + await scuri());
+  await ant.getByRole("button", { name: "Ingrandisci" }).click();
+  await ant.getByRole("button", { name: "Rimpicciolisci" }).click();
+  await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-anteprima.png") });
+  await ant.getByRole("button", { name: "Chiudi" }).click();
   await pg.getByRole("button", { name: "Scarica PDF" }).click();
   await pg.waitForFunction(() => window.tel.salvati.length === 1);
   const [nome, b64] = await pg.evaluate(() => window.tel.salvati[0]);

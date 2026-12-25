@@ -87,3 +87,8 @@ nav button{flex:1;border-color:transparent;background:none;border-radius:99px;pa
 .ore24 button.on,.minuti button.on{background:var(--ambra);color:var(--su-ambra);border-color:var(--ambra);font-weight:800}
 .foglio>*{flex:none}
 .pieno:disabled{opacity:.4}
+.anteprima{position:fixed;inset:0;z-index:6;background:var(--sfondo);display:flex;flex-direction:column;gap:10px;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto}
+.anteprima .alto{display:flex;justify-content:space-between;align-items:center}.anteprima .alto b{font-size:22px;font-weight:800}
+.carta-foglio{flex:1;min-height:0;overflow:auto;border-radius:14px;background:var(--carta)}.carta-foglio p{padding:14px}
+.carta-foglio canvas{display:block;width:100%;height:auto;background:#fff}.carta-foglio canvas.grande-foglio{width:250%}
+.due-tasti{display:grid;grid-template-columns:1fr 1fr;gap:8px}
