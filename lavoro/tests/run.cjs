@@ -189,6 +189,7 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   const busta = pg.getByRole("region", { name: "marzo 2026" });
   ok(/da controllare|torna/i.test(await busta.locator(".esito").innerText()) && (await busta.locator(".controllo").count()) >= 2, "la busta mostra il controllo");
   await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-controllo.png"), fullPage: true });
+  ok((await busta.getByRole("button", { name: /Apri i turni di marzo/ }).count()) === 1, "dalla busta si va ai turni");
   await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-maturato.png") });
   await soldi();
   ok((await testo()).includes("circa") && (await testo()).includes("€"), "stima con la paga della busta");
@@ -322,6 +323,23 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   ok((await pg.evaluate(() => window.tel.promemoria)).includes(true), "promemoria impostato");
   await opzioni(); await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-opzioni.png") });
   for (const n of ["Oggi", "Turni", "Soldi"]) { await tab(n); await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-" + n + ".png") }); }
+  // controllo busta: i giorni di ogni voce si aprono e si correggono da li'
+  await pg.evaluate(() => {
+    const c = {};
+    for (let i = 1; i <= 31; i++) c["2026-03-" + String(i).padStart(2, "0")] = { tipo: "riposo", fasce: [] };
+    c["2026-03-08"] = { tipo: "lavoro", fasce: ["9:00-19:00"] };
+    localStorage.setItem("lavoro-correzioni", JSON.stringify(c));
+    localStorage.setItem("lavoro-buste", JSON.stringify([{ mese: "2026-03", netto: 1000, suppl: 10, domeniche: 4, sciopero: 0, notte: 0 }]));
+  });
+  await pg.reload(); await soldi("Buste");
+  const card = pg.getByRole("region", { name: "marzo 2026" });
+  await card.locator(".controllo", { hasText: "Straordinari" }).getByRole("button", { name: /Vedi il giorno/ }).click();
+  await card.locator(".controllo", { hasText: "Domeniche" }).getByRole("button", { name: /Vedi i 5 giorni/ }).click();
+  await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-giorni.png"), fullPage: true });
+  await card.locator(".dubbio").first().click();
+  ok(/8 marzo 2026/i.test(await pg.getByRole("dialog").innerText()), "dal controllo si apre il giorno");
+  await chiudi();
+
   ok(fuori.length === 0, "nessun altro collegamento: " + fuori.join(" "));
   ok(errori.length === 0, "nessun errore nella pagina: " + errori.join(" | "));
   await browser.close(); srv.close();

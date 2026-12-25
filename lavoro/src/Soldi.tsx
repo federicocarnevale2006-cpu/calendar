@@ -4,7 +4,8 @@ import * as S from "./store";
 import { stima, totali } from "./ore";
 import { maturato } from "./busta";
 import { domande, nonControllate, riepilogo } from "./anno";
-import { controlla, esito } from "./controllo";
+import { controlla, esito, Voce } from "./controllo";
+import { Modifica, SETTIMANA } from "./Giorno";
 import { nomeMese } from "./rapportino";
 import * as T from "./telefono";
 import { Maturato } from "./Maturato";
@@ -32,6 +33,17 @@ function QuestoMese({ mese, cambia }: { mese: string; cambia: (m: string) => voi
   </>;
 }
 
+function Controllo({ v, apri }: { v: Voce; apri: (day: string) => void }) {
+  const [vedi, setVedi] = useState(false);
+  const quanti = v.giorni?.length ?? 0;
+  return <div class={"controllo " + v.stato}><i aria-label={v.stato === "ok" ? "Torna" : v.stato === "no" ? "Da controllare" : "Non controllato"}>{v.stato === "ok" ? "✓" : v.stato === "no" ? "!" : "?"}</i>
+    <span><b>{v.nome}</b>{v.testo}
+      {v.nota && <small>{v.nota}</small>}
+      {quanti > 0 && <button class="quali" aria-expanded={vedi} onClick={() => setVedi(!vedi)}>{vedi ? "Chiudi i giorni ▴" : quanti === 1 ? "Vedi il giorno ▾" : `Vedi i ${quanti} giorni ▾`}</button>}
+      {vedi && v.giorni!.map((g) => <button class="dubbio" onClick={() => apri(g.day)}><b>{Number(g.day.slice(8))} {SETTIMANA[new Date(g.day + "T12:00:00").getDay()]}</b><span>{g.testo}</span></button>)}
+    </span></div>;
+}
+
 function Riepilogo({ apri }: { apri: (m: string) => void }) {
   const [anno, setAnno] = useState(Number(S.meseOra().slice(0, 4)));
   useEffect(() => {
@@ -48,6 +60,7 @@ export function Soldi({ parte, scegli, mese, cambia, apriMese, avviso, agenzia, 
   const elenco = S.buste.value.slice().sort((a, b) => a.mese.localeCompare(b.mese));      // in ordine di mese, comunque si aggiungano
   const m = maturato(elenco, S.anagrafica.value.assunzione, S.oreGiorno.value);
   const [togli, setTogli] = useState("");
+  const [giorno, setGiorno] = useState("");
   const chiedere = domande(elenco, S.giorniMese, S.paga.value, S.anagrafica.value.dipendente);
   const saltate = nonControllate(elenco, S.giorniMese, S.paga.value), controllate = elenco.length - saltate.length;
   const mancano = chiedere.reduce((x, d) => x + d.mancano, 0);
@@ -70,11 +83,13 @@ export function Soldi({ parte, scegli, mese, cambia, apriMese, avviso, agenzia, 
           {b.netto !== undefined && <p><span>Netto</span><b>{euro(b.netto)}</b></p>}
           {b.lordo !== undefined && <p><span>Lordo</span><b>{euro(b.lordo)}</b></p>}
           <p class={"esito " + (e.bene ? "buono" : "errore")}>{e.testo}</p>
-          {voci.map((v) => <div class={"controllo " + v.stato}><i aria-label={v.stato === "ok" ? "Torna" : v.stato === "no" ? "Da controllare" : "Non controllato"}>{v.stato === "ok" ? "✓" : v.stato === "no" ? "!" : "?"}</i><span><b>{v.nome}</b>{v.testo}</span></div>)}
+          {voci.map((v) => <Controllo key={v.nome} v={v} apri={setGiorno} />)}
+          <button onClick={() => apriMese(b.mese)}>Apri i turni di {nomeMese(b.mese)}</button>
           {togli === b.mese ? <button class="errore" onClick={() => { S.buste.value = S.buste.value.filter((x) => x.mese !== b.mese); setTogli(""); }}>Tocca ancora per togliere</button>
             : <button class="piccolo" onClick={() => setTogli(b.mese)}>Togli</button>}
         </section>; })}
       <p class="nota">Il PDF viene letto qui sul telefono e non viene conservato: restano solo questi numeri.</p></>}
+    {giorno && <Modifica key={giorno} g={S.giorniMese(giorno.slice(0, 7)).find((g) => g.day === giorno)!} chiudi={() => setGiorno("")} />}
     {agenzia && <Scheda nome="Da chiedere all'agenzia" chiudi={() => chiediAgenzia(false)}><Domande elenco={chiedere} saltate={saltate} controllate={controllate} /></Scheda>}
   </>;
 }

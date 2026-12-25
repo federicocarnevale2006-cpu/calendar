@@ -115,6 +115,9 @@ export default function (ok: (c: boolean, n: string) => void) {
   ok(stato("Conti di ferie e permessi") === "ok" && stato("Ferie e permessi usati") === "ok" && stato("Paga oraria") === "ok" && esito(v).testo === "Tutto torna", "tutto torna");
   const male = controlla({ ...nov, suppl: 0, domeniche: 0, sciopero: 8, ferie: 9, ferieGod: 8, oraria: 8, tfr: undefined }, [ott], novembre, { ...PAGA_INIZIALE, oraria: 8 });
   ok(male.filter((x) => x.stato === "no").length === 7 && esito(male).testo === "7 cose da controllare", "le differenze si vedono tutte");
+  const giorni = (n: string) => male.find((x) => x.nome === n)!.giorni!.map((g) => g.day.slice(8));
+  ok(giorni("Straordinari").join() === "03" && giorni("Domeniche e festivi").join() === "01,08,15,22,29" && giorni("Sciopero").join() === "04" && giorni("Ferie e permessi usati").join() === "05", "per ogni voce i giorni giusti");
+  ok(male.find((x) => x.nome === "Ferie e permessi usati")!.testo === "In busta: 8 h di ferie. Nell'app: 4 h.", "dice che cosa hanno scalato");
   const vecchia = controlla({ mese: "2026-11", suppl: 4 }, [], giorniDi("2026-11").map((d) => giorno(d, undefined, undefined, { oreGiorno: 4 })), PAGA_INIZIALE);
   ok(vecchia.every((x) => x.stato === "boh") && vecchia.length === 2 && !esito(vecchia).testo.includes("Tutto"), "senza turni e con busta vecchia non dice che torna");
 
