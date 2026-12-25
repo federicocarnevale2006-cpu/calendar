@@ -20,7 +20,7 @@ const ORARI = [96.5, 139.5, 182.5, 225.8];
 const COL = { ord: 277.6, str: 321, fest: 361.4, ass: 403.6, mal: 449.3 };
 const riga = (i: number) => 240.7 + 11.66 * i;
 
-export async function compila(modulo: Uint8Array, mese: string, giorni: Giorno[], a: Anagrafica, percDomenica: number): Promise<Uint8Array> {
+export async function compila(modulo: Uint8Array, mese: string, giorni: Giorno[], a: Anagrafica, percDomenica: number, percNotte: number): Promise<Uint8Array> {
   const doc = await PDFDocument.load(modulo);
   const pg = doc.getPage(0), H = pg.getHeight();
   const font = await doc.embedFont(StandardFonts.Helvetica), grasso = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -55,6 +55,9 @@ export async function compila(modulo: Uint8Array, mese: string, giorni: Giorno[]
   }
   const t = totali(giorni);
   for (const k of ["ord", "str", "fest", "ass", "mal"] as const) if (t[k]) centro(num(t[k]), COL[k], 611, 8.5, grasso);
-  if (t.maggiorate) { centro(num(percDomenica), 58, 677.5, 8, grasso); centro(num(t.maggiorate), 96.5, 677.5, 8, grasso); }
+  // MAGG. TURNI: una riga per la domenica/festivi, una per le notturne
+  [[percDomenica, t.maggiorate], [percNotte, t.notte]].filter(([, ore]) => ore).forEach(([perc, ore], i) => {
+    centro(num(perc), 58, 677.5 + 11.7 * i, 8, grasso); centro(num(ore), 96.5, 677.5 + 11.7 * i, 8, grasso);
+  });
   return doc.save();
 }

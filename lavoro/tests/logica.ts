@@ -62,5 +62,9 @@ export default function (ok: (c: boolean, n: string) => void) {
   // netto: sopra la soglia paga l'Irpef, sotto la detrazione la azzera
   ok(netto(1000, 31) === 912.17 && netto(2000, 31) === 1658.3, "netto " + netto(1000, 31) + " " + netto(2000, 31));
   ok(leggiBusta(BUSTA_FINTA.replace("SS1800 Lavoro supplementare 18%", "S02500 Straordinario 25%"))!.busta.suppl === 36.5, "anche lo straordinario al 25% conta");
+  ok(g("2026-03-03", ["20:00-00:00"]).notte === 2 && g("2026-03-03", ["20:00-22:00"]).notte === 0, "notturne dalle 22");
+  ok(g("2026-03-03", ["23:00-02:00"]).notte === 3 && g("2026-03-03", ["06:00-10:00"]).notte === 1, "notturne oltre mezzanotte e mattina presto");
+  const conNotte = stima([g("2026-03-03", ["20:00-00:00"])], { ...PAGA_INIZIALE, oraria: 10 });
+  ok(conNotte.lordo === 43, "2 ore notturne al 15%: " + conNotte.lordo);
   ok(leggiBusta("una lettera qualsiasi") === null, "non e' una busta");
 }

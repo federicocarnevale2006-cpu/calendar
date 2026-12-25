@@ -20,6 +20,7 @@ export const turni = salvato<Record<string, string[]>>("turni", {});
 export const motivi = salvato<Record<string, string>>("motivi", {});           // malattia, sciopero... scritti nella mail
 export const correzioni = salvato<Record<string, Correzione>>("correzioni", {});
 export const paga = salvato<Paga>("paga", PAGA_INIZIALE);
+if (paga.value.percNotte === undefined) paga.value = { ...paga.value, percNotte: PAGA_INIZIALE.percNotte };   // salvata prima della 1.0.11
 export const oreGiorno = salvato<number>("ore-giorno", 4);
 export const anagrafica = salvato<Anagrafica>("anagrafica", { dipendente: "", azienda: "", matr: "", contratto: "", telefono: "", riferimento: "", assunzione: "", ccnl: "", sede: "" });
 export const buste = salvato<Busta[]>("buste", []);

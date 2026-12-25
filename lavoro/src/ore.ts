@@ -4,7 +4,7 @@ export interface Correzione { tipo: Tipo; fasce: string[]; festivo?: boolean }
 export interface Regole { oreGiorno: number }
 export interface Giorno {
   day: string; tipo: Tipo | "ignoto"; fasce: [number, number][]; festivo: boolean; corretto: boolean;
-  ord: number; str: number; fest: number; ass: number; mal: number; ferie: number; permesso: number; maggiorate: number;
+  ord: number; str: number; fest: number; ass: number; mal: number; ferie: number; permesso: number; maggiorate: number; notte: number;
 }
 
 export const RE = /^([01]?\d|2[0-3]):[0-5]\d-([01]?\d|2[0-4]):[0-5]\d$/;
@@ -31,6 +31,9 @@ export function festaNazionale(day: string): boolean {
   const p = pasqua(a); if (day === ymd(p)) return true;
   p.setDate(p.getDate() + 1); return day === ymd(p);
 }
+/** Ore tra le 22:00 e le 7:00 (notturno del CCNL Telecomunicazioni). */
+export const oreNotte = (t: [number, number][]) => Math.round(t.reduce((s, [a, b]) =>
+  s + [[0, 420], [1320, 1860]].reduce((x, [i, f]) => x + Math.max(0, Math.min(b, f) - Math.max(a, i)), 0), 0) / 60 * 100) / 100;
 export const domenica = (day: string) => new Date(day + "T12:00:00").getDay() === 0;
 
 /** Fasce valide, ordinate; quelle attaccate o sovrapposte diventano una sola. */
@@ -49,7 +52,7 @@ export function giorno(day: string, turno: string[] | undefined, corr: Correzion
   const lavorato = tipo === "lavoro" || tipo === "extra";
   const fasce = lavorato ? unisci(corr ? corr.fasce : turno ?? []) : [];
   const festivo = corr?.festivo ?? (domenica(day) || festaNazionale(day));
-  const g: Giorno = { day, tipo, fasce, festivo, corretto: !!corr, ord: 0, str: 0, fest: 0, ass: 0, mal: 0, ferie: 0, permesso: 0, maggiorate: 0 };
+  const g: Giorno = { day, tipo, fasce, festivo, corretto: !!corr, ord: 0, str: 0, fest: 0, ass: 0, mal: 0, ferie: 0, permesso: 0, maggiorate: 0, notte: oreNotte(fasce) };
   const h = oreDi(fasce), base = regole.oreGiorno;
   // ore in un giorno che era di riposo: tutte straordinarie
   if (tipo === "extra" && h) { if (festivo) g.fest = h; else g.str = h; }
@@ -65,20 +68,20 @@ export function giorno(day: string, turno: string[] | undefined, corr: Correzion
   return g;
 }
 
-export interface Totali { ord: number; str: number; fest: number; ass: number; mal: number; ferie: number; permesso: number; maggiorate: number; lavorate: number; ignoti: number }
+export interface Totali { ord: number; str: number; fest: number; ass: number; mal: number; ferie: number; permesso: number; maggiorate: number; notte: number; lavorate: number; ignoti: number }
 export function totali(g: Giorno[]): Totali {
-  const t: Totali = { ord: 0, str: 0, fest: 0, ass: 0, mal: 0, ferie: 0, permesso: 0, maggiorate: 0, lavorate: 0, ignoti: 0 };
+  const t: Totali = { ord: 0, str: 0, fest: 0, ass: 0, mal: 0, ferie: 0, permesso: 0, maggiorate: 0, notte: 0, lavorate: 0, ignoti: 0 };
   for (const x of g) {
-    for (const k of ["ord", "str", "fest", "ass", "mal", "ferie", "permesso", "maggiorate"] as const) t[k] = Math.round((t[k] + x[k]) * 100) / 100;
+    for (const k of ["ord", "str", "fest", "ass", "mal", "ferie", "permesso", "maggiorate", "notte"] as const) t[k] = Math.round((t[k] + x[k]) * 100) / 100;
     if (x.tipo === "ignoto") t.ignoti++;
   }
   t.lavorate = Math.round((t.ord + t.str + t.fest) * 100) / 100;
   return t;
 }
 
-export interface Paga { oraria: number; soglia: number; perc1: number; perc2: number; percFest: number; percDomenica: number; netto: number; fisso: number }
+export interface Paga { oraria: number; soglia: number; perc1: number; perc2: number; percFest: number; percDomenica: number; percNotte: number; netto: number; fisso: number }
 /** Valori di partenza vuoti: la paga oraria arriva dalla busta paga o si scrive nelle Opzioni. */
-export const PAGA_INIZIALE: Paga = { oraria: 0, soglia: 30, perc1: 15, perc2: 18, percFest: 50, percDomenica: 50, netto: 80, fisso: 0 };
+export const PAGA_INIZIALE: Paga = { oraria: 0, soglia: 30, perc1: 15, perc2: 18, percFest: 50, percDomenica: 50, percNotte: 15, netto: 80, fisso: 0 };
 
 /** Netto di un mese come in busta: contributi 9,34%, Irpef 23% meno la detrazione per i giorni (1.955 € l'anno), più l'indennità L.207 (5,3%).
  *  Vale per redditi bassi (primo scaglione), senza addizionali né conguaglio. */
@@ -97,7 +100,7 @@ export function stima(g: Giorno[], p: Paga): { lordo: number; netto: number } {
   // il 4 novembre (festa soppressa) viene pagato a novembre come una festa
   const quattro = g.length && g[0].day.slice(5, 7) === "11" ? 1 : 0;
   const ore = t.ord + t.ferie + t.permesso + t.mal + (feste + quattro) * settimana / 6
-    + s1 * (1 + p.perc1 / 100) + s2 * (1 + p.perc2 / 100) + t.fest * (1 + p.percFest / 100) + t.maggiorate * p.percDomenica / 100;
+    + s1 * (1 + p.perc1 / 100) + s2 * (1 + p.perc2 / 100) + t.fest * (1 + p.percFest / 100) + t.maggiorate * p.percDomenica / 100 + t.notte * p.percNotte / 100;
   const lordo = Math.round((ore * p.oraria + (p.oraria ? p.fisso : 0)) * 100) / 100;
   return { lordo, netto: netto(lordo, g.length) };
 }

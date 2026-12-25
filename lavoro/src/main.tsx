@@ -70,13 +70,14 @@ function Ore({ mese, cambia, opzioni }: { mese: string; cambia: (m: string) => v
       {t.lavorate > 0 && <div class="misura" aria-hidden="true"><i style={{ flexGrow: t.ord }} /><i class="piu" style={{ flexGrow: t.str + t.fest }} /></div>}
       <div class="numeri"><div><b>{n(t.lavorate)}</b>ore totali</div><div class="ord"><b>{n(t.ord)}</b>ordinarie</div><div class="piu"><b>{n(t.str + t.fest)}</b>straordinari</div></div>
       {(t.ass > 0 || t.mal > 0) && <small>Assenze {n(t.ass)} h · Malattia {n(t.mal)} h</small>}
+      {t.notte > 0 && <small>Notturne (dalle 22:00) {n(t.notte)} h · +{n(S.paga.value.percNotte)}%</small>}
     </section>
     {t.ignoti > 0 && <p class="nota">{t.ignoti} giorni senza turno: toccali per scriverli.</p>}
     <div class="elenco">{giorni.map((g) => { const d = new Date(g.day + "T12:00:00"), h = g.ord + g.str + g.fest; return (
       <button class={"riga " + g.tipo + (g.str + g.fest ? " piu" : "") + (g.day === oggi ? " oggi" : "")} onClick={() => setApri(g.day)}>
         <span class={"data" + (g.festivo ? " festa" : "")}><b>{d.getDate()}</b>{SETTIMANA[d.getDay()]}</span>
         <i class="barra" aria-hidden="true" />
-        <span class="cosa">{g.fasce.length ? testoFasce(g.fasce) : NOME[g.tipo]}{g.corretto && <small>corretto da te</small>}</span>
+        <span class="cosa">{g.fasce.length ? testoFasce(g.fasce) : NOME[g.tipo]}{g.notte > 0 && <small>{n(g.notte)} h notturne</small>}{g.corretto && <small>corretto da te</small>}</span>
         <span class="h">{h ? n(h) + " h" : g.ass ? n(g.ass) + " h ass." : g.mal ? n(g.mal) + " h mal." : ""}</span>
       </button>); })}</div>
     {apri && <Modifica g={giorni.find((g) => g.day === apri)!} chiudi={() => setApri("")} />}
@@ -89,14 +90,14 @@ function Rapportino({ mese, cambia, avviso }: { mese: string; cambia: (m: string
   const crea = async (come: "salva" | "condividi") => {
     setErr("");
     try {
-      const pdf = await compila(T.daB64(S.modulo.value), mese, giorni, S.anagrafica.value, S.paga.value.percDomenica);
+      const pdf = await compila(T.daB64(S.modulo.value), mese, giorni, S.anagrafica.value, S.paga.value.percDomenica, S.paga.value.percNotte);
       T[come](`Rapportino ${nomeMese(mese)}.pdf`, pdf);
     } catch { setErr("Non riesco a creare il PDF: ricarica il modulo vuoto nelle Opzioni."); }
   };
   return <>
     <Mese mese={mese} cambia={cambia} />
     <section class="carta tabella">
-      {([["Ore ordinarie", t.ord], ["Straordinari", t.str], ["Straordinari festivi", t.fest], ["Assenze", t.ass], ["Malattia", t.mal]] as [string, number][]).map(([a, b]) => <p><span>{a}</span><b>{n(b)}</b></p>)}
+      {([["Ore ordinarie", t.ord], ["Straordinari", t.str], ["Straordinari festivi", t.fest], ["Assenze", t.ass], ["Malattia", t.mal], ["Notturne", t.notte]] as [string, number][]).map(([a, b]) => <p><span>{a}</span><b>{n(b)}</b></p>)}
     </section>
     {t.ignoti > 0 && <p class="nota">Attenzione: {t.ignoti} giorni senza turno, nel foglio restano vuoti.</p>}
     {S.modulo.value ? <><button class="pieno" onClick={() => void crea("salva")}>Scarica PDF</button><button onClick={() => void crea("condividi")}>Condividi</button>
@@ -180,6 +181,7 @@ function Opzioni({ mese, avviso }: { mese: string; avviso: string }) {
       <Numero etichetta="Maggiorazione dopo %" valore={p.perc2} salva={P("perc2")} />
       <Numero etichetta="Straordinario festivo %" valore={p.percFest} salva={P("percFest")} />
       <Numero etichetta="Domenica e festivi %" valore={p.percDomenica} salva={P("percDomenica")} />
+      <Numero etichetta="Notturne (dalle 22:00) %" valore={p.percNotte} salva={P("percNotte")} />
       <Numero etichetta="Voci fisse ogni mese € (lordi)" valore={p.fisso} salva={P("fisso")} />
     </section>
     <section class="carta"><span class="eti">Promemoria di fine mese</span>
