@@ -8,7 +8,7 @@ main{max-width:520px;margin:0 auto;padding:18px 18px calc(108px + env(safe-area-
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;border:1px solid var(--bordo);background:var(--carta);border-radius:16px;padding:12px 16px;min-height:48px}
 button:active{border-color:var(--testo)}
-.pieno,.tipi .on{background:var(--ambra);color:var(--su-ambra);border-color:var(--ambra);font-weight:800}
+.pieno{background:var(--ambra);color:var(--su-ambra);border-color:var(--ambra);font-weight:800}
 .carta{background:var(--carta);border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:8px}
 .carta p{margin:0}
 .eti{color:var(--ambra);font-weight:700;font-size:12px;text-transform:uppercase}
@@ -36,10 +36,11 @@ input[type=text],input[type=password]{width:100%;padding:12px;border-radius:12px
 .spunta{display:flex;gap:10px;align-items:center;min-height:44px}.spunta input{width:22px;height:22px}
 .velo{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;z-index:5}
 .foglio{background:var(--carta);width:100%;max-width:520px;margin:0 auto;max-height:90vh;overflow:auto;border-radius:26px 26px 0 0;padding:18px;display:flex;flex-direction:column;gap:10px}
-.foglio h2{margin:0;font-size:18px}.tipi{display:flex;flex-wrap:wrap;gap:6px}.tipi button{min-height:44px;padding:8px 12px;font-size:14px}
+
 .ore4{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-nav{position:fixed;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:488px;margin:0 auto;display:flex;background:var(--carta);border:1px solid var(--bordo);border-radius:99px;padding:5px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
-nav button{flex:1;border-color:transparent;background:none;border-radius:99px;padding:8px 0;font-size:14px;color:var(--muto)}nav button.on{color:var(--ambra);font-weight:800}
+nav{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:496px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--carta);border:1px solid var(--bordo);border-radius:26px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;border-color:transparent;background:none;border-radius:19px;padding:4px 0;font-size:12px;font-weight:800;color:var(--muto)}nav button.on{color:var(--ambra);background:var(--bordo)}
+.icona{width:24px;height:24px;flex:none}
 .velo.centro{align-items:center;justify-content:center;padding:24px}
 .conferma{background:var(--carta);border-radius:26px;padding:24px;width:100%;max-width:360px;display:flex;flex-direction:column;gap:10px;text-align:center}
 .conferma h2,.conferma p{margin:0}
@@ -92,3 +93,27 @@ nav button{flex:1;border-color:transparent;background:none;border-radius:99px;pa
 .carta-foglio{flex:1;min-height:0;overflow:auto;border-radius:14px;background:var(--carta)}.carta-foglio p{padding:14px}
 .carta-foglio canvas{display:block;width:100%;height:auto;background:#fff}.carta-foglio canvas.grande-foglio{width:250%}
 .due-tasti{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.testata{display:flex;justify-content:space-between;align-items:center;min-height:48px;gap:12px}.testata h1{margin:0;font-size:28px;font-weight:800}
+.opz{display:flex;align-items:center;gap:6px;font-weight:800;font-size:14px;border:0}.opz .icona{width:18px;height:18px}
+.titoletto{font-size:13px;font-weight:800;color:var(--muto);text-transform:uppercase}
+.riquadri{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.riquadro{display:flex;flex-direction:column;justify-content:space-between;gap:10px;text-align:left;border-radius:22px;border:2px solid transparent;padding:14px;min-height:126px}
+.riquadri.basse .riquadro{min-height:108px;justify-content:center}.riquadri.alte .riquadro{min-height:144px}
+.riquadro .icona{width:28px;height:28px;color:var(--blu)}.riquadro.attenzione{border-color:var(--ambra)}.riquadro.attenzione .icona{color:var(--ambra)}
+.riquadro span{display:block}.riquadro strong{display:block;font-size:24px;font-weight:800;line-height:1.25}.riquadro strong.ambra{color:var(--ambra)}.riquadro strong.verde,.riquadro small.verde{color:var(--verde)}
+.riquadro b{display:block;font-size:15px}.riquadro small{display:block;font-size:12px;color:var(--muto)}.riquadro.attenzione strong+b+small{color:var(--muto)}
+.segmenti{display:grid;gap:4px;background:var(--carta);border-radius:18px;padding:4px}.segmenti button{border:0;background:none;color:var(--muto);font-weight:800;font-size:14px;padding:0;border-radius:14px}.segmenti button.on{background:var(--ambra);color:var(--su-ambra)}
+.oggi-carta.conferme{margin:0}.grande-orario{margin:0;font-size:30px;font-weight:800;line-height:1.3}.grande-orario span{display:block}
+.riga-giorno{display:flex;justify-content:space-between;gap:12px;align-items:center;border:0;border-radius:20px;text-align:right;min-height:54px}.riga-giorno span{color:var(--muto)}
+.due-tasti:has(>:only-child){grid-template-columns:1fr}
+.settimana{display:flex;justify-content:space-between;margin:12px 0 2px;font-size:13px;font-weight:800;color:var(--ambra);text-transform:uppercase}
+.titolo{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.titolo h2{margin:0;font-size:22px}.titolo h2::first-letter{text-transform:uppercase}.titolo b{color:var(--ambra);font-size:22px;white-space:nowrap}
+.tipi{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tipi button{display:flex;align-items:center;gap:8px;min-height:50px;padding:0 12px;font-size:14px;font-weight:800;background:var(--sfondo);text-align:left}
+.tipi i{width:10px;height:10px;border-radius:5px;flex:none;background:var(--muto)}.tipi .lavoro i{background:var(--blu)}.tipi .extra i{background:var(--ambra)}.tipi .ferie i,.tipi .permesso i{background:var(--verde)}.tipi .malattia i{background:var(--rosso)}.tipi .sciopero i{background:var(--viola)}
+.tipi button.on{background:var(--bordo);border-color:var(--testo)}
+.cifra{font-size:34px;font-weight:800;color:var(--ambra)}
+.foglio>.carta{padding:0;background:none}
+.miniatura{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px;background:#fff;color:#1c2442;border:0;border-radius:18px;font-weight:800;font-size:14px}
+.miniatura canvas{display:block;width:100%;max-height:340px;object-fit:contain;object-position:top}.miniatura:disabled{opacity:1}
+button:disabled{opacity:.4}.miniatura:disabled span{opacity:.6}
+.stato{text-align:center;font-weight:800;margin:0}button.stato.attenzione{color:var(--ambra);border-color:var(--ambra)}p.stato.buono{color:var(--verde)}#controlli{scroll-margin-top:12px}

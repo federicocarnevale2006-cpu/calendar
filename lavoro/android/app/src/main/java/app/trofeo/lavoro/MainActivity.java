@@ -190,6 +190,14 @@ public class MainActivity extends Activity {
         super.onStop();
     }
 
+    /** «Indietro»: prima chiude le finestre dell'app e torna alla schermata principale, poi esce come sempre. */
+    @SuppressWarnings("deprecation")
+    @Override
+    public void onBackPressed() {
+        if (!sbloccato) { super.onBackPressed(); return; }
+        web.evaluateJavascript("!!(window.__indietro&&window.__indietro())", chiusa -> { if (!"true".equals(chiusa)) MainActivity.super.onBackPressed(); });
+    }
+
     void scegli(String tipo) {
         if (!sbloccato) return;
         scelta = tipo;

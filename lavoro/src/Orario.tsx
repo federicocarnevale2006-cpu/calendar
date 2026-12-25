@@ -1,11 +1,13 @@
 // Scelta dell'orario nello stile dell'app, al posto dell'orologio di Android: un tocco per l'ora, uno per i minuti.
 import { useState } from "preact/hooks";
+import { useIndietro } from "./ui";
 
 const due = (x: number) => String(x).padStart(2, "0");
 
 function Scelta({ nome, valore, salva, chiudi }: { nome: string; valore: string; salva: (v: string) => void; chiudi: () => void }) {
   const [ora, setOra] = useState<number | null>(valore ? Number(valore.slice(0, 2)) : null);
   const [min, setMin] = useState(valore ? Number(valore.slice(3, 5)) : 0);
+  useIndietro(chiudi);
   const sposta = (n: number) => setMin((min + n + 60) % 60);
   return <div class="velo sopra" onClick={(e) => e.target === e.currentTarget && chiudi()}><div class="foglio" role="dialog" aria-label={"Orario: " + nome}>
     <span class="eti">{nome}</span>

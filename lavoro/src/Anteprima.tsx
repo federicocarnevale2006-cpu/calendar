@@ -1,8 +1,10 @@
 // Il rapportino come verrà, prima di scaricarlo o mandarlo.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { disegna } from "./disegna";
+import { useIndietro } from "./ui";
 
 export function Anteprima({ pdf, salva, condividi, chiudi }: { pdf: Uint8Array; salva: () => void; condividi: () => void; chiudi: () => void }) {
+  useIndietro(chiudi);
   const tela = useRef<HTMLCanvasElement>(null);
   const [grande, setGrande] = useState(false);
   const [stato, setStato] = useState("Preparo l'anteprima…");

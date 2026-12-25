@@ -56,33 +56,41 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   pg.on("pageerror", (e) => errori.push(String(e)));
   pg.on("console", (m) => { if (m.type() === "error") errori.push(m.text()); });
   const testo = () => pg.locator("main").innerText();
-  const nav = (n) => pg.locator("nav").getByRole("button", { name: n }).click();
+  const tab = (n) => pg.locator("nav").getByRole("button", { name: n, exact: true }).click();
+  const riquadro = (nome) => pg.locator(".riquadro", { hasText: nome }).click();
+  const opzioni = async (sez) => { await tab("Oggi"); await pg.getByRole("button", { name: "Opzioni", exact: true }).click(); if (sez) await riquadro(sez); };
+  const soldi = async (parte = "Questo mese") => { await tab("Soldi"); await pg.locator(".segmenti button", { hasText: parte }).click(); };
+  const chiudi = () => pg.getByRole("dialog").getByRole("button", { name: "Chiudi", exact: true }).click();
+  const indietro = () => pg.evaluate(() => window.__indietro());
   await pg.goto("http://localhost:8796/");
   ok((await testo()).includes("Collega il Calendario") && richieste.length === 0, "senza codice non chiama il server");
 
   // aggiornamento: controlla da sola all'apertura e la finestra compare in qualsiasi schermata
   ok(await pg.evaluate(() => window.controlli) === 1, "controlla gli aggiornamenti all'apertura");
-  await nav("Buste");
+  await tab("Soldi");
   await pg.evaluate(() => window.__aggiorna("nuova", 9));
   await pg.getByRole("dialog", { name: "Nuovo aggiornamento" }).getByText("1.0.9").waitFor();
   await pg.getByRole("button", { name: "Scarica aggiornamento" }).click();
   ok(await pg.evaluate(() => window.installato === true), "il tasto scarica l'aggiornamento");
   await pg.getByRole("button", { name: "Più tardi" }).click();
   ok(await pg.getByRole("dialog").count() === 0, "si puo' rimandare");
-  await nav("Opzioni");
+  await opzioni("Aggiornamenti");
   await pg.getByRole("button", { name: "Controlla ora" }).click();
   await pg.getByRole("dialog", { name: "Nuovo aggiornamento" }).waitFor();
   await pg.evaluate(() => window.__aggiorna("aggiornata", 1));
   ok(await pg.getByRole("dialog").count() === 0, "se e' aggiornata la finestra sparisce");
+  await opzioni("Calendario");
   await pg.getByPlaceholder("Incolla il codice").fill("sbagliato");
   await pg.getByRole("button", { name: "Collega" }).click();
   ok((await testo()).includes("Codice non valido") && richieste.length === 0, "codice sbagliato rifiutato");
   await pg.getByPlaceholder("Incolla il codice").fill(chiave);
   await pg.getByRole("button", { name: "Collega" }).click();
   await pg.getByText("Collegato").waitFor();
-  await nav("Ore");
-  await pg.getByText("9:30–13:30 · 14:00–18:00").waitFor();
+  await soldi();
+  await pg.getByText(/8\s*ore totali/i).first().waitFor().catch(() => {});
   ok((await testo()).match(/8\s*\n?\s*ore totali/), "ore totali dal turno");
+  await tab("Turni");
+  await pg.getByText("9:30–13:30 · 14:00–18:00").waitFor();
   ok(richieste.every((r) => r.p_key === chiave && Object.keys(r).length === 3), "al server vanno solo chiave e date");
 
   ok((await pg.locator(".riga").nth(4).innerText()).includes("Malattia"), "malattia letta dalla mail");
@@ -107,17 +115,20 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   ok((await pg.getByRole("button", { name: "Entrata", exact: true }).innerText()) === "09:30", "annulla non cambia niente");
   await orario(2, ""); await orario(3, "");
   await pg.getByRole("button", { name: "Salva" }).click();
-  ok((await testo()).includes("corretto da te") && (await testo()).match(/4\s*\n?\s*ore totali/), "correzione salvata");
-  await pg.reload(); await pg.getByText("corretto da te").waitFor();
+  await soldi();
+  ok((await testo()).match(/4\s*\n?\s*ore totali/), "correzione salvata");
+  await tab("Turni"); await pg.getByText("corretto da te").waitFor();
+  await pg.reload(); await tab("Turni"); await pg.getByText("corretto da te").waitFor();
   ok(!(await testo()).includes("14:00"), "la correzione resta dopo il riavvio e sopra il turno della mail");
 
   // orario di ogni giorno: conferma o correzione
   await pg.evaluate(() => { localStorage.setItem("lavoro-conferme-dal", JSON.stringify("2026-03-03")); localStorage.removeItem("lavoro-correzioni"); });
   await pg.reload();
   const attesa = pg.getByRole("region", { name: "Da confermare" });
-  ok((await attesa.innerText()).includes("9:30–13:30 · 14:00–18:00"), "chiede il giorno piu' vecchio");
+  ok((await attesa.innerText()).includes("9:30–13:30") && (await attesa.innerText()).includes("14:00–18:00"), "chiede il giorno piu' vecchio");
   await attesa.getByRole("button", { name: "Coincide", exact: true }).click();
-  ok((await testo()).includes("✓ confermato") && (await attesa.innerText()).match(/mer 4/i), "coincide: confermato e passa al giorno dopo");
+  ok((await attesa.innerText()).match(/mer 4/i), "coincide: passa al giorno dopo");
+  await tab("Turni"); ok((await testo()).includes("✓ confermato"), "coincide: confermato"); await tab("Oggi");
   await attesa.getByRole("button", { name: "No, ho lavorato" }).click();
   await orario(0, "09:00"); await orario(1, "11:00");
   await pg.getByRole("button", { name: "Salva" }).click();
@@ -130,7 +141,7 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
 
   // prova della notifica: si vede la scheda ma non cambia niente
   const prima = await pg.evaluate(() => localStorage.getItem("lavoro-correzioni"));
-  await nav("Opzioni");
+  await opzioni("Notifiche");
   await pg.getByRole("button", { name: "Prova la notifica" }).click();
   ok(await pg.evaluate(() => window.tel.prove) === 1, "chiede la notifica di prova");
   await pg.evaluate(() => window.__oggi());
@@ -144,14 +155,14 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   await pg.reload(); await attesa.waitFor();
   const dn = await corr();
   ok(dn["2026-03-03"]?.confermato && dn["2026-03-04"]?.confermato && !dn["2026-03-05"], "conferme dalla notifica " + JSON.stringify(dn));
-  await nav("Foglio");
+  await tab("Foglio");
   const controllo = pg.getByRole("region", { name: "Da controllare" });
   ok((await controllo.innerText()).includes("non confermato"), "controllo di fine mese");
   await controllo.locator("button").first().click();
-  await pg.getByRole("button", { name: "Chiudi" }).click();
+  await chiudi();
 
   // busta paga
-  await nav("Buste");
+  await soldi();
   await pg.getByRole("button", { name: /Aggiungi busta/ }).click();
   const righe = logica.BUSTA_FINTA.split("\n");
   await pg.evaluate((b) => window.__pdf("busta", b), await pdf(righe));
@@ -159,39 +170,44 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   ok((await testo()).includes("1000,00 €") || (await testo()).includes("1.000,00 €"), "netto mostrato");
   const memoria = await pg.evaluate(() => JSON.stringify(localStorage));
   ok(!/RSSMRA|IT00X|JVBER/.test(memoria), "in memoria niente codice fiscale, IBAN o PDF della busta");
-  const mat = pg.getByRole("region", { name: "Maturato" }), prev = pg.getByRole("region", { name: "Previsione" });
-  ok(/maturato fino a marzo 2026/i.test(await mat.innerText()) && (await mat.innerText()).includes("100 € lordi") && !(await mat.innerText()).includes("messa da parte"), "maturato: solo i numeri grandi");
-  await mat.getByRole("button", { name: /Giorni liberi/ }).click();
-  ok(/Un tuo giorno vale 4 ore/.test(await mat.innerText()), "giorni liberi: spiegazione al tocco");
+  const mat = pg.getByRole("group", { name: "Maturato" }), prev = pg.getByRole("group", { name: "Previsione" }), dlg = pg.getByRole("dialog");
+  ok(/maturato|messi da parte fino a marzo 2026/i.test(await testo()) && (await mat.innerText()).includes("100 €") && !(await testo()).includes("messa da parte per te"), "messi da parte: solo i numeri grandi");
+  await mat.getByRole("button", { name: /Liberi/ }).click();
+  ok(/Un tuo giorno vale 4 ore/.test(await dlg.innerText()), "giorni liberi: spiegazione al tocco");
+  await chiudi();
   await mat.getByRole("button", { name: /TFR/ }).click();
-  ok(/messa da parte/.test(await mat.innerText()) && /marzo: 50,00 €/ && /Totale: 100,00 €/.test(await mat.innerText()), "TFR: spiegazione mese per mese");
-  await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-perche.png"), fullPage: true });
-  await mat.getByRole("button", { name: /TFR/ }).click();
-  ok(!/messa da parte/.test(await mat.innerText()), "si richiude");
-  ok(/nel 2027/i.test(await prev.innerText()) && (await prev.innerText()).includes("780 € lordi"), "previsione anno prossimo");
+  ok(/messa da parte/.test(await dlg.innerText()) && /marzo: 50,00 €/.test(await dlg.innerText()) && /Totale: 100,00 €/.test(await dlg.innerText()), "TFR: spiegazione mese per mese");
+  await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-perche.png") });
+  ok(await indietro() === true && await dlg.count() === 0, "indietro chiude la finestra");
+  ok((await prev.innerText()).includes("780 €"), "previsione anno prossimo");
   // un mese precedente aggiunto dopo va comunque al suo posto
   await pg.evaluate((b) => window.__pdf("busta", b), await pdf(righe.map((x) => x.replace("Marzo 2026", "Gennaio 2026"))));
   await pg.getByText("Busta di gennaio 2026 aggiunta.").waitFor({ timeout: 20000 });
+  await soldi("Buste");
   const titoli = (await pg.locator("section .eti").allInnerTexts()).map((x) => x.toLowerCase()).filter((x) => /^(gennaio|marzo) 2026$/.test(x));
   ok(titoli.join() === "gennaio 2026,marzo 2026", "buste in ordine di mese " + titoli.join());
   await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-maturato.png") });
-  await nav("Ore"); ok((await testo()).includes("circa") && (await testo()).includes("€"), "stima con la paga della busta");
+  await soldi();
+  ok((await testo()).includes("circa") && (await testo()).includes("€"), "stima con la paga della busta");
 
   // rapportino
-  await nav("Foglio");
+  await tab("Foglio");
   await pg.getByRole("button", { name: "Carica il modulo vuoto" }).click();
   await pg.evaluate((b) => window.__pdf("modulo", b), Buffer.from("non un pdf").toString("base64"));
   await pg.getByText("Non è il modulo vuoto").waitFor();
   await pg.evaluate((b) => window.__pdf("modulo", b), await pdf(["MODULO"]));
-  await pg.getByRole("button", { name: "Guarda l'anteprima" }).click();
+  const mini = pg.getByRole("button", { name: "Apri l'anteprima del foglio" });
+  const scuri = (l) => l.evaluate((c) => { const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 0 && d[i] < 100) n++; return n; });
+  await pg.waitForFunction(() => { const c = document.querySelector(".miniatura canvas"); return c && c.width > 500; }, null, { timeout: 20000 });
+  ok(await scuri(mini.locator("canvas")) > 100 && await pg.evaluate(() => window.tel.salvati.length) === 0, "miniatura disegnata, niente salvato");
+  await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-Foglio.png") });
+  await mini.click();
   const ant = pg.getByRole("dialog", { name: "Anteprima del foglio" });
   await ant.getByText("Preparo").waitFor({ state: "detached", timeout: 20000 });
-  const scuri = () => ant.locator("canvas").evaluate((c) => { const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 0 && d[i] < 100) n++; return n; });
-  ok(!/Non riesco/.test(await ant.innerText()) && await scuri() > 300 && await pg.evaluate(() => window.tel.salvati.length) === 0, "anteprima disegnata, niente salvato " + await scuri());
+  ok(!/Non riesco/.test(await ant.innerText()) && await scuri(ant.locator("canvas")) > 300, "anteprima grande disegnata");
   await ant.getByRole("button", { name: "Ingrandisci" }).click();
   await ant.getByRole("button", { name: "Rimpicciolisci" }).click();
-  await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-anteprima.png") });
-  await ant.getByRole("button", { name: "Chiudi" }).click();
+  ok(await indietro() === true && await ant.count() === 0, "indietro chiude l'anteprima");
   await pg.getByRole("button", { name: "Scarica PDF" }).click();
   await pg.waitForFunction(() => window.tel.salvati.length === 1);
   const [nome, b64] = await pg.evaluate(() => window.tel.salvati[0]);
@@ -207,29 +223,46 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   await pg.getByRole("button", { name: "Chiudi" }).click();
 
   // netto vero nel mese con la busta, straordinari mancanti
-  await nav("Ore");
+  await soldi();
   ok(/netto in busta/i.test(await testo()) && (await testo()).match(/1\.?000,00 €/) && /dai turni dell'app circa/.test(await testo()), "netto vero al posto della stima");
 
   // ore in più, domande per l'agenzia, riepilogo dell'anno
+  await tab("Turni");
+  await pg.getByRole("button", { name: "+ Ore in più" }).click();
   const piu = pg.getByRole("region", { name: "Ore in più" });
   const primaPiu = await piu.locator("strong").innerText();
   await piu.getByRole("button", { name: "Un'ora in più" }).click();
   ok(/11 ore/.test(await piu.innerText()) && (await piu.locator("strong").innerText()) !== primaPiu, "ore in più: il netto cambia");
   await piu.getByRole("button", { name: "Domenica o festivo" }).click();
   await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-piu.png") });
-  await nav("Buste");
-  const chiedere = pg.getByRole("region", { name: "Da chiedere all'agenzia" });
-  await pg.getByRole("region", { name: "Da chiedere all'agenzia" }).or(pg.getByRole("region", { name: "Da chiedere all’agenzia" })).first().waitFor();
-  ok(/niente da chiedere|mancano|non controllati/i.test(await chiedere.innerText()), "domande: sempre in vista");
-  await nav("Anno");
+  await chiudi();
+  await soldi();
+  await riquadro("Da chiedere");
+  const chiedere = pg.getByRole("dialog", { name: "Da chiedere all'agenzia" });
+  ok(/niente da chiedere|mancano|non controllati/i.test(await chiedere.innerText()), "domande per l'agenzia");
+  await chiudi();
+  await soldi("Anno");
   const tot = pg.getByRole("region", { name: "Totale dell'anno" });
   ok(/netto del 2026/i.test(await tot.innerText()) && (await pg.locator(".mesi").count()) >= 2, "riepilogo dell'anno");
   await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-anno.png"), fullPage: true });
   await pg.locator(".mesi", { hasText: /marzo/i }).click();
   ok(/marzo 2026/i.test(await testo()) && await pg.locator(".riga").count() === 31, "dal mese si aprono i giorni");
+  ok((await pg.locator(".settimana").count()) === 6 && /ore/i.test(await pg.locator(".settimana").first().innerText()), "giorni divisi per settimana");
+  await pg.getByRole("button", { name: "Mese prima" }).click();
+  await pg.getByRole("button", { name: "Vai a oggi" }).click();
+  ok(await pg.locator(".riga.oggi").count() === 1, "vai a oggi");
+  await pg.locator(".riga.oggi").click();
+  await pg.getByRole("button", { name: "Entrata", exact: true }).click();
+  ok(await pg.getByRole("dialog").count() === 2 && await indietro() === true && await pg.getByRole("dialog").count() === 1, "indietro: prima l'orario");
+  ok(await indietro() === true && await pg.getByRole("dialog").count() === 0, "poi il giorno");
+  ok(await indietro() === true && await pg.locator(".testata h1").innerText() === "Ciao", "poi torna a Oggi");
+  ok(await indietro() === false, "da Oggi il tasto indietro esce");
+  await pg.evaluate(() => window.__salvato(true));
+  await pg.getByRole("alertdialog").waitFor();
+  ok(await indietro() === true && (await pg.getByRole("alertdialog").count()) === 0, "indietro chiude l'avviso di salvataggio");
 
   // copia cifrata e ripristino
-  await nav("Opzioni");
+  await opzioni("Copie");
   const campo = pg.getByLabel("Password del file");
   await campo.fill("corta"); await pg.getByRole("button", { name: "Salva copia" }).click();
   ok((await testo()).includes("almeno 8") && await pg.evaluate(() => window.tel.salvati.length) === 1, "password troppo corta");
@@ -255,7 +288,7 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   ok(await pg.evaluate(() => localStorage.getItem("lavoro-buste")) === prima2, "ripristino dalla copia");
 
   // copia online: cifrata, si salva da sola, si recupera con la password o col codice del Calendario
-  await nav("Opzioni");
+  await opzioni("Copie");
   const online1 = pg.locator("section", { has: pg.locator(".eti", { hasText: /copia online/i }) });
   await pg.getByLabel("Scegli una password").fill("password online"); await pg.getByLabel("Ripetila").fill("password online");
   ok(online.copie.length === 0, "senza attivarla non esce niente");
@@ -264,7 +297,7 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   await pg.waitForTimeout(500);
   ok(online.copie.length === 1 && online.chiavi.length === 1 && !/ROSSI|correzioni|password online/.test(online.copie[0].data), "copia online cifrata");
   const bustePrima = await pg.evaluate(() => localStorage.getItem("lavoro-buste"));
-  const altro = async () => { await pg.evaluate(() => { localStorage.removeItem("lavoro-nuvola"); localStorage.setItem("lavoro-buste", "[]"); }); await pg.reload(); await nav("Opzioni"); };
+  const altro = async () => { await pg.evaluate(() => { localStorage.removeItem("lavoro-nuvola"); localStorage.setItem("lavoro-buste", "[]"); }); await pg.reload(); await opzioni("Copie"); };
   await altro();
   await pg.getByLabel("Password della copia online").fill("password sbagliata");
   await pg.getByRole("button", { name: "Recupera", exact: true }).click();
@@ -277,15 +310,15 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   await pg.getByRole("button", { name: "Ho dimenticato la password" }).click();
   await pg.getByLabel("Codice di recupero").fill(online.chiavi[0].p_k);
   await Promise.all([pg.waitForEvent("load", { timeout: 20000 }), pg.getByRole("button", { name: "Recupera col codice" }).click()]);
-  await nav("Opzioni");
+  await opzioni("Copie");
   await online1.getByText("scegli una password nuova").waitFor();
   ok(await pg.evaluate(() => localStorage.getItem("lavoro-buste")) === bustePrima, "recupero col codice del Calendario");
 
-  await nav("Opzioni");
+  await opzioni("Dati del foglio");
   ok(await pg.locator("label", { hasText: "Dipendente" }).locator("input").inputValue() === "ROSSI MARIO", "dati del foglio presi dalla busta");
   ok((await pg.evaluate(() => window.tel.promemoria)).includes(true), "promemoria impostato");
-  await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-opzioni.png") });
-  for (const n of ["Ore", "Foglio", "Buste", "Anno"]) { await nav(n); await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-" + n + ".png") }); }
+  await opzioni(); await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-opzioni.png") });
+  for (const n of ["Oggi", "Turni", "Soldi"]) { await tab(n); await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-" + n + ".png") }); }
   ok(fuori.length === 0, "nessun altro collegamento: " + fuori.join(" "));
   ok(errori.length === 0, "nessun errore nella pagina: " + errori.join(" | "));
   await browser.close(); srv.close();
