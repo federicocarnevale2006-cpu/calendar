@@ -1,5 +1,7 @@
 // Tutto resta sul telefono (memoria privata dell'app). Dal server si leggono SOLO i turni, con la chiave di sola lettura.
 import { signal } from "@preact/signals";
+import { NOMI } from "./copia";
+import { firma } from "./conferme";
 import { Correzione, PAGA_INIZIALE, Paga, Giorno, giorno, giorniDi, spostaMese, ymd } from "./ore";
 import type { Anagrafica, Busta } from "./busta";
 
@@ -31,6 +33,8 @@ export const chiedi = salvato<boolean>("chiedi", true);                       //
 export const chiediRiposi = salvato<boolean>("chiedi-riposi", true);
 export const chiediDal = salvato<string>("conferme-dal", "");                  // prima di questo giorno non si chiede
 if (!chiediDal.value) chiediDal.value = ymd(new Date());
+export const mostraOre = salvato<boolean>("mostra-ore", false);             // orari scritti nella notifica
+export const ultimaCopia = salvato<string>("ultima-copia", "");
 export const aggiornato = salvato<number>("aggiornato", 0);
 
 export const giorniMese = (mese: string): Giorno[] => giorniDi(mese).map((d) => giorno(d, turni.value[d], correzioni.value[d], { oreGiorno: oreGiorno.value }, motivi.value[d]));
@@ -67,5 +71,24 @@ export function conferma(g: Giorno): void {
   correzioni.value = { ...correzioni.value, [g.day]: { tipo: g.tipo, fasce, confermato: true } };
 }
 export const riposo = (day: string) => { correzioni.value = { ...correzioni.value, [day]: { tipo: "riposo", fasce: [] } }; };
+/** Conferme date dal tasto della notifica: valgono solo se il turno e' ancora quello mostrato. */
+export function applicaConfermati(voci: string[]): void {
+  for (const v of voci) {
+    const d = v.match(/^(\d{4})(\d\d)(\d\d):/);
+    if (!d) continue;
+    const day = `${d[1]}-${d[2]}-${d[3]}`, g = giorniMese(day.slice(0, 7)).find((x) => x.day === day);
+    if (g && !g.corretto && firma(g) === v) conferma(g);
+  }
+}
+export function perLaCopia(): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const tutti = { turni, motivi, correzioni, paga, "ore-giorno": oreGiorno, anagrafica, buste, modulo, promemoria, chiedi, "chiedi-riposi": chiediRiposi, "conferme-dal": chiediDal, "mostra-ore": mostraOre };
+  for (const n of NOMI) out[n] = tutti[n].value;
+  return out;
+}
+/** Sostituisce i dati dell'app con quelli della copia (gia' controllati). Poi si ricarica la pagina. */
+export function ripristina(d: Record<string, unknown>): void {
+  for (const n of NOMI) if (n in d) localStorage.setItem("lavoro-" + n, JSON.stringify(d[n]));
+}
 export const meseOra = () => ymd(new Date()).slice(0, 7);
 export const mesePrima = () => spostaMese(meseOra(), -1);

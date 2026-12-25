@@ -6,7 +6,8 @@ import { Correzione, Giorno, Tipo, hm, spostaMese, stima, totali, ymd } from "./
 import { leggiBusta, maturato, testoPdf, Anagrafica } from "./busta";
 import { compila, controllaModulo, nomeMese } from "./rapportino";
 import * as T from "./telefono";
-import { daConfermare, prossimiAvvisi } from "./conferme";
+import { daConfermare, daControllare, mancanti, prossimiAvvisi } from "./conferme";
+import { MIN_PASSWORD, cifra, decifra } from "./copia";
 import { agg, rimandato, controllaAggiornamento, installa, TESTO } from "./aggiorna";
 
 type Pagina = "ore" | "foglio" | "buste" | "opzioni";
@@ -87,15 +88,17 @@ function Conferma() {
 function Ore({ mese, cambia, opzioni }: { mese: string; cambia: (m: string) => void; opzioni: () => void }) {
   const giorni = S.giorniMese(mese), t = totali(giorni), s = stima(giorni, S.paga.value);
   const [apri, setApri] = useState("");
+  const vero = S.buste.value.find((b) => b.mese === mese)?.netto;
   const oggi = ymd(new Date());
   return <>
     <Conferma />
     <Mese mese={mese} cambia={cambia} />
     {!S.chiave.value && <button class="avviso" onClick={opzioni}><b>Collega il Calendario</b><small>Così i turni si compilano da soli</small></button>}
     <section class="eroe">
-      <span>Stima netta del mese</span>
-      <strong>{S.paga.value.oraria ? "circa " + euro(s.netto) : "—"}</strong>
-      <small>{S.paga.value.oraria ? `lordo circa ${euro(s.lordo)} · tredicesima esclusa` : "Aggiungi una busta paga per la stima"}</small>
+      <span>{vero !== undefined ? "Netto in busta" : "Stima netta del mese"}</span>
+      <strong>{vero !== undefined ? euro(vero) : S.paga.value.oraria ? "circa " + euro(s.netto) : "—"}</strong>
+      <small>{vero !== undefined ? "La cifra vera della busta paga" + (S.paga.value.oraria ? ` · dai turni dell'app circa ${euro(s.netto)}` : "")
+        : S.paga.value.oraria ? `lordo circa ${euro(s.lordo)} · tredicesima esclusa` : "Aggiungi una busta paga per la stima"}</small>
       {t.lavorate > 0 && <div class="misura" aria-hidden="true"><i style={{ flexGrow: t.ord }} /><i class="piu" style={{ flexGrow: t.str + t.fest }} /></div>}
       <div class="numeri"><div><b>{n(t.lavorate)}</b>ore totali</div><div class="ord"><b>{n(t.ord)}</b>ordinarie</div><div class="piu"><b>{n(t.str + t.fest)}</b>straordinari</div></div>
       {(t.ass > 0 || t.mal > 0) && <small>Assenze {n(t.ass)} h · Malattia {n(t.mal)} h</small>}
@@ -116,6 +119,8 @@ function Ore({ mese, cambia, opzioni }: { mese: string; cambia: (m: string) => v
 function Rapportino({ mese, cambia, avviso }: { mese: string; cambia: (m: string) => void; avviso: string }) {
   const giorni = S.giorniMese(mese), t = totali(giorni);
   const [err, setErr] = useState("");
+  const [apri, setApri] = useState("");
+  const dubbi = daControllare(giorni, S.chiedi.value ? S.chiediDal.value : "9999", Date.now(), S.oreGiorno.value);
   const crea = async (come: "salva" | "condividi") => {
     setErr("");
     try {
@@ -128,6 +133,10 @@ function Rapportino({ mese, cambia, avviso }: { mese: string; cambia: (m: string
     <section class="carta tabella">
       {([["Ore ordinarie", t.ord], ["Straordinari", t.str], ["Straordinari festivi", t.fest], ["Assenze", t.ass], ["Malattia", t.mal], ["Notturne", t.notte]] as [string, number][]).map(([a, b]) => <p><span>{a}</span><b>{n(b)}</b></p>)}
     </section>
+    {dubbi.length > 0 && <section class="carta conferme" aria-label="Da controllare"><span class="eti">Da controllare prima di mandarlo ({dubbi.length})</span>
+      {dubbi.map((x) => <button class="dubbio" onClick={() => setApri(x.day)}><b>{Number(x.day.slice(8))} {SETTIMANA[new Date(x.day + "T12:00:00").getDay()]}</b><span>{x.perche}</span></button>)}
+    </section>}
+    {apri && <Modifica key={apri} g={giorni.find((g) => g.day === apri)!} chiudi={() => setApri("")} />}
     {t.ignoti > 0 && <p class="nota">Attenzione: {t.ignoti} giorni senza turno, nel foglio restano vuoti.</p>}
     {S.modulo.value ? <><button class="pieno" onClick={() => void crea("salva")}>Scarica PDF</button><button onClick={() => void crea("condividi")}>Condividi</button>
       <p class="nota">Il PDF va in Download. La firma la metti tu.</p></>
@@ -160,13 +169,12 @@ function Buste({ avviso }: { avviso: string }) {
       <p class="nota">Se lavori tutto l'anno con le stesse ore e paga. Il netto del TFR è più basso. Se il TFR va a un fondo pensione non ti arriva in busta.</p>
     </section>}
     {elenco.map((b) => {
-      const g = S.giorniMese(b.mese), t = totali(g), mie = t.str + t.fest;
-      const confronta = b.suppl !== undefined && t.ignoti < g.length / 3, diff = confronta ? Math.round((mie - b.suppl!) * 100) / 100 : 0;
+      const c = mancanti(S.giorniMese(b.mese), b.suppl, S.paga.value);
       return <section class="carta tabella"><span class="eti">{nomeMese(b.mese)}</span>
         {b.netto !== undefined && <p><span>Netto</span><b>{euro(b.netto)}</b></p>}
         {b.lordo !== undefined && <p><span>Lordo</span><b>{euro(b.lordo)}</b></p>}
         {b.suppl !== undefined && <p><span>Straordinari pagati</span><b>{n(b.suppl)} h</b></p>}
-        {confronta && <p class={diff ? "errore" : "buono"}>{diff > 0 ? `Nell'app sono ${n(mie)} h: ne mancano ${n(diff)}.` : diff < 0 ? `Nell'app sono solo ${n(mie)} h: controlla i giorni di quel mese.` : "Straordinari: tornano."}</p>}
+        {c && <p class={c.ore ? "errore" : "buono"}>{c.ore > 0 ? `Nell'app sono ${n(c.nostre)} h: in busta ne mancano ${n(c.ore)}${c.euro ? `, almeno ${euro(c.euro)} lordi` : ""}.` : c.ore < 0 ? `Nell'app sono solo ${n(c.nostre)} h: controlla i giorni di quel mese.` : "Straordinari: tornano."}</p>}
         {togli === b.mese ? <button class="errore" onClick={() => { S.buste.value = S.buste.value.filter((x) => x.mese !== b.mese); setTogli(""); }}>Tocca ancora per togliere</button>
           : <button class="piccolo" onClick={() => setTogli(b.mese)}>Togli</button>}
       </section>; })}
@@ -180,7 +188,43 @@ function Numero({ etichetta, valore, salva }: { etichetta: string; valore: numbe
     onChange={(e) => { const x = Number((e.target as HTMLInputElement).value.replace(",", ".")); if (Number.isFinite(x) && x >= 0 && x < 10000) salva(x); }} /></label>;
 }
 
-function Opzioni({ mese, avviso }: { mese: string; avviso: string }) {
+function Copia({ file, lascia }: { file: Uint8Array | null; lascia: () => void }) {
+  const [password, setPassword] = useState("");
+  const [msg, setMsg] = useState("");
+  const [lavora, setLavora] = useState(false);
+  const fai = async (come: "salva" | "condividi") => {
+    if (password.length < MIN_PASSWORD) return setMsg(`Scegli una password di almeno ${MIN_PASSWORD} caratteri.`);
+    setLavora(true); setMsg("Preparo la copia…");
+    try {
+      const d = await cifra(S.perLaCopia(), password);
+      T[come](`Lavoro copia ${ymd(new Date())}.lavoro`, d);
+      S.ultimaCopia.value = ymd(new Date()); setPassword(""); setMsg("");
+    } catch { setMsg("Non riesco a creare la copia."); }
+    setLavora(false);
+  };
+  const rimetti = async () => {
+    setLavora(true); setMsg("Apro la copia…");
+    try { S.ripristina(await decifra(file!, password)); location.reload(); return; }
+    catch { setMsg("Password sbagliata o file non valido. Non ho cambiato nulla."); }
+    setLavora(false);
+  };
+  return <section class="carta campi"><span class="eti">Copia di sicurezza</span>
+    <label>Password della copia<input type="password" autoComplete="off" maxLength={100} value={password} onInput={(e) => setPassword((e.target as HTMLInputElement).value)} /></label>
+    {file ? <>
+      <p>File scelto. Scrivi la sua password: i dati dell'app saranno sostituiti con quelli della copia.</p>
+      <button class="pieno" disabled={lavora || !password} onClick={() => void rimetti()}>Sostituisci i dati</button>
+      <button onClick={() => { lascia(); setPassword(""); setMsg(""); }}>Annulla</button>
+    </> : <>
+      <button class="pieno" disabled={lavora} onClick={() => void fai("salva")}>Salva copia</button>
+      <button disabled={lavora} onClick={() => void fai("condividi")}>Condividi copia</button>
+      <button onClick={() => T.scegliPdf("copia")}>Ripristina da un file</button>
+      <p class="nota">{S.ultimaCopia.value ? `Ultima copia: ${S.ultimaCopia.value.split("-").reverse().join("/")}. ` : ""}Senza password non si apre e non si recupera: segnatela.</p>
+    </>}
+    {msg && <p class="nota" role="status">{msg}</p>}
+  </section>;
+}
+
+function Opzioni({ mese, avviso, copia, lascia }: { mese: string; avviso: string; copia: Uint8Array | null; lascia: () => void }) {
   const [codice, setCodice] = useState("");
   const [err, setErr] = useState("");
   const p = S.paga.value, P = (k: keyof typeof p) => (v: number) => { S.paga.value = { ...S.paga.value, [k]: v }; };
@@ -217,12 +261,14 @@ function Opzioni({ mese, avviso }: { mese: string; avviso: string }) {
     <section class="carta"><span class="eti">Orario di ogni giorno</span>
       <label class="spunta"><input type="checkbox" checked={S.chiedi.value} onChange={(e) => { const si = (e.target as HTMLInputElement).checked; if (si) { S.chiediDal.value = ymd(new Date()); if (!T.notificheOk()) T.chiediNotifiche(); } S.chiedi.value = si; }} /> Chiedimi che orario ho fatto</label>
       {S.chiedi.value && <label class="spunta"><input type="checkbox" checked={S.chiediRiposi.value} onChange={(e) => { S.chiediRiposi.value = (e.target as HTMLInputElement).checked; }} /> Anche nei giorni di riposo (alle 20)</label>}
+      {S.chiedi.value && <label class="spunta"><input type="checkbox" checked={S.mostraOre.value} onChange={(e) => { S.mostraOre.value = (e.target as HTMLInputElement).checked; }} /> Scrivi l'orario nella notifica (si può leggere anche a telefono bloccato)</label>}
       <button onClick={() => { if (!T.notificheOk()) T.chiediNotifiche(); S.prova.value = true; T.provaNotifica(); }}>Prova la notifica</button>
       {S.prova.value && <p class="nota" role="status">Arriva tra 5 secondi. Torna alla schermata Home del telefono, poi toccala.</p>}
     </section>
     <section class="carta"><span class="eti">Promemoria di fine mese</span>
       <label class="spunta"><input type="checkbox" checked={S.promemoria.value} onChange={(e) => { const si = (e.target as HTMLInputElement).checked; S.promemoria.value = si; if (si && !T.notificheOk()) T.chiediNotifiche(); T.impostaPromemoria(si); }} /> Avvisami di mandare il foglio</label>
     </section>
+    <Copia file={copia} lascia={lascia} />
     <section class="carta"><span class="eti">Aggiornamenti</span>
       {TESTO[agg.value.stato] && <p>{TESTO[agg.value.stato]}</p>}
       <button onClick={() => { rimandato.value = false; controllaAggiornamento(true); }}>Controlla ora</button>
@@ -234,13 +280,15 @@ function App() {
   const [pagina, setPagina] = useState<Pagina>("ore");
   const [mese, setMese] = useState(S.meseOra());
   const [avviso, setAvviso] = useState("");
+  const [copia, setCopia] = useState<Uint8Array | null>(null);
   const [nascosto, setNascosto] = useState(0);
   const [salvato, setSalvato] = useState<boolean | null>(null);       // esito dell'ultimo «Scarica PDF»
   useEffect(() => { void S.leggiTurni(mese); }, [mese, S.chiave.value]);
   useEffect(() => { controllaAggiornamento(); setAvviso(""); }, [pagina]);
   useEffect(() => {
     T.quandoPdf(async (tipo, dati) => {
-      if (!dati) return setAvviso("File non letto (deve essere un PDF sotto i 3 MB).");
+      if (!dati) return setAvviso("File non letto (deve essere sotto i 3 MB).");
+      if (tipo === "copia") { setPagina("opzioni"); return setCopia(dati); }
       try {
         if (tipo === "modulo") {
           if (!(await controllaModulo(dati))) return setAvviso("Non è il modulo vuoto: serve il PDF di una pagina.");
@@ -256,17 +304,19 @@ function App() {
         // la paga oraria e il rapporto netto/lordo vengono dalla busta piu' recente
         const ultima = S.buste.value.slice().sort((x, y) => y.mese.localeCompare(x.mese))[0];
         S.paga.value = { ...S.paga.value, oraria: ultima.oraria ?? S.paga.value.oraria };
-        setAvviso(`Busta di ${nomeMese(r.busta.mese)} aggiunta.`);
+        const c = mancanti(S.giorniMese(r.busta.mese), r.busta.suppl, S.paga.value);
+        setAvviso(`Busta di ${nomeMese(r.busta.mese)} aggiunta.` + (c && c.ore > 0 ? ` Attenzione: mancano ${n(c.ore)} h di straordinario${c.euro ? ` (almeno ${euro(c.euro)} lordi)` : ""}.` : ""));
       } catch { setAvviso("Non riesco a leggere il file."); }
     });
     T.quandoSalvato(setSalvato);
     T.quandoToccata(() => { setPagina("ore"); setMese(S.meseOra()); scrollTo(0, 0); });
     const turniVicini = () => { void S.leggiTurni(S.meseOra()); void S.leggiTurni(spostaMese(S.meseOra(), 1)); };
     turniVicini();
+    S.applicaConfermati(T.presiConfermati());
     T.impostaPromemoria(S.promemoria.value);
     if ((S.promemoria.value || S.chiedi.value) && !T.notificheOk()) T.chiediNotifiche();
     T.temaBarre(true);                                                  // l'app e' solo in stile «notte"
-    const torna = () => { if (!document.hidden) { setNascosto((x) => x + 1); controllaAggiornamento(); turniVicini(); } };
+    const torna = () => { if (!document.hidden) { setNascosto((x) => x + 1); controllaAggiornamento(); S.applicaConfermati(T.presiConfermati()); turniVicini(); } };
     document.addEventListener("visibilitychange", torna);
     const ogni = setInterval(() => { if (!document.hidden) controllaAggiornamento(); }, 60000);
     return () => { document.removeEventListener("visibilitychange", torna); clearInterval(ogni); };
@@ -275,13 +325,13 @@ function App() {
   // ogni volta che cambiano turni o risposte si rifanno le notifiche
   const mese0 = S.meseOra();
   const avvisi = S.chiedi.value ? prossimiAvvisi([-1, 0, 1, 2].flatMap((i) => S.giorniMese(spostaMese(mese0, i))), Date.now(), S.chiediRiposi.value) : [];
-  useEffect(() => { T.impostaAvvisi(avvisi); }, [avvisi.join()]);
+  useEffect(() => { T.impostaAvvisi(avvisi, S.mostraOre.value); }, [avvisi.join(), S.mostraOre.value]);
   return <>
     <main>
       {S.errore.value && <p class="nota" role="status">{S.errore.value}</p>}
       {pagina === "ore" ? <Ore mese={mese} cambia={setMese} opzioni={() => setPagina("opzioni")} />
         : pagina === "foglio" ? <Rapportino mese={mese} cambia={setMese} avviso={avviso} />
-        : pagina === "buste" ? <Buste avviso={avviso} /> : <Opzioni mese={mese} avviso={avviso} />}
+        : pagina === "buste" ? <Buste avviso={avviso} /> : <Opzioni mese={mese} avviso={avviso} copia={copia} lascia={() => setCopia(null)} />}
     </main>
     {agg.value.nuova > 0 && !rimandato.value && <div class="velo centro"><div class="conferma" role="dialog" aria-label="Nuovo aggiornamento">
       <h2>Nuovo aggiornamento</h2><p>È disponibile la versione 1.0.{agg.value.nuova}.</p><p class="nota">{TESTO[agg.value.stato]}</p>
@@ -290,9 +340,9 @@ function App() {
     </div></div>}
     {salvato !== null && <div class="velo centro"><div class="conferma" role="alertdialog">
       <span class={salvato ? "segno" : "segno no"}>{salvato ? "✓" : "!"}</span>
-      <h2>{salvato ? "PDF scaricato" : "PDF non salvato"}</h2>
+      <h2>{T.ultimoNome.endsWith(".lavoro") ? (salvato ? "Copia salvata" : "Copia non salvata") : salvato ? "PDF scaricato" : "PDF non salvato"}</h2>
       <p>{salvato ? "Lo trovi nella cartella Download." : "Riprova, oppure usa «Condividi»."}</p>
-      {salvato && <button class="pieno" onClick={() => { T.apri(); setSalvato(null); }}>Apri il PDF</button>}
+      {salvato && !T.ultimoNome.endsWith(".lavoro") && <button class="pieno" onClick={() => { T.apri(); setSalvato(null); }}>Apri il PDF</button>}
       <button onClick={() => setSalvato(null)}>{salvato ? "Fatto" : "Chiudi"}</button>
     </div></div>}
     <nav>{([["ore", "Ore"], ["foglio", "Foglio"], ["buste", "Buste"], ["opzioni", "Opzioni"]] as [Pagina, string][]).map(([k, t]) =>

@@ -47,3 +47,4 @@ nav button{flex:1;border-color:transparent;background:none;border-radius:99px;pa
 .segno.no{background:var(--rosso)}
 @media (prefers-reduced-motion:no-preference){.segno{animation:segno .35s ease-out}@keyframes segno{from{transform:scale(.3)}to{transform:scale(1)}}}
 .conferme{border:2px solid var(--ambra);margin-bottom:12px}.conferme b{font-size:19px;text-transform:capitalize}
+.dubbio{display:flex;gap:12px;text-align:left;align-items:baseline}.dubbio b{white-space:nowrap}.dubbio span{color:var(--muto);font-size:14px}

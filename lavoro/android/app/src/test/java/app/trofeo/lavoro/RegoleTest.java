@@ -34,12 +34,26 @@ public class RegoleTest {
     }
 
     @Test
-    public void istantiDelleNotifiche() {
-        assertArrayEquals(new long[] { 1772553600000L, 1772640000000L }, Regole.istanti("1772553600000,1772640000000"));
-        assertEquals(0, Regole.istanti("").length);
-        assertEquals(0, Regole.istanti(null).length);
-        assertEquals(0, Regole.istanti("ciao,1772553600000").length);
-        assertEquals(1772640000000L, Regole.prossimo(new long[] { 1772640000000L, 1772553600000L }, 1772553600000L));
-        assertEquals(0L, Regole.prossimo(new long[0], 1L));
+    public void vociDelleNotifiche() {
+        String a = "1772553600000:20260303:lavoro:0800-1200+1230-1630", b = "1772640000000:20260304:riposo:";
+        assertArrayEquals(new String[] { a, b }, Regole.voci(a + "," + b));
+        assertEquals(0, Regole.voci("").length);
+        assertEquals(0, Regole.voci(null).length);
+        assertEquals(0, Regole.voci(a + ",ciao").length);
+        assertEquals(b, Regole.prossima(new String[] { b, a }, 1772553600000L));
+        assertTrue(Regole.prossima(new String[0], 1L) == null);
+        assertEquals("8:00–12:00 · 12:30–16:30", Regole.orari("20260303:lavoro:0800-1200+1230-1630"));
+        assertEquals("20:00–0:00", Regole.orari("20260303:lavoro:2000-2400"));
+        assertTrue(Regole.giornataValida("20260304:riposo:"));
+        assertFalse(Regole.giornataValida("20260304:riposo:x"));
+        assertFalse(Regole.giornataValida(""));
+    }
+
+    @Test
+    public void nomiDeiFile() {
+        assertTrue(Regole.nomeValido("Lavoro copia 2026-12-25.lavoro"));
+        assertFalse(Regole.nomeValido("../x.lavoro"));
+        assertFalse(Regole.nomeValido("x.apk"));
+        assertTrue(Regole.tipoValido("copia"));
     }
 }

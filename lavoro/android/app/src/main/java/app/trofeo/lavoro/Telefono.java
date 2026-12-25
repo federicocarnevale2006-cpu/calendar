@@ -45,6 +45,8 @@ public final class Telefono {
         return Base64.decode(b64, Base64.DEFAULT);
     }
 
+    private static String tipoFile(String nome) { return nome.endsWith(".pdf") ? "application/pdf" : "application/octet-stream"; }
+
     /** Salva in Download. */
     @JavascriptInterface
     public void salva(String nome, String b64) {
@@ -54,10 +56,10 @@ public final class Telefono {
             ContentResolver cr = app.getContentResolver();
             ContentValues v = new ContentValues();
             v.put(MediaStore.MediaColumns.DISPLAY_NAME, nome);
-            v.put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf");
+            v.put(MediaStore.MediaColumns.MIME_TYPE, tipoFile(nome));
             v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
             Uri u = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-            if (u != null) try (OutputStream out = cr.openOutputStream(u)) { out.write(d); ok = true; ultimo = u; }
+            if (u != null) try (OutputStream out = cr.openOutputStream(u)) { out.write(d); ok = true; if (nome.endsWith(".pdf")) ultimo = u; }
         } catch (Exception e) { ok = false; }
         app.pagina("window.__salvato&&window.__salvato(" + ok + ")");
     }
@@ -88,9 +90,9 @@ public final class Telefono {
             File f = new File(dir, nome);
             try (FileOutputStream out = new FileOutputStream(f)) { out.write(d); }
             Uri u = FileProvider.getUriForFile(app, app.getPackageName() + ".aggiornamento", f);
-            Intent i = new Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, u)
+            Intent i = new Intent(Intent.ACTION_SEND).setType(tipoFile(nome)).putExtra(Intent.EXTRA_STREAM, u)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            app.runOnUiThread(() -> app.startActivity(Intent.createChooser(i, "Manda il rapportino")));
+            app.runOnUiThread(() -> app.startActivity(Intent.createChooser(i, nome.endsWith(".pdf") ? "Manda il rapportino" : "Manda la copia")));
         } catch (Exception e) { app.pagina("window.__salvato&&window.__salvato(false)"); }
     }
 
@@ -99,13 +101,17 @@ public final class Telefono {
 
     /** Quando chiedere l'orario del giorno: arrivano solo numeri. */
     @JavascriptInterface
-    public void avvisi(String istanti) { Promemoria.giornate(app.getApplicationContext(), istanti); }
+    public void avvisi(String voci, boolean mostraOre) { Promemoria.giornate(app.getApplicationContext(), voci, mostraOre); }
+
+    /** Le conferme date dal tasto della notifica (e le dimentica). */
+    @JavascriptInterface
+    public String confermati() { return Promemoria.presi(app.getApplicationContext()); }
 
     /** La notifica di prova, dopo 5 secondi. */
     @JavascriptInterface
     public void prova() {
         android.content.Context c = app.getApplicationContext();
-        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> Promemoria.domanda(c), 5000);
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> Promemoria.domanda(c, null), 5000);
     }
 
     @JavascriptInterface

@@ -39,7 +39,7 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
     window.Aggiorna = { controlla: () => { window.controlli = (window.controlli || 0) + 1; }, installa: () => { window.installato = true; } };
     window.tel = { scelti: [], salvati: [], aperti: 0, condivisi: [], promemoria: [], avvisi: [] };
     window.Telefono = { apri: () => window.tel.aperti++, scegliPdf: (t) => window.tel.scelti.push(t), salva: (n, b) => window.tel.salvati.push([n, b]), condividi: (n, b) => window.tel.condivisi.push([n, b]),
-      promemoria: (s) => window.tel.promemoria.push(s), avvisi: (s) => window.tel.avvisi.push(s), prova: () => { window.tel.prove = (window.tel.prove || 0) + 1; }, notificheOk: () => true, chiediNotifiche: () => {}, tema: () => {} };
+      promemoria: (s) => window.tel.promemoria.push(s), avvisi: (s, o) => { window.tel.avvisi.push(s); window.tel.mostra = o; }, confermati: () => { const v = localStorage.getItem("finti-confermati") || ""; localStorage.removeItem("finti-confermati"); return v; }, prova: () => { window.tel.prove = (window.tel.prove || 0) + 1; }, notificheOk: () => true, chiediNotifiche: () => {}, tema: () => {} };
   });
   const pg = await ctx.newPage();
   pg.on("pageerror", (e) => errori.push(String(e)));
@@ -98,7 +98,7 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   ok(salvate["2026-03-03"].fasce.length === 2 && salvate["2026-03-04"].tipo === "extra" && salvate["2026-03-04"].fasce.join() === "09:00-11:00", "l'orario scritto sostituisce il riposo");
   await attesa.getByRole("button", { name: "Riposo", exact: true }).click();
   ok((await pg.evaluate(() => JSON.parse(localStorage.getItem("lavoro-correzioni"))))["2026-03-05"].tipo === "riposo", "tasto Riposo al posto del turno");
-  ok((await pg.evaluate(() => window.tel.avvisi)).some((s) => /^\d{13}(,\d{13})*$/.test(s)), "al telefono passano solo gli istanti delle notifiche");
+  ok((await pg.evaluate(() => window.tel.avvisi)).some((s) => /^\d{13}:\d{8}:[a-z]+:[0-9+-]*(,\d{13}:\d{8}:[a-z]+:[0-9+-]*)*$/.test(s)) && await pg.evaluate(() => window.tel.mostra) === false, "notifiche: ben fatte e senza orari scritti se non lo scegli");
   await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-conferma.png") });
 
   // prova della notifica: si vede la scheda ma non cambia niente
@@ -110,6 +110,18 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   await attesa.getByText("Prova: non salva niente").waitFor();
   await attesa.getByRole("button").first().click();
   ok(await pg.getByText("Prova: non salva niente").count() === 0 && await pg.evaluate(() => localStorage.getItem("lavoro-correzioni")) === prima, "la prova non salva");
+
+  // tasto «Coincide» della notifica: vale solo se il turno e' ancora quello
+  const corr = () => pg.evaluate(() => JSON.parse(localStorage.getItem("lavoro-correzioni")));
+  await pg.evaluate(() => { localStorage.setItem("lavoro-correzioni", "{}"); localStorage.setItem("finti-confermati", "20260303:lavoro:0930-1330+1400-1800,20260304:riposo:,20260305:lavoro:0800-1200"); });
+  await pg.reload(); await attesa.waitFor();
+  const dn = await corr();
+  ok(dn["2026-03-03"]?.confermato && dn["2026-03-04"]?.confermato && !dn["2026-03-05"], "conferme dalla notifica " + JSON.stringify(dn));
+  await nav("Foglio");
+  const controllo = pg.getByRole("region", { name: "Da controllare" });
+  ok((await controllo.innerText()).includes("non confermato"), "controllo di fine mese");
+  await controllo.locator("button").first().click();
+  await pg.getByRole("button", { name: "Chiudi" }).click();
 
   // busta paga
   await nav("Buste");
@@ -149,6 +161,36 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   ok(await pg.evaluate(() => window.tel.aperti) === 1 && await pg.getByRole("alertdialog").count() === 0, "conferma del download e apertura");
   await pg.evaluate(() => window.__salvato(false)); await pg.getByText("PDF non salvato").waitFor();
   await pg.getByRole("button", { name: "Chiudi" }).click();
+
+  // netto vero nel mese con la busta, straordinari mancanti
+  await nav("Ore");
+  ok(/netto in busta/i.test(await testo()) && (await testo()).match(/1\.?000,00 €/) && /dai turni dell'app circa/.test(await testo()), "netto vero al posto della stima");
+
+  // copia cifrata e ripristino
+  await nav("Opzioni");
+  const campo = pg.getByLabel("Password della copia");
+  await campo.fill("corta"); await pg.getByRole("button", { name: "Salva copia" }).click();
+  ok((await testo()).includes("almeno 8") && await pg.evaluate(() => window.tel.salvati.length) === 1, "password troppo corta");
+  await campo.fill("password di prova"); await pg.getByRole("button", { name: "Salva copia" }).click();
+  await pg.waitForFunction(() => window.tel.salvati.length === 2, null, { timeout: 20000 });
+  const [nomeCopia, copia] = await pg.evaluate(() => window.tel.salvati[1]);
+  const byte = Buffer.from(copia, "base64");
+  ok(/^Lavoro copia 2026-03-20\.lavoro$/.test(nomeCopia) && byte.subarray(0, 7).toString() === "LAVORO1" && !/ROSSI|correzioni|tl_/.test(byte.toString("latin1")), "copia cifrata");
+  await pg.evaluate(() => window.__salvato(true)); await pg.getByRole("alertdialog").getByText("Copia salvata").waitFor();
+  await pg.getByRole("button", { name: "Fatto" }).click();
+  const prima2 = await pg.evaluate(() => localStorage.getItem("lavoro-buste"));
+  await pg.evaluate(() => localStorage.setItem("lavoro-buste", "[]"));
+  await pg.evaluate((b) => window.__pdf("copia", b), copia);
+  await campo.fill("password sbagliata"); await pg.getByRole("button", { name: "Sostituisci i dati" }).click();
+  await pg.getByText("Password sbagliata").waitFor({ timeout: 20000 });
+  ok(await pg.evaluate(() => localStorage.getItem("lavoro-buste")) === "[]", "password sbagliata: non cambia nulla");
+  const rotta = Buffer.from(byte); rotta[rotta.length - 1] ^= 1;
+  await pg.evaluate((b) => window.__pdf("copia", b), rotta.toString("base64"));
+  await campo.fill("password di prova"); await pg.getByRole("button", { name: "Sostituisci i dati" }).click();
+  await pg.getByText("file non valido").waitFor({ timeout: 20000 });
+  await pg.evaluate((b) => window.__pdf("copia", b), copia);
+  await Promise.all([pg.waitForEvent("load", { timeout: 20000 }), pg.getByRole("button", { name: "Sostituisci i dati" }).click()]);
+  ok(await pg.evaluate(() => localStorage.getItem("lavoro-buste")) === prima2, "ripristino dalla copia");
 
   await nav("Opzioni");
   ok(await pg.locator("label", { hasText: "Dipendente" }).locator("input").inputValue() === "ROSSI MARIO", "dati del foglio presi dalla busta");

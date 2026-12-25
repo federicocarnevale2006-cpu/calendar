@@ -167,7 +167,7 @@ public class MainActivity extends Activity {
     void scegli(String tipo) {
         if (!sbloccato) return;
         scelta = tipo;
-        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/pdf"), Telefono.SCEGLI);
+        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("copia".equals(tipo) ? "*/*" : "application/pdf"), Telefono.SCEGLI);
     }
 
     private String rimasta;                             // file scelto mentre l'app era di nuovo bloccata

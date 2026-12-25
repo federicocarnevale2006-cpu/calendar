@@ -1,7 +1,7 @@
 // Prove dei calcoli. Dati inventati.
 import { giorno, totali, stima, netto, unisci, festaNazionale, giorniDi, spostaMese, PAGA_INIZIALE, Correzione } from "../src/ore";
 import { leggiBusta, maturato } from "../src/busta";
-import { daConfermare, prossimiAvvisi, quandoChiedere } from "../src/conferme";
+import { daConfermare, daControllare, mancanti, prossimiAvvisi, quandoChiedere } from "../src/conferme";
 
 export const BUSTA_FINTA = `PERIODO DI RETRIBUZIONE
 Marzo 2026
@@ -72,7 +72,12 @@ export default function (ok: (c: boolean, n: string) => void) {
   ok(quandoChiedere(lav) === ora(3, 16, 40) && quandoChiedere(notte) === ora(4, 0, 10) && quandoChiedere(rip) === ora(4, 20), "quando chiedere l'orario");
   ok(daConfermare([lav, rip], "2026-03-01", ora(3, 17), true).length === 1 && daConfermare([lav, rip], "2026-03-01", ora(5, 0), false).length === 1
     && daConfermare([lav, rip], "2026-03-04", ora(5, 0), true).length === 1 && daConfermare([{ ...lav, corretto: true }], "2026-03-01", ora(5, 0), true).length === 0, "giorni da confermare");
-  ok(prossimiAvvisi([rip, lav], ora(3, 12), true).join() === [ora(3, 16, 40), ora(4, 20)].join() && prossimiAvvisi([rip, lav], ora(3, 17), false).length === 0, "prossime notifiche");
+  ok(prossimiAvvisi([rip, lav], ora(3, 12), true).join() === `${ora(3, 16, 40)}:20260303:lavoro:0800-1200+1230-1630,${ora(4, 20)}:20260304:riposo:` && prossimiAvvisi([rip, lav], ora(3, 17), false).length === 0, "prossime notifiche");
+  const corto = g("2026-03-05", ["08:00-10:00"]), lungo = g("2026-03-06", ["08:00-19:00"]);
+  const dubbi = daControllare([lav, { ...rip, corretto: true }, corto, lungo, g("2026-03-07", undefined), g("2026-03-30", otto)], "2026-03-01", ora(10, 0), 4);
+  ok(dubbi.map((x) => x.day.slice(8)).join() === "03,05,06,07" && dubbi[0].perche === "non confermato" && dubbi[2].perche === "più di 10 ore", "da controllare " + JSON.stringify(dubbi));
+  const manca = mancanti([lav, lungo], 8, { oraria: 10, perc1: 15, perc2: 18 })!;
+  ok(manca.ore === 3 && manca.euro === 34.5 && mancanti([lav], undefined, PAGA_INIZIALE) === null, "straordinari mancanti " + JSON.stringify(manca));
   const conNotte = stima([g("2026-03-03", ["20:00-00:00"])], { ...PAGA_INIZIALE, oraria: 10 });
   ok(conNotte.lordo === 43, "2 ore notturne al 15%: " + conNotte.lordo);
   ok(leggiBusta("una lettera qualsiasi") === null, "non e' una busta");
