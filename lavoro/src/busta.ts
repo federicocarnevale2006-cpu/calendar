@@ -98,5 +98,19 @@ export function maturato(buste: Busta[], assunzione: string, oreGiorno: number) 
   const oraria = buste.slice().sort((a, b) => b.mese.localeCompare(a.mese)).find((b) => b.oraria)?.oraria;
   const tredicesima = oraria && mesi13 ? tondo(oraria * oreGiorno * 260 / 12 * mesi13 / 12) : undefined;   // 260 giorni lavorativi l'anno
   const pagata = tondo(buste.filter((b) => b.mese.startsWith(String(anno))).reduce((s, b) => s + (b.tredicesima ?? 0), 0));
-  return { mese: ultima.mese, ferie: ultima.ferie, rol: ultima.rol, exfest: ultima.exfest, tfr, stimati, tredicesima, pagata };
+  // previsione per l'anno dopo: stesse ore e stessa paga per 12 mesi
+  let prossimo;
+  if (oraria) {
+    const mensile = oraria * oreGiorno * 260 / 12;
+    const minimo = mensile * 13 / 13.5 - mensile * 13 * 0.005;          // sola paga base, meno lo 0,5% di legge
+    const massimo = Math.max(minimo, lette.length ? lette.reduce((s, b) => s + b.tfr!, 0) / lette.length * 12 : 0);
+    const restano = 11 - fine % 12;                                     // mesi dopo l'ultima busta, nello stesso anno
+    const totale = (q: number) => tfr === undefined ? undefined : tondo(tfr + q * restano / 12 + q);
+    prossimo = {
+      anno: anno + 1, tredicesima: tondo(mensile),
+      tredicesimaNetta: tondo(mensile * (1 - 0.0934) * (1 - 0.23)),     // contributi 9,34% e Irpef 23%, senza detrazioni
+      tfr: [tondo(minimo), tondo(massimo)], totale: [totale(minimo), totale(massimo)],
+    };
+  }
+  return { prossimo, mese: ultima.mese, ferie: ultima.ferie, rol: ultima.rol, exfest: ultima.exfest, tfr, stimati, tredicesima, pagata };
 }

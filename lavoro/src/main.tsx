@@ -13,6 +13,8 @@ const n = (x: number) => String(Math.round(x * 100) / 100).replace(".", ",");
 const euro = (x: number) => x.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
 const NOME: Record<Tipo | "ignoto", string> = { lavoro: "Lavoro", extra: "Straordinario nel riposo", riposo: "Riposo", ferie: "Ferie", permesso: "Permesso", sciopero: "Sciopero", malattia: "Malattia", ignoto: "Turno non arrivato" };
 const SETTIMANA = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"];
+const intero = (x: number) => (Math.round(x / 10) * 10).toLocaleString("it-IT", { useGrouping: true }) + " €";
+const forbice = ([a, b]: (number | undefined)[]) => intero(a!) === intero(b!) ? intero(a!) : `${intero(a!)} – ${intero(b!)}`;
 const testoFasce = (f: [number, number][]) => f.map(([a, b]) => `${hm(a)}–${hm(b)}`).join(" · ");
 
 function Mese({ mese, cambia }: { mese: string; cambia: (m: string) => void }) {
@@ -120,6 +122,12 @@ function Buste({ avviso }: { avviso: string }) {
       {m.pagata > 0 && <p><span>di cui già in busta</span><b>{euro(m.pagata)}</b></p>}
       {m.tfr === undefined ? <p class="nota">Per il TFR togli e aggiungi di nuovo l'ultima busta.</p>
         : m.stimati > 0 && <p class="nota">TFR: {m.stimati} {m.stimati === 1 ? "mese stimato" : "mesi stimati"} con la media. Aggiungi le altre buste per un numero più preciso.</p>}
+    </section>}
+    {m?.prossimo && <section class="carta tabella maturato"><span class="eti">Previsione {m.prossimo.anno}</span>
+      <p><span>Tredicesima</span><b>circa {intero(m.prossimo.tredicesimaNetta)} netti<small>{intero(m.prossimo.tredicesima)} lordi</small></b></p>
+      <p><span>TFR dell'anno (lordo)</span><b>{forbice(m.prossimo.tfr)}</b></p>
+      {m.prossimo.totale[0] !== undefined && <p><span>TFR totale a fine {m.prossimo.anno} (lordo)</span><b>{forbice(m.prossimo.totale)}</b></p>}
+      <p class="nota">Se lavori tutto l'anno con le stesse ore e paga. Il netto del TFR è più basso. Se il TFR va a un fondo pensione non ti arriva in busta.</p>
     </section>}
     {elenco.map((b) => {
       const g = S.giorniMese(b.mese), t = totali(g), mie = t.str + t.fest;
