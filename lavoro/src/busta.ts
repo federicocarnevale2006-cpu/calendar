@@ -3,6 +3,7 @@
 export interface Busta {
   mese: string; netto?: number; lordo?: number; oraria?: number; oreOrd?: number; suppl?: number;
   ferie?: number; rol?: number; exfest?: number;
+  tfr?: number; tredicesima?: number;                 // TFR accantonato nel mese, 13ª pagata in questa busta
 }
 export interface Anagrafica { dipendente: string; azienda: string; matr: string; contratto: string; telefono: string; riferimento: string; assunzione: string; ccnl: string; sede: string }
 
@@ -24,6 +25,10 @@ export function leggiBusta(testo: string): { busta: Busta; anagrafica: Partial<A
   if (trovato) busta.suppl = Math.round(suppl * 1000) / 1000;
   const saldo = (voce: string) => primo(new RegExp(`${voce}\\s*:[^\\n]*?Saldo\\s+(${NUM})`, "i"));
   busta.ferie = saldo("FERIE"); busta.rol = saldo("R\\.O\\.L\\."); busta.exfest = saldo("ExFEST");
+  busta.tfr = primo(new RegExp(`TFR accantonato mese[^\\n]*?(${NUM})`, "i"));
+  let tred = 0;
+  for (const x of testo.matchAll(new RegExp(`Tredicesima[^\\n]*?(${NUM})[ \\t]*$`, "gim"))) tred += num(x[1]);
+  if (tred) busta.tredicesima = Math.round(tred * 100) / 100;
   // il lordo: nella riga dei totali e' il numero che, tolte le trattenute, da' il netto
   if (busta.netto) {
     for (const riga of testo.split("\n")) {
@@ -63,4 +68,35 @@ export async function testoPdf(dati: Uint8Array): Promise<string> {
   }
   await compito.destroy();
   return out;
+}
+
+/** TFR e 13ª maturati fino all'ultima busta. Lordi e indicativi: i mesi senza busta sono stimati con la media. */
+export function maturato(buste: Busta[], assunzione: string, oreGiorno: number) {
+  const ultima = buste.slice().sort((a, b) => b.mese.localeCompare(a.mese))[0];
+  if (!ultima) return null;
+  const numero = (mese: string) => Number(mese.slice(0, 4)) * 12 + Number(mese.slice(5)) - 1;
+  const d = assunzione.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  // il mese di assunzione conta se si e' iniziato entro il 15
+  const inizio = d ? Number(d[3]) * 12 + Number(d[2]) - 1 + (Number(d[1]) > 15 ? 1 : 0) : undefined;
+  const fine = numero(ultima.mese), anno = Number(ultima.mese.slice(0, 4));
+  const tondo = (x: number) => Math.round(x * 100) / 100;
+
+  let tfr: number | undefined, stimati = 0;
+  const lette = buste.filter((b) => b.tfr !== undefined);
+  if (lette.length && inizio !== undefined && inizio <= fine) {
+    const media = lette.reduce((s, b) => s + b.tfr!, 0) / lette.length;
+    let somma = 0;
+    for (let m = inizio; m <= fine; m++) {
+      const b = lette.find((x) => numero(x.mese) === m);
+      if (!b) stimati++;
+      somma += b ? b.tfr! : media;
+    }
+    tfr = tondo(somma);
+  }
+
+  const mesi13 = inizio === undefined ? 0 : Math.max(0, fine - Math.max(inizio, anno * 12) + 1);
+  const oraria = buste.slice().sort((a, b) => b.mese.localeCompare(a.mese)).find((b) => b.oraria)?.oraria;
+  const tredicesima = oraria && mesi13 ? tondo(oraria * oreGiorno * 260 / 12 * mesi13 / 12) : undefined;   // 260 giorni lavorativi l'anno
+  const pagata = tondo(buste.filter((b) => b.mese.startsWith(String(anno))).reduce((s, b) => s + (b.tredicesima ?? 0), 0));
+  return { mese: ultima.mese, ferie: ultima.ferie, rol: ultima.rol, exfest: ultima.exfest, tfr, stimati, tredicesima, pagata };
 }

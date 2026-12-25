@@ -3,7 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import "./style.css";
 import * as S from "./store";
 import { Correzione, Giorno, Tipo, hm, spostaMese, stima, totali, ymd } from "./ore";
-import { leggiBusta, testoPdf, Anagrafica } from "./busta";
+import { leggiBusta, maturato, testoPdf, Anagrafica } from "./busta";
 import { compila, controllaModulo, nomeMese } from "./rapportino";
 import * as T from "./telefono";
 import { agg, rimandato, controllaAggiornamento, installa, TESTO } from "./aggiorna";
@@ -107,13 +107,20 @@ function Rapportino({ mese, cambia, avviso }: { mese: string; cambia: (m: string
 
 function Buste({ avviso }: { avviso: string }) {
   const elenco = S.buste.value.slice().sort((a, b) => b.mese.localeCompare(a.mese));
-  const ultima = elenco[0];
+  const m = maturato(elenco, S.anagrafica.value.assunzione, S.oreGiorno.value);
   const [togli, setTogli] = useState("");
   return <>
     <button class="pieno" onClick={() => T.scegliPdf("busta")}>Aggiungi busta paga (PDF)</button>
     {avviso && <p class="nota" role="status">{avviso}</p>}
-    {ultima && (ultima.ferie !== undefined || ultima.rol !== undefined) && <section class="carta tabella"><span class="eti">Saldi a {nomeMese(ultima.mese)} (ore)</span>
-      {([["Ferie", ultima.ferie], ["Permessi (ROL)", ultima.rol], ["Ex festività", ultima.exfest]] as [string, number | undefined][]).map(([a, b]) => b !== undefined && <p><span>{a}</span><b>{n(b)}</b></p>)}</section>}
+    {m && <section class="carta tabella maturato"><span class="eti">Maturato fino a {nomeMese(m.mese)}</span>
+      {m.tfr !== undefined && <p><span>TFR (lordo)</span><b>circa {euro(m.tfr)}</b></p>}
+      {([["Ferie", m.ferie], ["Permessi (ROL)", m.rol], ["Ex festività", m.exfest]] as [string, number | undefined][]).map(([a, v]) => v !== undefined &&
+        <p><span>{a}</span><b>{n(v)} h<small>≈ {n(Math.round(v / S.oreGiorno.value * 10) / 10)} giorni</small></b></p>)}
+      {m.tredicesima !== undefined && <p><span>Tredicesima (lorda)</span><b>circa {euro(m.tredicesima)}</b></p>}
+      {m.pagata > 0 && <p><span>di cui già in busta</span><b>{euro(m.pagata)}</b></p>}
+      {m.tfr === undefined ? <p class="nota">Per il TFR togli e aggiungi di nuovo l'ultima busta.</p>
+        : m.stimati > 0 && <p class="nota">TFR: {m.stimati} {m.stimati === 1 ? "mese stimato" : "mesi stimati"} con la media. Aggiungi le altre buste per un numero più preciso.</p>}
+    </section>}
     {elenco.map((b) => {
       const g = S.giorniMese(b.mese), t = totali(g), mie = t.str + t.fest;
       const confronta = b.suppl !== undefined && t.ignoti < g.length / 3, diff = confronta ? Math.round((mie - b.suppl!) * 100) / 100 : 0;

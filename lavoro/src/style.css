@@ -29,7 +29,7 @@ button:active{border-color:var(--testo)}
 .riga.malattia .barra{background:var(--rosso)}.riga.sciopero .barra{background:var(--viola)}.riga.ferie .barra,.riga.permesso .barra{background:var(--verde)}
 .data{width:36px;text-align:center;font-size:11px}.data b{display:block;font-size:20px;font-weight:800;color:var(--testo)}.data.festa{color:var(--rosso)}
 .cosa{flex:1;font-size:15px;font-weight:600}.cosa small{display:block;color:var(--blu);font-size:11px}.h{font-weight:700;font-size:14px}
-.tabella p{display:flex;justify-content:space-between;gap:12px}.piccolo{align-self:flex-end;min-height:0;padding:6px 12px;font-size:13px}
+.tabella p{display:flex;justify-content:space-between;gap:12px}.tabella b{text-align:right}.maturato b small{display:block;font-weight:400;font-size:12px;color:var(--muto)}.maturato p.nota{display:block}.piccolo{align-self:flex-end;min-height:0;padding:6px 12px;font-size:13px}
 .errore{color:var(--rosso)}.buono{color:var(--verde)}
 .campi label,.ore4 label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muto)}
 input[type=text],input[type=password],input[type=time]{width:100%;padding:12px;border-radius:12px;border:1px solid var(--bordo);background:var(--sfondo);color:var(--testo);min-height:48px}

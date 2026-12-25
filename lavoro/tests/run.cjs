@@ -92,6 +92,8 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   ok((await testo()).includes("1000,00 €") || (await testo()).includes("1.000,00 €"), "netto mostrato");
   const memoria = await pg.evaluate(() => JSON.stringify(localStorage));
   ok(!/RSSMRA|IT00X|JVBER/.test(memoria), "in memoria niente codice fiscale, IBAN o PDF della busta");
+  ok(/maturato fino a marzo 2026/i.test(await testo()) && (await testo()).includes("circa 100,00"), "maturato nella pagina Buste");
+  await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-maturato.png") });
   await nav("Ore"); ok((await testo()).includes("circa") && (await testo()).includes("€"), "stima con la paga della busta");
 
   // rapportino

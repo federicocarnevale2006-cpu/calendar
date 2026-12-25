@@ -1,6 +1,6 @@
 // Prove dei calcoli. Dati inventati.
 import { giorno, totali, stima, unisci, festaNazionale, giorniDi, spostaMese, PAGA_INIZIALE, Correzione } from "../src/ore";
-import { leggiBusta } from "../src/busta";
+import { leggiBusta, maturato } from "../src/busta";
 
 export const BUSTA_FINTA = `PERIODO DI RETRIBUZIONE
 Marzo 2026
@@ -9,6 +9,8 @@ Marzo 2026
 AA245 Retribuzione 80,000 10,00000 800,00
 SS1500 Lavoro supplementare 15% 30,000 11,50000 345,00
 SS1800 Lavoro supplementare 18% 6,500 11,80000 76,70
+R2110 Tredicesima anticipo 10,000 10,00000 100,00
+ZTFRME * TFR accantonato mese 50,00
 FERIE : Res.AP Matur. 20,500 Goduto Saldo 20,500
 R.O.L. : Res.AP Matur. 10,000 Goduto 2,000 Saldo 8,000
 ExFEST : Res.AP Matur. 4,250 Goduto Saldo 4,250
@@ -50,5 +52,10 @@ export default function (ok: (c: boolean, n: string) => void) {
   ok(b.busta.ferie === 20.5 && b.busta.rol === 8 && b.busta.exfest === 4.25, "busta: saldi");
   ok(b.anagrafica.dipendente === "ROSSI MARIO" && b.anagrafica.matr === "123456" && b.anagrafica.assunzione === "02/02/2026" && b.anagrafica.azienda === "ESEMPIO S.R.L.", "busta: dati per il foglio " + JSON.stringify(b.anagrafica));
   ok(!/RSSMRA|IT00X/.test(JSON.stringify(b)), "codice fiscale e IBAN non vengono tenuti");
+  ok(b.busta.tfr === 50 && b.busta.tredicesima === 100, "busta: TFR e tredicesima " + JSON.stringify(b.busta));
+  const mt = maturato([b.busta], "02/02/2026", 4)!;
+  ok(mt.tfr === 100 && mt.stimati === 1 && mt.tredicesima === 144.44 && mt.pagata === 100, "maturato " + JSON.stringify(mt));
+  ok(maturato([b.busta], "20/02/2026", 4)!.tfr === 50, "assunto dopo il 15: il mese non conta");
+  ok(maturato([b.busta], "", 4)!.tfr === undefined && maturato([], "02/02/2026", 4) === null, "senza dati niente stima");
   ok(leggiBusta("una lettera qualsiasi") === null, "non e' una busta");
 }
