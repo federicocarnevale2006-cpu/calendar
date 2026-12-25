@@ -39,7 +39,7 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
     window.Aggiorna = { controlla: () => { window.controlli = (window.controlli || 0) + 1; }, installa: () => { window.installato = true; } };
     window.tel = { scelti: [], salvati: [], aperti: 0, condivisi: [], promemoria: [], avvisi: [] };
     window.Telefono = { apri: () => window.tel.aperti++, scegliPdf: (t) => window.tel.scelti.push(t), salva: (n, b) => window.tel.salvati.push([n, b]), condividi: (n, b) => window.tel.condivisi.push([n, b]),
-      promemoria: (s) => window.tel.promemoria.push(s), avvisi: (s) => window.tel.avvisi.push(s), notificheOk: () => true, chiediNotifiche: () => {}, tema: () => {} };
+      promemoria: (s) => window.tel.promemoria.push(s), avvisi: (s) => window.tel.avvisi.push(s), prova: () => { window.tel.prove = (window.tel.prove || 0) + 1; }, notificheOk: () => true, chiediNotifiche: () => {}, tema: () => {} };
   });
   const pg = await ctx.newPage();
   pg.on("pageerror", (e) => errori.push(String(e)));
@@ -100,6 +100,16 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   ok((await pg.evaluate(() => JSON.parse(localStorage.getItem("lavoro-correzioni"))))["2026-03-05"].tipo === "riposo", "tasto Riposo al posto del turno");
   ok((await pg.evaluate(() => window.tel.avvisi)).some((s) => /^\d{13}(,\d{13})*$/.test(s)), "al telefono passano solo gli istanti delle notifiche");
   await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-conferma.png") });
+
+  // prova della notifica: si vede la scheda ma non cambia niente
+  const prima = await pg.evaluate(() => localStorage.getItem("lavoro-correzioni"));
+  await nav("Opzioni");
+  await pg.getByRole("button", { name: "Prova la notifica" }).click();
+  ok(await pg.evaluate(() => window.tel.prove) === 1, "chiede la notifica di prova");
+  await pg.evaluate(() => window.__oggi());
+  await attesa.getByText("Prova: non salva niente").waitFor();
+  await attesa.getByRole("button").first().click();
+  ok(await pg.getByText("Prova: non salva niente").count() === 0 && await pg.evaluate(() => localStorage.getItem("lavoro-correzioni")) === prima, "la prova non salva");
 
   // busta paga
   await nav("Buste");

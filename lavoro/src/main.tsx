@@ -62,17 +62,24 @@ function Conferma() {
   const [apri, setApri] = useState(false);
   const mese = S.meseOra();
   const attesa = S.chiedi.value ? daConfermare([...S.giorniMese(spostaMese(mese, -1)), ...S.giorniMese(mese)], S.chiediDal.value, Date.now(), S.chiediRiposi.value) : [];
-  const g = attesa[0];
+  const finta = S.prova.value;
+  const g = finta ? S.giorniMese(mese).find((x) => x.day === ymd(new Date())) : attesa[0];
   if (!g) return null;
   const d = new Date(g.day + "T12:00:00");
   return <section class="carta conferme" aria-label="Da confermare">
-    <span class="eti">Da confermare{g.day === ymd(new Date()) ? " · oggi" : ""}</span>
+    <span class="eti">{finta ? "Prova: non salva niente" : "Da confermare" + (g.day === ymd(new Date()) ? " · oggi" : "")}</span>
     <b>{SETTIMANA[d.getDay()]} {d.getDate()} {nomeMese(g.day.slice(0, 7))}</b>
     <p>{g.tipo === "ignoto" ? "Turno non arrivato" : g.fasce.length ? testoFasce(g.fasce) : NOME[g.tipo]}</p>
-    {g.tipo !== "ignoto" && <button class="pieno" onClick={() => S.conferma(g)}>{g.tipo === "riposo" ? "Sì, riposo" : "Coincide"}</button>}
-    <button onClick={() => setApri(true)}>{g.tipo === "ignoto" ? "Scrivo l'orario" : g.tipo === "riposo" ? "No, ho lavorato" : "No, scrivo l'orario"}</button>
-    {g.tipo !== "riposo" && <button onClick={() => S.riposo(g.day)}>Riposo</button>}
-    {attesa.length > 1 && <small>Poi {attesa.length - 1 === 1 ? "un altro giorno" : `altri ${attesa.length - 1} giorni`}</small>}
+    {finta ? <>
+      <button class="pieno" onClick={() => { S.prova.value = false; }}>{g.tipo === "riposo" ? "Sì, riposo" : "Coincide"}</button>
+      <button onClick={() => { S.prova.value = false; }}>{g.tipo === "riposo" ? "No, ho lavorato" : "No, scrivo l'orario"}</button>
+      {g.tipo !== "riposo" && <button onClick={() => { S.prova.value = false; }}>Riposo</button>}
+    </> : <>
+      {g.tipo !== "ignoto" && <button class="pieno" onClick={() => S.conferma(g)}>{g.tipo === "riposo" ? "Sì, riposo" : "Coincide"}</button>}
+      <button onClick={() => setApri(true)}>{g.tipo === "ignoto" ? "Scrivo l'orario" : g.tipo === "riposo" ? "No, ho lavorato" : "No, scrivo l'orario"}</button>
+      {g.tipo !== "riposo" && <button onClick={() => S.riposo(g.day)}>Riposo</button>}
+      {!finta && attesa.length > 1 && <small>Poi {attesa.length - 1 === 1 ? "un altro giorno" : `altri ${attesa.length - 1} giorni`}</small>}
+    </>}
     {apri && <Modifica key={g.day} g={g} lavorato chiudi={() => setApri(false)} />}
   </section>;
 }
@@ -210,6 +217,8 @@ function Opzioni({ mese, avviso }: { mese: string; avviso: string }) {
     <section class="carta"><span class="eti">Orario di ogni giorno</span>
       <label class="spunta"><input type="checkbox" checked={S.chiedi.value} onChange={(e) => { const si = (e.target as HTMLInputElement).checked; if (si) { S.chiediDal.value = ymd(new Date()); if (!T.notificheOk()) T.chiediNotifiche(); } S.chiedi.value = si; }} /> Chiedimi che orario ho fatto</label>
       {S.chiedi.value && <label class="spunta"><input type="checkbox" checked={S.chiediRiposi.value} onChange={(e) => { S.chiediRiposi.value = (e.target as HTMLInputElement).checked; }} /> Anche nei giorni di riposo (alle 20)</label>}
+      <button onClick={() => { if (!T.notificheOk()) T.chiediNotifiche(); S.prova.value = true; T.provaNotifica(); }}>Prova la notifica</button>
+      {S.prova.value && <p class="nota" role="status">Arriva tra 5 secondi. Torna alla schermata Home del telefono, poi toccala.</p>}
     </section>
     <section class="carta"><span class="eti">Promemoria di fine mese</span>
       <label class="spunta"><input type="checkbox" checked={S.promemoria.value} onChange={(e) => { const si = (e.target as HTMLInputElement).checked; S.promemoria.value = si; if (si && !T.notificheOk()) T.chiediNotifiche(); T.impostaPromemoria(si); }} /> Avvisami di mandare il foglio</label>

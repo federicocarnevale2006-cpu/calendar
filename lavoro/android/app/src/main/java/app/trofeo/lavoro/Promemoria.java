@@ -54,9 +54,7 @@ public final class Promemoria extends BroadcastReceiver {
         boolean avvisa = AVVISA.equals(azione);
         if (GIORNO.equals(azione)) {
             programmaGiorno(c);
-            Intent apri = new Intent(c, MainActivity.class).putExtra("oggi", true);
-            avviso(c, 2, "Che orario hai fatto?", "Tocca per confermare o correggere.",
-                    PendingIntent.getActivity(c, 2, apri, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+            domanda(c);
             return;
         }
         if (!avvisa && !Intent.ACTION_BOOT_COMPLETED.equals(azione) && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(azione)) return;
@@ -64,6 +62,12 @@ public final class Promemoria extends BroadcastReceiver {
         if (!avvisa) { programmaGiorno(c); return; }      // dopo un riavvio o un aggiornamento
         avviso(c, 1, "Fine mese", "Controlla le ore e manda il rapportino.",
                 PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE));
+    }
+
+    static void domanda(Context c) {
+        Intent apri = new Intent(c, MainActivity.class).putExtra("oggi", true);
+        avviso(c, 2, "Che orario hai fatto?", "Tocca per confermare o correggere.",
+                PendingIntent.getActivity(c, 2, apri, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
     }
 
     private static void avviso(Context c, int id, String titolo, String testo, PendingIntent tocco) {

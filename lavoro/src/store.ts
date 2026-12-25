@@ -15,6 +15,7 @@ function salvato<T>(nome: string, vuoto: T) {
   return { get value() { return sig.value; }, set value(x: T) { sig.value = x; try { localStorage.setItem("lavoro-" + nome, JSON.stringify(x)); } catch { errore.value = "Memoria piena: dato non salvato."; } } };
 }
 export const errore = signal("");
+export const prova = signal(false);                    // scheda di prova: non salva niente
 export const chiave = salvato<string>("chiave", "");
 export const turni = salvato<Record<string, string[]>>("turni", {});
 export const motivi = salvato<Record<string, string>>("motivi", {});           // malattia, sciopero... scritti nella mail

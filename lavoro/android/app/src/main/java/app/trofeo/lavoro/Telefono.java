@@ -101,6 +101,13 @@ public final class Telefono {
     @JavascriptInterface
     public void avvisi(String istanti) { Promemoria.giornate(app.getApplicationContext(), istanti); }
 
+    /** La notifica di prova, dopo 5 secondi. */
+    @JavascriptInterface
+    public void prova() {
+        android.content.Context c = app.getApplicationContext();
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> Promemoria.domanda(c), 5000);
+    }
+
     @JavascriptInterface
     public boolean notificheOk() { return NotificationManagerCompat.from(app).areNotificationsEnabled(); }
 
