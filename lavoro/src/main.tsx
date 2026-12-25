@@ -107,7 +107,7 @@ function Rapportino({ mese, cambia, avviso }: { mese: string; cambia: (m: string
 }
 
 function Buste({ avviso }: { avviso: string }) {
-  const elenco = S.buste.value.slice().sort((a, b) => b.mese.localeCompare(a.mese));
+  const elenco = S.buste.value.slice().sort((a, b) => a.mese.localeCompare(b.mese));      // in ordine di mese, comunque si aggiungano
   const m = maturato(elenco, S.anagrafica.value.assunzione, S.oreGiorno.value);
   const [togli, setTogli] = useState("");
   return <>

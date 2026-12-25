@@ -94,6 +94,11 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   ok(!/RSSMRA|IT00X|JVBER/.test(memoria), "in memoria niente codice fiscale, IBAN o PDF della busta");
   ok(/maturato fino a marzo 2026/i.test(await testo()) && (await testo()).includes("circa 100,00"), "maturato nella pagina Buste");
   ok(/previsione 2027/i.test(await testo()) && (await testo()).includes("870 € lordi") && (await testo()).includes("780 €"), "previsione anno prossimo");
+  // un mese precedente aggiunto dopo va comunque al suo posto
+  await pg.evaluate((b) => window.__pdf("busta", b), await pdf(righe.map((x) => x.replace("Marzo 2026", "Gennaio 2026"))));
+  await pg.getByText("Busta di gennaio 2026 aggiunta.").waitFor({ timeout: 20000 });
+  const titoli = (await pg.locator("section .eti").allInnerTexts()).map((x) => x.toLowerCase()).filter((x) => /^(gennaio|marzo) 2026$/.test(x));
+  ok(titoli.join() === "gennaio 2026,marzo 2026", "buste in ordine di mese " + titoli.join());
   await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-maturato.png") });
   await nav("Ore"); ok((await testo()).includes("circa") && (await testo()).includes("€"), "stima con la paga della busta");
 
