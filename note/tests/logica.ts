@@ -1,6 +1,6 @@
 import { trovaData } from "../src/date";
 import { trovaLink } from "../src/link";
-import { controlla, filtra, inLista, inTesto, nuova, riordina, vuota } from "../src/modello";
+import { controlla, disponi, filtra, inLista, inTesto, nuova, riordina, vuota } from "../src/modello";
 import { cifra, decifra } from "../src/copia";
 
 export default async function (check: (nome: string, ok: boolean, extra?: unknown) => void) {
@@ -32,8 +32,13 @@ export default async function (check: (nome: string, ok: boolean, extra?: unknow
   check("filtro: la ricerca guarda anche in archivio e ignora gli accenti", filtra([a, b], { t: "note" }, "latte").length === 1 && filtra([a, b], { t: "note" }, "caffe")[0] === a);
   check("filtro: etichetta e cestino", filtra([a, b], { t: "etichetta", nome: "Casa" }, "").length === 1 && filtra([{ ...a, cestino: true }], { t: "note" }, "").length === 0);
   const tre = [1, 2, 3].map((i) => ({ ...nuova(), id: "nota0000000" + i, ordine: 10 }));
-  const r2 = riordina(tre, [tre[2].id, tre[0].id, tre[1].id]);
+  const r2 = riordina(tre, [[tre[2].id, tre[0].id, tre[1].id]]);
   check("riordino anche con posti uguali", filtra(r2, { t: "note" }, "").map((n) => n.id.slice(-1)).join("") === "312");
+  const colonne = (n: typeof tre) => disponi(filtra(n, { t: "note" }, "")).map((c) => c.map((x) => x.id.slice(-1)).join("")).join("|");
+  const r3 = riordina(tre, [[], [tre[1].id, tre[0].id, tre[2].id]]);
+  check("colonne: restano dove le metti, anche tutte da una parte", colonne(r3) === "|213", colonne(r3));
+  const n4 = { ...nuova(), id: "nota00000004", ordine: 1e15 }, n5 = { ...nuova(), id: "nota00000005", ordine: 2e15 };
+  check("colonne: le note nuove vanno dove ce ne sono meno", colonne([...r3, n4]) === "4|213" && colonne([...r3, n4, n5]) === "54|213", colonne([...r3, n4, n5]));
   const l = inLista({ ...nuova(), testo: "uno\n\ndue" });
   check("da testo a lista e ritorno", l.voci!.length === 2 && inTesto(l).testo === "uno\ndue");
   check("forma: le note buone passano", controlla([a, b]).length === 2);

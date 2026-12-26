@@ -4,13 +4,14 @@ export interface Nota {
   id: string; titolo: string; testo: string; voci: Voce[] | null; colore: number; foto: string[]; etichette: string[];
   fissata: boolean; archiviata: boolean; cestino: boolean; modificata: number; promemoria: number | null;
   ordine: number;                                          // il posto nell'elenco: piu' alto, piu' in alto
+  colonna: number;                                         // 0 o 1 se l'hai messa tu in una colonna, -1 se no
   nelCalendario: string; ignorata: string;                 // la data gia' aggiunta / rifiutata, per non richiederla
 }
 export const COLORI = ["Corallo", "Pesca", "Sabbia", "Menta", "Salvia", "Nebbia", "Tempesta", "Crepuscolo", "Fiore", "Argilla", "Gesso"];
 export const ID = /^[a-z0-9]{8,40}$/;
 export const nuovoId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
 export const nuova = (lista = false, adesso = Date.now()): Nota => ({ id: nuovoId(), titolo: "", testo: "", voci: lista ? [] : null, colore: -1, foto: [], etichette: [],
-  fissata: false, archiviata: false, cestino: false, modificata: adesso, ordine: adesso, promemoria: null, nelCalendario: "", ignorata: "" });
+  fissata: false, archiviata: false, cestino: false, modificata: adesso, ordine: adesso, colonna: -1, promemoria: null, nelCalendario: "", ignorata: "" });
 
 export const vuota = (n: Nota) => !n.titolo.trim() && !n.testo.trim() && !n.voci?.some((v) => v.t.trim()) && !n.foto.length;
 export const tuttoIlTesto = (n: Nota) => [n.titolo, n.testo, ...(n.voci ?? []).filter((v) => !v.fatto).map((v) => v.t)].join("\n");
@@ -32,12 +33,25 @@ export function filtra(note: Nota[], s: Sezione, cerca: string): Nota[] {
   }).sort((a, b) => b.ordine - a.ordine);
 }
 /** Nuovo ordine di un gruppo di note: si ridistribuiscono fra loro i posti che avevano, le altre non si muovono. */
-export function riordina(note: Nota[], ids: string[]): Nota[] {
+export function riordina(note: Nota[], colonne: string[][]): Nota[] {
+  // con due colonne si legge a righe (sinistra, destra, sinistra...), e ogni nota ricorda la sua colonna
+  const ids: string[] = [];
+  for (let r = 0; r < Math.max(0, ...colonne.map((c) => c.length)); r++) for (const c of colonne) if (c[r]) ids.push(c[r]);
+  const dove = new Map(colonne.length > 1 ? colonne.flatMap((c, i) => c.map((id) => [id, i] as const)) : []);
   const posti = note.filter((n) => ids.includes(n.id)).map((n) => n.ordine).sort((a, b) => b - a);
   const nuovi = new Map<string, number>();
   let prima = Infinity;
   ids.forEach((id, i) => { prima = Math.min(posti[i], prima - 1); nuovi.set(id, prima); });
-  return note.map((n) => nuovi.has(n.id) ? { ...n, ordine: nuovi.get(n.id)! } : n);
+  return note.map((n) => nuovi.has(n.id) ? { ...n, ordine: nuovi.get(n.id)!, colonna: dove.get(n.id) ?? n.colonna } : n);
+}
+/** Le due colonne: chi e' stata spostata resta dov'e'; le altre vanno nella colonna con meno note. */
+export function disponi(gruppo: Nota[]): [Nota[], Nota[]] {
+  const fisse = gruppo.filter((n) => n.colonna >= 0), quante = [0, 1].map((c) => fisse.filter((n) => n.colonna === c).length);
+  const scelta = new Map<string, number>();
+  if (!fisse.length) gruppo.forEach((n, i) => scelta.set(n.id, i % 2));
+  // dalla piu' vecchia: una nota nuova non fa cambiare colonna a quelle arrivate prima
+  else for (const n of [...gruppo].reverse()) if (n.colonna < 0) { const c = quante[0] <= quante[1] ? 0 : 1; quante[c]++; scelta.set(n.id, c); }
+  return [0, 1].map((c) => gruppo.filter((n) => (n.colonna >= 0 ? n.colonna : scelta.get(n.id)) === c)) as [Nota[], Nota[]];
 }
 export const etichetteDi = (note: Nota[]) => [...new Set(note.filter((n) => !n.cestino).flatMap((n) => n.etichette))].sort((a, b) => a.localeCompare(b, "it"));
 
@@ -59,6 +73,6 @@ export function controlla(x: unknown): Nota[] {
     visti.add(n.id);
     const { id, titolo, testo: t, voci, colore, foto, etichette, fissata, archiviata, cestino, modificata, promemoria, nelCalendario, ignorata } = n;
     const ordine = Number.isFinite(n.ordine) ? n.ordine : modificata;          // note salvate prima del trascinamento
-    return { id, titolo, testo: t, voci: voci && voci.map((v: Voce) => ({ t: v.t, fatto: v.fatto })), colore, foto, etichette, fissata, archiviata, cestino, modificata, ordine, promemoria, nelCalendario, ignorata };
+    return { id, titolo, testo: t, voci: voci && voci.map((v: Voce) => ({ t: v.t, fatto: v.fatto })), colore, foto, etichette, fissata, archiviata, cestino, modificata, ordine, colonna: n.colonna === 0 || n.colonna === 1 ? n.colonna : -1, promemoria, nelCalendario, ignorata };
   });
 }

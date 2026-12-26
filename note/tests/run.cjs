@@ -178,17 +178,17 @@ const finto = () => {
     await page.mouse.move(x2, y2, { steps: 6 }); await page.clock.runFor(50); await page.mouse.up(); await attendi();
   };
   await trascina("tre", "uno", 500);
-  check("trascinata in cima", await titoli() === "tre uno due", await titoli());
+  check("trascinata in cima", await titoli() === "tre due uno", await titoli());
   check("dopo il rilascio non si apre e non resta la copia", !(await page.getByLabel("Titolo").count()) && !(await page.locator(".volante").count()));
   const salvate = await archivio();
-  check("l'ordine è salvato, le date non cambiano", salvate.slice().sort((a, b) => b.ordine - a.ordine).map((n) => n.titolo).join() === "tre,uno,due" && salvate.map((n) => n.modificata).join() === "100,99,98", salvate.map((n) => n.ordine));
+  check("l'ordine è salvato, le date non cambiano", salvate.slice().sort((a, b) => b.ordine - a.ordine).map((n) => n.titolo).join() === "tre,due,uno" && salvate.map((n) => n.modificata).join() === "100,99,98", salvate.map((n) => n.ordine));
   await page.reload();
-  check("e resta dopo la riapertura", await titoli() === "tre uno due", await titoli());
+  check("e resta dopo la riapertura", await titoli() === "tre due uno", await titoli());
   await page.locator(".carta", { hasText: "due" }).click();
   await page.getByLabel("Testo della nota").fill("modificata"); await indietro();
-  check("modificare una nota non la sposta", await titoli() === "tre uno duemodificata", await titoli());
+  check("modificare una nota non la sposta", await titoli() === "tre duemodificata uno", await titoli());
   await trascina("tre", "uno", 100);
-  check("senza tenere premuto non sposta", await titoli() === "tre uno duemodificata", await titoli());
+  check("senza tenere premuto non sposta", await titoli() === "tre duemodificata uno", await titoli());
   // col dito (tocchi veri): tieni premuto e trascina; se invece scorri, la pagina scorre
   const dito = await ctx.browser().newContext({ viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true, colorScheme: "dark" });
   await dito.addInitScript(finto);
@@ -206,18 +206,27 @@ const finto = () => {
   };
   const primi = () => pg.evaluate(() => JSON.parse(localStorage.getItem("archivio")).sort((a, b) => (b.ordine ?? b.modificata) - (a.ordine ?? a.modificata)).slice(0, 4).map((n) => n.titolo).join());
   await gesto(await mezzo("n4"), await mezzo("n0"), 600);
-  check("col dito: la nota va dove la lasci, senza scorrere né aprirsi", await primi() === "n4,n0,n1,n2" && await pg.evaluate(() => scrollY === 0) && !(await pg.getByLabel("Titolo").count()), [await primi(), await pg.evaluate(() => scrollY)]);
+  check("col dito: la nota va dove la lasci, senza scorrere né aprirsi", await primi() === "n4,n1,n0,n3" && await pg.evaluate(() => scrollY === 0) && !(await pg.getByLabel("Titolo").count()), [await primi(), await pg.evaluate(() => scrollY)]);
   // da una colonna all'altra: la scheda cambia contenitore mentre il dito e' ancora giu'
   await gesto(await mezzo("n0"), await mezzo("n4"), 600);
-  check("col dito: passa all'altra colonna e si posa", await primi() === "n0,n4,n1,n2" && await pg.locator(".volante, .presa").count() === 0, [await primi(), await pg.locator(".volante, .presa").count()]);
+  check("col dito: passa all'altra colonna e si posa", await primi() === "n0,n1,n4,n3" && await pg.locator(".volante, .presa").count() === 0, [await primi(), await pg.locator(".volante, .presa").count()]);
   const posti = [await mezzo("n4"), await mezzo("n1"), await mezzo("n2"), await mezzo("n5")];
   await tocco("touchStart", ...await mezzo("n0")); await pg.waitForTimeout(600);
   for (const q of posti) { await tocco("touchMove", ...q); await pg.waitForTimeout(60); }
   await tocco("touchEnd"); await pg.waitForTimeout(700);
-  check("col dito: avanti e indietro tra le colonne senza bloccarsi", await pg.locator(".volante, .presa").count() === 0 && (await primi()) !== "n0,n4,n1,n2" && await pg.evaluate(() => scrollY === 0), [await primi(), await pg.evaluate(() => scrollY)]);
+  check("col dito: avanti e indietro tra le colonne senza bloccarsi", await pg.locator(".volante, .presa").count() === 0 && (await primi()) !== "n0,n1,n4,n3" && await pg.evaluate(() => scrollY === 0), [await primi(), await pg.evaluate(() => scrollY)]);
   const prevPosti = await primi();
   await gesto([100, 500], [100, 150], 0);
   check("col dito: scorrendo la pagina scorre e niente si sposta", await pg.evaluate(() => scrollY > 50) && await primi() === prevPosti, await pg.evaluate(() => scrollY));
+  // lo spazio vuoto sotto una colonna corta vale come posto
+  const colonne = () => pg.evaluate(() => [...document.querySelectorAll(".griglia .colonna")].map((c) => [...c.querySelectorAll("[data-nota] b")].map((b) => b.textContent)));
+  await pg.evaluate(() => { const base = JSON.parse(localStorage.getItem("archivio"))[0]; localStorage.setItem("archivio", JSON.stringify([["a", "riga\n".repeat(8)], ["b", "riga"], ["c", "x"], ["d", "riga\n".repeat(8)]].map(([t, testo], i) => ({ ...base, id: "vuoto000000" + i, titolo: t, testo, ordine: 50 - i, colonna: -1 })))); });
+  await pg.reload(); await pg.getByText("d", { exact: true }).waitFor();
+  const sotto = await pg.locator(".griglia .colonna").nth(0).locator("[data-nota]").last().boundingBox();
+  await gesto(await mezzo("d"), [sotto.x + 60, sotto.y + sotto.height + 120], 600);
+  check("col dito: lasciata nel vuoto sotto una colonna, va lì", JSON.stringify(await colonne()) === '[["a","c","d"],["b"]]', JSON.stringify(await colonne()));
+  await pg.reload(); await pg.getByText("d", { exact: true }).waitFor();
+  check("col dito: il posto resta anche riaprendo", JSON.stringify(await colonne()) === '[["a","c","d"],["b"]]', JSON.stringify(await colonne()));
   await dito.close();
   // archivio guasto: non si scrive sopra
   await page.evaluate(() => localStorage.setItem("archivio", "non-json"));

@@ -30,9 +30,9 @@ export function metti(n: Nota) {
   note.value = note.value.some((x) => x.id === n.id) ? note.value.map((x) => x.id === n.id ? n : x) : [n, ...note.value];
   cambiate();
 }
-export function sposta(ids: string[]) {
+export function sposta(colonne: string[][]) {
   if (guasto.value) return;
-  note.value = riordina(note.value, ids);
+  note.value = riordina(note.value, colonne);
   cambiate();
 }
 /** Toglie per sempre: solo dal cestino (o una nota lasciata vuota), con le sue foto. */

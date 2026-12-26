@@ -5,7 +5,7 @@ import { controllaAggiornamento, agg, installa, rimandato, testoStato } from "./
 import { Editor, Subito } from "./Editor";
 import { Impostazioni } from "./Impostazioni";
 import { trovaLink } from "./link";
-import { etichetteDi, filtra, Nota, nuova, Sezione, tuttoIlTesto, vuota } from "./modello";
+import { etichetteDi, filtra, Nota, nuova, Sezione, tuttoIlTesto, vuota, disponi } from "./modello";
 import { avviso, carica, elimina, guasto, metti, note, salvaOra, sposta } from "./store";
 import { tel, w } from "./telefono";
 import { premi } from "./trascina";
@@ -43,7 +43,7 @@ function Carta({ n, apri, premuta, presa }: { n: Nota; apri: () => void; premuta
 function App() {
   const [d, setD] = useState<Dove>(CASA);
   const [cerca, setCerca] = useState("");
-  const [prova, setProva] = useState<{ id: string; ids: string[] } | null>(null);      // mentre si trascina
+  const [prova, setProva] = useState<{ id: string; colonne: string[][] } | null>(null);      // mentre si trascina
   const [lista, setLista] = useState(leggi("vista") === "lista");
   const [tema, setTema] = useState(leggi("tema"));
   const vai = (c: Partial<Dove>, sostituisci = false) => {
@@ -97,13 +97,14 @@ function App() {
   const titolo = d.sez.t === "etichetta" ? d.sez.nome : { note: "", promemoria: "Promemoria", archivio: "Archivio", cestino: "Cestino" }[d.sez.t];
   const trascinabili = !cerca && (d.sez.t === "note" || d.sez.t === "etichetta" || d.sez.t === "archivio");
   const griglia = (gruppo: Nota[]) => {
-    const ids = gruppo.map((n) => n.id);
-    const l = prova && ids.includes(prova.id) ? prova.ids.map((i) => gruppo.find((n) => n.id === i)!).filter(Boolean) : gruppo;
+    const per = new Map(gruppo.map((n) => [n.id, n]));
+    const base = lista ? [gruppo] : disponi(gruppo);
+    const l = prova && per.has(prova.id) ? prova.colonne.map((c) => c.map((i) => per.get(i)!).filter(Boolean)) : base;
     const carta = (n: Nota) => <Carta key={n.id} n={n} presa={prova?.id === n.id} apri={() => vai({ id: n.id, subito: "" })}
-      premuta={trascinabili ? (e) => premi(e, n.id, { ids, prova: (p) => setProva(p && { id: n.id, ids: p }), fine: sposta }) : undefined} />;
+      premuta={trascinabili ? (e) => premi(e, n.id, { colonne: base.map((c) => c.map((x) => x.id)), prova: (p) => setProva(p && { id: n.id, colonne: p }), fine: sposta }) : undefined} />;
     return lista
-      ? <div class="colonna">{l.map(carta)}</div>
-      : <div class="griglia">{[0, 1].map((c) => <div class="colonna" key={c}>{l.filter((_, i) => i % 2 === c).map(carta)}</div>)}</div>;
+      ? <div class="colonna" data-gruppo>{l[0].map(carta)}</div>
+      : <div class="griglia" data-gruppo>{[0, 1].map((c) => <div class="colonna" key={c}>{l[c].map(carta)}</div>)}</div>;
   };
 
   return <>
