@@ -23,7 +23,7 @@ function Carta({ n, apri }: { n: Nota; apri: () => void }) {
     {n.foto[0] && <img src={"./foto/" + n.foto[0]} alt="Foto della nota" loading="lazy" />}
     <span class="dentro">
       {n.titolo && <b>{n.titolo}</b>}
-      {n.testo && <span class="anteprima">{n.testo.slice(0, 400)}</span>}
+      {n.testo && <span class={"anteprima" + (!n.titolo && !n.voci && n.testo.length <= 30 && !n.testo.includes("\n") ? " corta" : "")}>{n.testo.slice(0, 400)}</span>}
       {righe.slice(0, 6).map((v, i) => <span key={i} class={"voce" + (v.fatto ? " fatta" : "")}><i />{v.t}</span>)}
       {righe.length > 6 && <span>…</span>}
       {(n.etichette.length > 0 || n.promemoria) && <span class="chips">

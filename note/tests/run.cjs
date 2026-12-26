@@ -147,6 +147,7 @@ const finto = () => {
   await b("Chiaro").click(); await attendi();
   check("tema chiaro", await page.evaluate(() => document.documentElement.dataset.tema === "chiaro"));
   await b("Scuro").click();
+  check("campi senza contorno blu", await page.evaluate(() => { const i = document.querySelector("input, textarea"); if (!i) return false; i.focus(); return getComputedStyle(i).outlineStyle === "none"; }));
   // archivio guasto: non si scrive sopra
   await page.evaluate(() => localStorage.setItem("archivio", "non-json"));
   await page.reload();
