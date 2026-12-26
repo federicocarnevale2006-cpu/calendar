@@ -5,6 +5,8 @@ import { newEvent, calById, cals, createDeviceKey, enableDeviceWrite, evColor, e
 import { holidaysRange } from "../holidays";
 import { pastiBackup, weeklyBackup } from "../backup";
 import { sessionReminders } from "../sessions";
+import { parseNewLink } from "../nuovo";
+import { localDateToUtcIso } from "../date";
 import { autoUpdatePC, checkUpdate, installUpdateAndroid, apkState, confirmUpdate, isAndroid, isTauri, onBack, onDeepLink, onResume, parseSessionLink, discord, pushWidgets, writeTrofeoEvents, setTrofeoLinkEmail, openUrl, readTrofeoLink, remindersFor, scheduleAndroid, statusBar, pcUpdate, restartApp, tickTauri, update, writeBackupPC, writeTrofeoLink } from "../platform";
 import { closeAll, cursor, overlays, pop, push, selDay, showToast, toast, width, now } from "./state";
 import { Icon } from "./icons";
@@ -344,7 +346,15 @@ export function App() {
   useEffect(() => { if (sent) showToast("Modifiche inviate: ora si vedono anche sugli altri dispositivi"); }, [sent]);
   useEffect(() => {
     void onDeepLink((url) => {
-      if (url.startsWith("calendario://nuovo")) { closeAll(); openNew(new Date()); }
+      if (url.startsWith("calendario://nuovo")) {
+        const n = parseNewLink(url);
+        closeAll();
+        if (!n) { openNew(new Date()); return; }                         // il «+» del widget
+        const ev = newEvent(n.start, n.allDay);                          // dalle Note: compilato, lo salvi tu
+        ev.title = n.title;
+        if (n.allDay) ev.start_at = ev.end_at = localDateToUtcIso(n.start);
+        push({ t: "editor", ev, isNew: true });
+      }
       else if (url.startsWith("calendario://sessione")) {                  // annuncio di sessione da Discord: editor gia' compilato
         const s = parseSessionLink(url);
         if (!s) return;

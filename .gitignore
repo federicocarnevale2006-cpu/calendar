@@ -23,3 +23,8 @@ pasti/android/.gradle/
 lavoro/android/app/build/
 lavoro/android/build/
 lavoro/android/.gradle/
+
+# build Android di Note
+note/android/app/build/
+note/android/build/
+note/android/.gradle/

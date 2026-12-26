@@ -1,0 +1,10 @@
+<resources>
+    <style name="Note" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/sfondo</item>
+        <item name="android:statusBarColor">@color/sfondo</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:navigationBarColor">@color/sfondo</item>
+    </style>
+    <color name="sfondo">#18191E</color>
+    <color name="icona">#18191E</color>
+</resources>
