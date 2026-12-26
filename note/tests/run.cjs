@@ -207,6 +207,14 @@ const finto = () => {
   const primi = () => pg.evaluate(() => JSON.parse(localStorage.getItem("archivio")).sort((a, b) => (b.ordine ?? b.modificata) - (a.ordine ?? a.modificata)).slice(0, 4).map((n) => n.titolo).join());
   await gesto(await mezzo("n4"), await mezzo("n0"), 600);
   check("col dito: la nota va dove la lasci, senza scorrere né aprirsi", await primi() === "n4,n0,n1,n2" && await pg.evaluate(() => scrollY === 0) && !(await pg.getByLabel("Titolo").count()), [await primi(), await pg.evaluate(() => scrollY)]);
+  // da una colonna all'altra: la scheda cambia contenitore mentre il dito e' ancora giu'
+  await gesto(await mezzo("n0"), await mezzo("n4"), 600);
+  check("col dito: passa all'altra colonna e si posa", await primi() === "n0,n4,n1,n2" && await pg.locator(".volante, .presa").count() === 0, [await primi(), await pg.locator(".volante, .presa").count()]);
+  const posti = [await mezzo("n4"), await mezzo("n1"), await mezzo("n2"), await mezzo("n5")];
+  await tocco("touchStart", ...await mezzo("n0")); await pg.waitForTimeout(600);
+  for (const q of posti) { await tocco("touchMove", ...q); await pg.waitForTimeout(60); }
+  await tocco("touchEnd"); await pg.waitForTimeout(700);
+  check("col dito: avanti e indietro tra le colonne senza bloccarsi", await pg.locator(".volante, .presa").count() === 0 && (await primi()) !== "n0,n4,n1,n2" && await pg.evaluate(() => scrollY === 0), [await primi(), await pg.evaluate(() => scrollY)]);
   const prevPosti = await primi();
   await gesto([100, 500], [100, 150], 0);
   check("col dito: scorrendo la pagina scorre e niente si sposta", await pg.evaluate(() => scrollY > 50) && await primi() === prevPosti, await pg.evaluate(() => scrollY));

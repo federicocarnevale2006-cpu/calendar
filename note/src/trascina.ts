@@ -2,12 +2,14 @@
 interface Cose { ids: string[]; prova: (ids: string[] | null) => void; fine: (ids: string[]) => void }
 const ATTESA = 380, TOLLERANZA = 10;
 let attivo = false, trascinando = false;
+let lascia = () => {};                                       // chiude un trascinamento rimasto aperto
 // registrato subito: se arriva a tocco gia' iniziato, Android fa scorrere la pagina lo stesso e il trascinamento si interrompe
 addEventListener("touchmove", (t) => { if (trascinando) t.preventDefault(); }, { passive: false });
 addEventListener("contextmenu", (t) => { if (attivo) t.preventDefault(); });
 
 export function premi(e: PointerEvent, id: string, c: Cose) {
-  if (attivo || !e.isPrimary || e.button !== 0) return;
+  if (!e.isPrimary || e.button !== 0) return;
+  if (attivo) lascia();                                       // un nuovo tocco principale: quello di prima e' finito
   const carta = (e.currentTarget as HTMLElement), x0 = e.clientX, y0 = e.clientY, dito = e.pointerId;
   let x = x0, y = y0, ids = c.ids, sopra = "", copia: HTMLElement | null = null, giro = 0;
   attivo = true;
@@ -15,6 +17,8 @@ export function premi(e: PointerEvent, id: string, c: Cose) {
   const inizia = () => {
     const r = carta.getBoundingClientRect();
     trascinando = true;
+    // passando nell'altra colonna la scheda viene ricreata: il dito va legato a qualcosa che resta
+    try { document.documentElement.setPointerCapture(dito); } catch { /* dito gia' alzato */ }
     copia = carta.cloneNode(true) as HTMLElement;
     copia.classList.add("volante");
     Object.assign(copia.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px" });
@@ -45,7 +49,11 @@ export function premi(e: PointerEvent, id: string, c: Cose) {
     x = m.clientX; y = m.clientY;
     if (copia) { sposta(); controlla(); } else if (Math.hypot(x - x0, y - y0) > TOLLERANZA) chiudi(false);   // sta scorrendo
   };
+  // il tocco resta legato alla scheda di partenza anche quando non e' piu' nella pagina: si ferma lo scorrimento da li'
+  const fermo = (t: Event) => { if (trascinando) t.preventDefault(); };
+  carta.addEventListener("touchmove", fermo, { passive: false });
   const chiudi = (salva: boolean) => {
+    carta.removeEventListener("touchmove", fermo);
     clearTimeout(attesa); clearInterval(giro);
     removeEventListener("pointermove", muovi); removeEventListener("pointerup", su); removeEventListener("pointercancel", via);
     document.removeEventListener("visibilitychange", via);
@@ -61,6 +69,7 @@ export function premi(e: PointerEvent, id: string, c: Cose) {
   };
   const su = (m: PointerEvent) => { if (m.pointerId === dito) chiudi(true); };
   const via = () => chiudi(false);
+  lascia = via;
   addEventListener("pointermove", muovi); addEventListener("pointerup", su); addEventListener("pointercancel", via);
   document.addEventListener("visibilitychange", via);
 }
