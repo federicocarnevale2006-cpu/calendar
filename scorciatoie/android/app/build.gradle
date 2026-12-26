@@ -1,0 +1,26 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace "app.trofeo.scorciatoie"
+    compileSdk 35
+    defaultConfig {
+        applicationId "app.trofeo.scorciatoie"
+        minSdk 30
+        targetSdk 35
+        versionCode ((System.getenv("BUILD_NUMBER") ?: "1") as Integer)
+        versionName "1.0." + (System.getenv("BUILD_NUMBER") ?: "0")
+    }
+    signingConfigs {
+        release {
+            // stessa chiave segreta del Calendario: ricreata dai Secrets durante la compilazione, mai nel codice
+            storeFile file("../calendario.keystore")
+            storePassword System.getenv("CAL_KS_PASS")
+            keyAlias "calendario"
+            keyPassword System.getenv("CAL_KS_PASS")
+        }
+    }
+    buildTypes { release { signingConfig signingConfigs.release; minifyEnabled false } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies { testImplementation "junit:junit:4.13.2" }
