@@ -47,6 +47,16 @@ final class Regole {
         return meglio;
     }
 
+    /** La domanda che doveva gia' arrivare: la piu' recente dopo l'ultima mostrata, passata da meno di 12 ore. */
+    static String persa(String[] voci, long adesso, long ultima) {
+        String meglio = null;
+        for (String v : voci) {
+            long t = istante(v);
+            if (t > ultima && t <= adesso && adesso - t < 12 * 3600_000L && (meglio == null || t > istante(meglio))) meglio = v;
+        }
+        return meglio;
+    }
+
     static long istante(String voce) { return Long.parseLong(voce.substring(0, voce.indexOf(':'))); }
 
     /** Gli orari da leggere: «0800-1200+1230-1630» diventa «8:00–12:00 · 12:30–16:30». */

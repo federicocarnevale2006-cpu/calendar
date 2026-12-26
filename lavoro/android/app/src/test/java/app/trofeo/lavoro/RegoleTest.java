@@ -42,6 +42,12 @@ public class RegoleTest {
         assertEquals(0, Regole.voci(a + ",ciao").length);
         assertEquals(b, Regole.prossima(new String[] { b, a }, 1772553600000L));
         assertTrue(Regole.prossima(new String[0], 1L) == null);
+        long ta = Regole.istante(a), tb = Regole.istante(b);
+        assertEquals(a, Regole.persa(new String[] { a }, ta + 60_000, 0));
+        assertEquals(b, Regole.persa(new String[] { b, a }, tb, 0));
+        assertTrue(Regole.persa(new String[] { a }, ta - 1, 0) == null);
+        assertTrue(Regole.persa(new String[] { a }, ta + 60_000, ta) == null);
+        assertTrue(Regole.persa(new String[] { a }, ta + 13 * 3600_000L, 0) == null);
         assertEquals("8:00–12:00 · 12:30–16:30", Regole.orari("20260303:lavoro:0800-1200+1230-1630"));
         assertEquals("20:00–0:00", Regole.orari("20260303:lavoro:2000-2400"));
         assertTrue(Regole.giornataValida("20260304:riposo:"));

@@ -9,6 +9,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.widget.Toast;
 
 import androidx.core.app.NotificationCompat;
@@ -16,7 +17,7 @@ import androidx.core.app.NotificationManagerCompat;
 
 import java.util.TimeZone;
 
-/** Promemoria di fine mese e domanda giornaliera sull'orario: una sveglia non esatta sul telefono, nessun servizio esterno e nessun dato nel testo. */
+/** Promemoria di fine mese e domanda giornaliera sull'orario: una sveglia sul telefono (precisa, se Android lo permette), nessun servizio esterno e nessun dato nel testo. */
 public final class Promemoria extends BroadcastReceiver {
     private static final String AVVISA = "app.trofeo.lavoro.AVVISA";
     private static final String GIORNO = "app.trofeo.lavoro.GIORNO";
@@ -34,10 +35,32 @@ public final class Promemoria extends BroadcastReceiver {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         am.cancel(p);
         if (c.getSharedPreferences(CANALE, Context.MODE_PRIVATE).getBoolean("si", false))
-            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, Regole.prossimoPromemoria(System.currentTimeMillis(), TimeZone.getDefault()), p);
+            sveglia(am, Regole.prossimoPromemoria(System.currentTimeMillis(), TimeZone.getDefault()), p);
+    }
+
+    /** Quella non precisa Android la puo' rimandare di ore: si usa solo se l'altra non e' concessa. */
+    private static void sveglia(AlarmManager am, long quando, PendingIntent p) {
+        if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, quando, p);
+        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, quando, p);
+    }
+
+    /** Se il telefono ha saltato una domanda (riavvio, app chiusa a forza, risparmio batteria) si fa adesso. */
+    private static synchronized void recupera(Context c) {
+        SharedPreferences s = c.getSharedPreferences(CANALE, Context.MODE_PRIVATE);
+        String voce = Regole.persa(Regole.voci(s.getString("giorni", "")), System.currentTimeMillis(), s.getLong("ultima", 0));
+        if (voce != null) chiedi(c, Regole.istante(voce), voce.substring(voce.indexOf(':') + 1));
+    }
+
+    /** Fa la domanda di un giorno una volta sola. */
+    private static synchronized void chiedi(Context c, long istante, String giornata) {
+        SharedPreferences s = c.getSharedPreferences(CANALE, Context.MODE_PRIVATE);
+        if (istante != 0 && istante <= s.getLong("ultima", 0)) return;
+        if (istante != 0) s.edit().putLong("ultima", istante).apply();
+        domanda(c, giornata);
     }
 
     static void giornate(Context c, String voci, boolean mostraOre) {
+        if (voci != null && !voci.isEmpty()) recupera(c);            // prima di sostituire l'elenco vecchio
         c.getSharedPreferences(CANALE, Context.MODE_PRIVATE).edit().putString("giorni", voci).putBoolean("ore", mostraOre).apply();
         programmaGiorno(c);
     }
@@ -46,10 +69,10 @@ public final class Promemoria extends BroadcastReceiver {
         AlarmManager am = c.getSystemService(AlarmManager.class);
         Intent i = new Intent(c, Promemoria.class).setAction(GIORNO);
         String voce = Regole.prossima(Regole.voci(c.getSharedPreferences(CANALE, Context.MODE_PRIVATE).getString("giorni", "")), System.currentTimeMillis());
-        if (voce != null) i.putExtra("voce", voce.substring(voce.indexOf(':') + 1));
+        if (voce != null) i.putExtra("voce", voce.substring(voce.indexOf(':') + 1)).putExtra("istante", Regole.istante(voce));
         PendingIntent p = PendingIntent.getBroadcast(c, 1, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         am.cancel(p);
-        if (voce != null) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, Regole.istante(voce), p);
+        if (voce != null) sveglia(am, Regole.istante(voce), p);
     }
 
     static synchronized String presi(Context c) {
@@ -71,8 +94,8 @@ public final class Promemoria extends BroadcastReceiver {
         boolean avvisa = AVVISA.equals(azione);
         if (GIORNO.equals(azione)) {
             String voce = i.getStringExtra("voce");
+            chiedi(c, i.getLongExtra("istante", 0), voce);
             programmaGiorno(c);
-            domanda(c, voce);
             return;
         }
         if (COINCIDE.equals(azione)) {
@@ -83,7 +106,7 @@ public final class Promemoria extends BroadcastReceiver {
         }
         if (!avvisa && !Intent.ACTION_BOOT_COMPLETED.equals(azione) && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(azione)) return;
         programma(c);
-        if (!avvisa) { programmaGiorno(c); return; }      // dopo un riavvio o un aggiornamento
+        if (!avvisa) { recupera(c); programmaGiorno(c); return; }      // dopo un riavvio o un aggiornamento
         mostra(c, 1, base(c, "Fine mese", "Controlla le ore e manda il rapportino.",
                 PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE)));
     }
