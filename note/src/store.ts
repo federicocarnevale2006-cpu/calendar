@@ -1,6 +1,6 @@
 // Le note in memoria e il loro salvataggio (cifrato, sul telefono).
 import { signal } from "@preact/signals";
-import { controlla, Nota, vuota } from "./modello";
+import { controlla, Nota, riordina, vuota } from "./modello";
 import { tel } from "./telefono";
 
 export const note = signal<Nota[]>([]);
@@ -28,6 +28,11 @@ function cambiate() { sporco = true; clearTimeout(t); t = setTimeout(salvaOra, 4
 export function metti(n: Nota) {
   if (guasto.value) return;
   note.value = note.value.some((x) => x.id === n.id) ? note.value.map((x) => x.id === n.id ? n : x) : [n, ...note.value];
+  cambiate();
+}
+export function sposta(ids: string[]) {
+  if (guasto.value) return;
+  note.value = riordina(note.value, ids);
   cambiate();
 }
 /** Toglie per sempre: solo dal cestino (o una nota lasciata vuota), con le sue foto. */

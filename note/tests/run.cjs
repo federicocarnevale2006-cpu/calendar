@@ -166,6 +166,51 @@ const finto = () => {
   await b("Apri esempio.example.com").click();
   check("il tasto c'è anche nella schermata principale", (await log("apri")).length === 2);
   await page.screenshot({ path: "/tmp/note-link.png" });
+  // trascinare: tieni premuto e sposta
+  await page.evaluate(() => localStorage.setItem("archivio", JSON.stringify(["uno", "due", "tre"].map((t, i) => ({ id: "nota0000000" + i, titolo: t, testo: "", voci: null, colore: -1, foto: [], etichette: [], fissata: false, archiviata: false, cestino: false, modificata: 100 - i, promemoria: null, nelCalendario: "", ignorata: "" })))));
+  await page.reload();
+  const titoli = () => page.evaluate(() => [...document.querySelectorAll(".carta")].map((c) => [c.getBoundingClientRect(), c.textContent]).sort((a, b) => a[0].top - b[0].top || a[0].left - b[0].left).map((x) => x[1]).join(" "));
+  check("note vecchie (senza posto) nell'ordine di prima", await titoli() === "uno due tre", await titoli());
+  const centro = async (t) => { const r = await page.locator(".carta", { hasText: t }).first().boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+  const trascina = async (da, a, attesa) => {
+    const [x1, y1] = await centro(da), [x2, y2] = await centro(a);
+    await page.mouse.move(x1, y1); await page.mouse.down(); await page.clock.runFor(attesa);
+    await page.mouse.move(x2, y2, { steps: 6 }); await page.clock.runFor(50); await page.mouse.up(); await attendi();
+  };
+  await trascina("tre", "uno", 500);
+  check("trascinata in cima", await titoli() === "tre uno due", await titoli());
+  check("dopo il rilascio non si apre e non resta la copia", !(await page.getByLabel("Titolo").count()) && !(await page.locator(".volante").count()));
+  const salvate = await archivio();
+  check("l'ordine è salvato, le date non cambiano", salvate.slice().sort((a, b) => b.ordine - a.ordine).map((n) => n.titolo).join() === "tre,uno,due" && salvate.map((n) => n.modificata).join() === "100,99,98", salvate.map((n) => n.ordine));
+  await page.reload();
+  check("e resta dopo la riapertura", await titoli() === "tre uno due", await titoli());
+  await page.locator(".carta", { hasText: "due" }).click();
+  await page.getByLabel("Testo della nota").fill("modificata"); await indietro();
+  check("modificare una nota non la sposta", await titoli() === "tre uno duemodificata", await titoli());
+  await trascina("tre", "uno", 100);
+  check("senza tenere premuto non sposta", await titoli() === "tre uno duemodificata", await titoli());
+  // col dito (tocchi veri): tieni premuto e trascina; se invece scorri, la pagina scorre
+  const dito = await ctx.browser().newContext({ viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true, colorScheme: "dark" });
+  await dito.addInitScript(finto);
+  const pg = await dito.newPage(); pg.on("pageerror", (e) => errori.push(e.message));
+  await pg.goto("http://localhost:8795/");
+  await pg.evaluate(() => localStorage.setItem("archivio", JSON.stringify(Array.from({ length: 24 }, (_, i) => ({ id: "nota000000" + (10 + i), titolo: "n" + i, testo: "riga\nriga", voci: null, colore: -1, foto: [], etichette: [], fissata: false, archiviata: false, cestino: false, modificata: 100 - i, promemoria: null, nelCalendario: "", ignorata: "" })))));
+  await pg.reload();
+  const cdp = await dito.newCDPSession(pg);
+  const tocco = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+  const mezzo = async (t) => { const r = await pg.getByText(t, { exact: true }).boundingBox(); return [r.x + 30, r.y + 8]; };
+  const gesto = async (da, a, attesa) => {
+    await tocco("touchStart", ...da); await pg.waitForTimeout(attesa);
+    for (let i = 1; i <= 10; i++) { await tocco("touchMove", da[0] + (a[0] - da[0]) * i / 10, da[1] + (a[1] - da[1]) * i / 10); await pg.waitForTimeout(16); }
+    await tocco("touchEnd"); await pg.waitForTimeout(700);
+  };
+  const primi = () => pg.evaluate(() => JSON.parse(localStorage.getItem("archivio")).sort((a, b) => (b.ordine ?? b.modificata) - (a.ordine ?? a.modificata)).slice(0, 4).map((n) => n.titolo).join());
+  await gesto(await mezzo("n4"), await mezzo("n0"), 600);
+  check("col dito: la nota va dove la lasci, senza scorrere né aprirsi", await primi() === "n4,n0,n1,n2" && await pg.evaluate(() => scrollY === 0) && !(await pg.getByLabel("Titolo").count()), [await primi(), await pg.evaluate(() => scrollY)]);
+  const prevPosti = await primi();
+  await gesto([100, 500], [100, 150], 0);
+  check("col dito: scorrendo la pagina scorre e niente si sposta", await pg.evaluate(() => scrollY > 50) && await primi() === prevPosti, await pg.evaluate(() => scrollY));
+  await dito.close();
   // archivio guasto: non si scrive sopra
   await page.evaluate(() => localStorage.setItem("archivio", "non-json"));
   await page.reload();

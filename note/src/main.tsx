@@ -6,8 +6,9 @@ import { Editor, Subito } from "./Editor";
 import { Impostazioni } from "./Impostazioni";
 import { trovaLink } from "./link";
 import { etichetteDi, filtra, Nota, nuova, Sezione, tuttoIlTesto, vuota } from "./modello";
-import { avviso, carica, elimina, guasto, metti, note, salvaOra } from "./store";
+import { avviso, carica, elimina, guasto, metti, note, salvaOra, sposta } from "./store";
 import { tel, w } from "./telefono";
+import { premi } from "./trascina";
 import { Collegamento, Foglio, I, Icona, Tasto } from "./ui";
 
 const leggi = (k: string) => { try { return localStorage.getItem(k) ?? ""; } catch { return ""; } };
@@ -18,12 +19,12 @@ const scuroDelTelefono = matchMedia("(prefers-color-scheme: dark)");
 interface Dove { sez: Sezione; id?: string; subito?: Subito; foglio: string; menu?: boolean; opz?: boolean }
 const CASA: Dove = { sez: { t: "note" }, foglio: "" };
 
-function Carta({ n, apri }: { n: Nota; apri: () => void }) {
+function Carta({ n, apri, premuta, presa }: { n: Nota; apri: () => void; premuta?: (e: PointerEvent) => void; presa: boolean }) {
   const righe = n.voci?.filter((v) => v.t.trim()) ?? [];
   const link = trovaLink(tuttoIlTesto(n), 2);
-  return <div class={"carta c" + n.colore}>
+  return <div class={"carta c" + n.colore + (presa ? " presa" : "")} data-nota={n.id} onPointerDown={premuta}>
   <button class="nota" onClick={apri}>
-    {n.foto[0] && <img src={"./foto/" + n.foto[0]} alt="Foto della nota" loading="lazy" />}
+    {n.foto[0] && <img src={"./foto/" + n.foto[0]} alt="Foto della nota" loading="lazy" draggable={false} />}
     <span class="dentro">
       {n.titolo && <b>{n.titolo}</b>}
       {n.testo && <span class={"anteprima" + (!n.titolo && !n.voci && n.testo.length <= 30 && !n.testo.includes("\n") ? " corta" : "")}>{n.testo.slice(0, 400)}</span>}
@@ -42,6 +43,7 @@ function Carta({ n, apri }: { n: Nota; apri: () => void }) {
 function App() {
   const [d, setD] = useState<Dove>(CASA);
   const [cerca, setCerca] = useState("");
+  const [prova, setProva] = useState<{ id: string; ids: string[] } | null>(null);      // mentre si trascina
   const [lista, setLista] = useState(leggi("vista") === "lista");
   const [tema, setTema] = useState(leggi("tema"));
   const vai = (c: Partial<Dove>, sostituisci = false) => {
@@ -93,9 +95,16 @@ function App() {
   const trovate = filtra(note.value, d.sez, cerca);
   const fissate = d.sez.t === "note" ? trovate.filter((n) => n.fissata) : [], altre = trovate.filter((n) => !fissate.includes(n));
   const titolo = d.sez.t === "etichetta" ? d.sez.nome : { note: "", promemoria: "Promemoria", archivio: "Archivio", cestino: "Cestino" }[d.sez.t];
-  const griglia = (l: Nota[]) => lista
-    ? <div class="colonna">{l.map((n) => <Carta key={n.id} n={n} apri={() => vai({ id: n.id, subito: "" })} />)}</div>
-    : <div class="griglia">{[0, 1].map((c) => <div class="colonna" key={c}>{l.filter((_, i) => i % 2 === c).map((n) => <Carta key={n.id} n={n} apri={() => vai({ id: n.id, subito: "" })} />)}</div>)}</div>;
+  const trascinabili = !cerca && (d.sez.t === "note" || d.sez.t === "etichetta" || d.sez.t === "archivio");
+  const griglia = (gruppo: Nota[]) => {
+    const ids = gruppo.map((n) => n.id);
+    const l = prova && ids.includes(prova.id) ? prova.ids.map((i) => gruppo.find((n) => n.id === i)!).filter(Boolean) : gruppo;
+    const carta = (n: Nota) => <Carta key={n.id} n={n} presa={prova?.id === n.id} apri={() => vai({ id: n.id, subito: "" })}
+      premuta={trascinabili ? (e) => premi(e, n.id, { ids, prova: (p) => setProva(p && { id: n.id, ids: p }), fine: sposta }) : undefined} />;
+    return lista
+      ? <div class="colonna">{l.map(carta)}</div>
+      : <div class="griglia">{[0, 1].map((c) => <div class="colonna" key={c}>{l.filter((_, i) => i % 2 === c).map(carta)}</div>)}</div>;
+  };
 
   return <>
     <main>

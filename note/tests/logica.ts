@@ -1,6 +1,6 @@
 import { trovaData } from "../src/date";
 import { trovaLink } from "../src/link";
-import { controlla, filtra, inLista, inTesto, nuova, vuota } from "../src/modello";
+import { controlla, filtra, inLista, inTesto, nuova, riordina, vuota } from "../src/modello";
 import { cifra, decifra } from "../src/copia";
 
 export default async function (check: (nome: string, ok: boolean, extra?: unknown) => void) {
@@ -31,6 +31,9 @@ export default async function (check: (nome: string, ok: boolean, extra?: unknow
   check("filtro: note senza archivio", filtra([a, b], { t: "note" }, "").length === 1);
   check("filtro: la ricerca guarda anche in archivio e ignora gli accenti", filtra([a, b], { t: "note" }, "latte").length === 1 && filtra([a, b], { t: "note" }, "caffe")[0] === a);
   check("filtro: etichetta e cestino", filtra([a, b], { t: "etichetta", nome: "Casa" }, "").length === 1 && filtra([{ ...a, cestino: true }], { t: "note" }, "").length === 0);
+  const tre = [1, 2, 3].map((i) => ({ ...nuova(), id: "nota0000000" + i, ordine: 10 }));
+  const r2 = riordina(tre, [tre[2].id, tre[0].id, tre[1].id]);
+  check("riordino anche con posti uguali", filtra(r2, { t: "note" }, "").map((n) => n.id.slice(-1)).join("") === "312");
   const l = inLista({ ...nuova(), testo: "uno\n\ndue" });
   check("da testo a lista e ritorno", l.voci!.length === 2 && inTesto(l).testo === "uno\ndue");
   check("forma: le note buone passano", controlla([a, b]).length === 2);
