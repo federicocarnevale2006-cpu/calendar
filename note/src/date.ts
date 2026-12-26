@@ -63,9 +63,10 @@ export function trovaData(testo: string, adesso: Date): Data | null {
   // 15/1, 15/01/2027 (non «1/2 kg»)
   prova(`(?<=(?:il|l'|entro|del|per|${GIORNI.join("|")}) ?)(\\d{1,2})/(\\d{1,2})(?:/(20\\d\\d|\\d\\d))?`, (m) =>
     prossima(oggi, Number(m[2]) - 1, Number(m[1]), m[3] ? (m[3].length === 2 ? 2000 : 0) + Number(m[3]) : undefined));
-  // sabato 9, il 15 (solo se dopo non c'e' altro che cambi il senso)
-  const fine = `(?=$| ?[.,;:!?)]| alle| all'| ore| a mezzogiorno)`;
-  prova(`(?:${GIORNI.join("|")}|il|entro il) (\\d{1,2})${fine}`, (m) => {
+  // sabato 9, il 29 ho il dentista, l'11, giorno 29 (non se il numero conta qualcosa: «il 15 per cento», «il 3 kg»)
+  const conta = "per ?cento|euro|kg|g|grammi|litri|litro|ml|cm|mm|metri|km|minuti|ore|anni|giorni|mesi|settimane|volte|pezzi|persone|gradi";
+  const fine = `(?![.,:/]\\d| ?[%€]| (?:${conta}|${MESI.join("|")})${D})`;
+  prova(`(?:(?:${GIORNI.join("|")}|il|entro il|(?:il )?giorno) |(?:entro )?l')(\\d{1,2})[°º]?${fine}`, (m) => {
     const g = Number(m[1]);
     for (let k = 0; k < 4; k++) { const d = esiste(oggi.getFullYear(), oggi.getMonth() + k, g) ?? (oggi.getMonth() + k > 11 ? esiste(oggi.getFullYear() + 1, oggi.getMonth() + k - 12, g) : null); if (d && d >= oggi) return d; }
     return null;

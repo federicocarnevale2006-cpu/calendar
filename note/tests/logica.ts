@@ -12,7 +12,9 @@ export default async function (check: (nome: string, ok: boolean, extra?: unknow
     ["il 15 gennaio visita", "2027-01-15"], ["il 27 dicembre", "2026-12-27"], ["sabato 9 gennaio alle 20.30", "2027-01-09 20:30"], ["entro il 3/2", "2027-02-03"],
     ["pago il 15", "2027-01-15"], ["sabato 9, pizza", "2027-01-09"], ["tra una settimana", "2027-01-02"], ["tra 3 giorni", "2026-12-29"], ["tra un mese", "2027-01-26"],
     ["Comprare latte e pane", null], ["1/2 kg di farina", null], ["sconto del 15% il 20% in più", null], ["ogni sabato palestra", null], ["sabato scorso ero stanco", null],
-    ["il 31 febbraio", null], ["sono alle 10 di 15 esercizi", null], ["Wi-Fi 451299960", null], ["la domenicale", null], ["oggigiorno", null],
+    ["il 31 febbraio", null],
+    ["Il 29 ho il dentista", "2026-12-29"], ["il 29 alle 10 visita medica", "2026-12-29 10:00"], ["giorno 29 devo andare in posta", "2026-12-29"], ["l'11 pago la rata", "2027-01-11"],
+    ["il 30 porto la macchina", "2026-12-30"], ["il 15 per cento", null], ["il 20 % di sconto", null], ["il 3 kg costa meno", null], ["il 2,5 non basta", null], ["sono alle 10 di 15 esercizi", null], ["Wi-Fi 451299960", null], ["la domenicale", null], ["oggigiorno", null],
     ["venerdì e poi sabato", "2027-01-01"],
   ];
   for (const [t, atteso] of casi) check(`data: ${t}`, d(t) === atteso, d(t));

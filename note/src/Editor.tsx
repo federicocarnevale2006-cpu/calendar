@@ -79,11 +79,12 @@ export function Editor({ id, subito, chiudi, foglio, apriFoglio }: { id: string;
         {n.etichette.map((e) => <button class="chip" key={e} onClick={() => !n.cestino && apriFoglio("etichette")}>{e}</button>)}
       </div>
     </div>
+    <div class="fondo">
     {voce && <div class="ascolto" role="status">
       <span>{({ avvio: "Preparo il microfono…", ascolto: "Ti ascolto: parla pure", manca: "Su questo telefono non c'è il riconoscimento vocale interno", permesso: "Serve il permesso del microfono", lingua: "Sto chiedendo ad Android di scaricare l'italiano: riprova tra poco", errore: "Non riesco ad ascoltare" } as Record<string, string>)[voce] ?? voce}</span>
       <button class="pieno" onClick={() => ascolta(false)}>{voce === "ascolto" || voce === "avvio" ? "Fine" : "Chiudi"}</button>
     </div>}
-    {proposta && !voce && <div class="proposta">
+    {proposta && <div class="proposta">
       <small>{new Date(proposta.giorno + "T12:00").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}{proposta.ora ? " · " + proposta.ora : ""}</small>
       <b>Aggiungo al calendario?</b>
       {altra
@@ -99,6 +100,7 @@ export function Editor({ id, subito, chiudi, foglio, apriFoglio }: { id: string;
       <Tasto testo d={I.etichetta} nome="Etichette" fa={() => apriFoglio("etichette")} />
       <Tasto testo d={I.condividi} nome="Condividi" fa={() => vuota(n) ? dillo("La nota è vuota") : tel()?.condividi(comeTesto(n))} />
     </footer>}
+    </div>
 
     {foglio === "colore" && <Foglio titolo="Colore" chiudi={() => history.back()}>
       <div class="tondi">{[-1, ...COLORI.map((_, i) => i)].map((i) => <button key={i} class={"tondo c" + i + (n.colore === i ? " on" : "")} aria-label={i < 0 ? "Nessun colore" : COLORI[i]} aria-pressed={n.colore === i} onClick={() => cambia({ colore: i })} />)}</div>

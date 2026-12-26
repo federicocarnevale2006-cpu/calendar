@@ -86,6 +86,13 @@ const finto = () => {
   check("il microfono parte", (await log("detta")).some((x) => x[0] === true) && await page.getByText("Ti ascolto: parla pure").isVisible());
   await page.evaluate(() => window.__voce("chiamare Luca domani alle 18"));
   check("quello che dico diventa testo", await page.getByLabel("Testo della nota").inputValue() === "Chiamare Luca domani alle 18");
+  await attendi();
+  check("la domanda compare anche mentre detto", await page.getByText("Ti ascolto").isVisible() && await page.getByText("Aggiungo al calendario?").isVisible());
+  await page.getByLabel("Testo della nota").fill("Chiamare Luca domani alle 18\ne il 29 ho il dentista"); await attendi();
+  check("continuando a scrivere la domanda resta", await page.getByText("Aggiungo al calendario?").isVisible());
+  await page.getByLabel("Testo della nota").fill("Il 29 ho il dentista" + "\nriga".repeat(60)); await attendi();
+  check("nota lunga: la domanda resta a schermo", await page.getByText("Aggiungo al calendario?").isVisible() && await page.evaluate(() => { const r = document.querySelector(".proposta").getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }));
+  await page.getByLabel("Testo della nota").fill("Chiamare Luca domani alle 18"); await attendi();
   await b("Fine").click();
   check("il microfono si chiude", (await log("detta")).at(-1)[0] === false);
   check("data anche nella nota vocale", await page.getByText("domenica 27 dicembre · 18:00").isVisible());
@@ -100,7 +107,8 @@ const finto = () => {
   check("promemoria passato al telefono", p.length === 1 && p[0].quando === new Date("2026-12-27T09:00:00").getTime(), p);
   // foto
   await b("Foto").click(); await b("Scegli dalla galleria").click(); await page.clock.runFor(100);
-  check("foto nella nota", await page.getByAltText("Foto della nota").isVisible());
+  const foto = await page.getByAltText("Foto della nota").waitFor({ timeout: 5000 }).then(() => true, () => false);
+  check("foto nella nota", foto);
   // tasto indietro di Android
   await b("Colore").click();
   check("indietro chiude prima il foglio", await page.evaluate(() => window.__indietro()));
