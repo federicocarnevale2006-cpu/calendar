@@ -13,6 +13,11 @@ final class Regole {
 
     static boolean nomeCopia(String n) { return n != null && !n.startsWith(".") && Pattern.matches("[\\p{L}\\p{N} _-]{1,80}\\.copianote", n); }
 
+    /** Solo pagine web, senza nomi utente nell'indirizzo: nient'altro si apre. */
+    static boolean linkValido(String u) {
+        return u != null && u.length() <= 4000 && u.matches("https?://[^\\s/?#@\\\\]+([/?#]\\S*)?");
+    }
+
     /** L'indirizzo che apre il nuovo evento nel Calendario; null se i dati non sono in ordine. Il Calendario non salva da solo. */
     static String linkCalendario(String titolo, String giorno, String ora) {
         if (titolo == null || giorno == null || ora == null || !giorno.matches("20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])")

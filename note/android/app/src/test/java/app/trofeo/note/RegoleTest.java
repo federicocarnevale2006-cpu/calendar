@@ -17,6 +17,16 @@ public class RegoleTest {
         assertFalse(Regole.nomeCopia("x.apk"));
     }
 
+    @Test public void link() {
+        assertTrue(Regole.linkValido("https://forms.cloud.microsoft/pages?id=1&x=a@b"));
+        assertTrue(Regole.linkValido("http://esempio.it/"));
+        assertFalse(Regole.linkValido("file:///sdcard/x"));
+        assertFalse(Regole.linkValido("intent://x#Intent;end"));
+        assertFalse(Regole.linkValido("https://banca.it@cattivo.it/"));
+        assertFalse(Regole.linkValido("https://a.it/ x"));
+        assertFalse(Regole.linkValido(null));
+    }
+
     @Test public void calendario() {
         assertEquals("calendario://nuovo?t=Cena%20%26%20co&g=2027-01-02&h=20:30", Regole.linkCalendario("Cena & co", "2027-01-02", "20:30"));
         assertEquals("calendario://nuovo?t=x&g=2027-01-02", Regole.linkCalendario("x", "2027-01-02", ""));

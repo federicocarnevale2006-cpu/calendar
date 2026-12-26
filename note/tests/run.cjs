@@ -14,7 +14,7 @@ const finto = () => {
     scegliFoto: () => setTimeout(() => window.__foto("abcdef123456"), 20), scattaFoto: () => n("scatta", []), togliFoto: (i) => n("togliFoto", [i]),
     fotoB64: () => "aGVsbG8=", mettiFoto: (i) => { n("mettiFoto", [i]); return true; },
     salvaCopia: (nome, b) => { window.__ultima = b; n("salvaCopia", [nome]); window.__salvato(true); }, scegliCopia: () => window.__copia(window.__ultima),
-    calendario: (t, g, o) => { n("calendario", [t, g, o]); return !localStorage.getItem("senzaCalendario"); }, condividi: (t) => n("condividi", [t]),
+    calendario: (t, g, o) => { n("calendario", [t, g, o]); return !localStorage.getItem("senzaCalendario"); }, condividi: (t) => n("condividi", [t]), apri: (u) => n("apri", [u]),
     detta: (si) => { n("detta", [si]); if (si) setTimeout(() => window.__voceStato && window.__voceStato("ascolto"), 20); },
     promemoria: (j) => n("promemoria", [j]), daAprire: () => "", notificheOk: () => true, chiediNotifiche: () => {}, tema: () => {},
   };
@@ -156,6 +156,16 @@ const finto = () => {
   check("tema chiaro", await page.evaluate(() => document.documentElement.dataset.tema === "chiaro"));
   await b("Scuro").click();
   check("campi senza contorno blu", await page.evaluate(() => { const i = document.querySelector("input, textarea"); if (!i) return false; i.focus(); return getComputedStyle(i).outlineStyle === "none"; }));
+  // link: riquadro con il tasto, nella nota e nella schermata principale
+  await b("Indietro").click(); await attendi();
+  await b("Nuova nota").click(); await page.getByLabel("Testo della nota").fill("Buste: https://esempio.example.com/area, poi scrivi a mario@esempio.it"); await attendi();
+  await b("Apri esempio.example.com").click();
+  check("il link si apre col tasto", (await log("apri"))[0]?.[0] === "https://esempio.example.com/area", await log("apri"));
+  check("le email non diventano link", await page.locator(".link").count() === 1);
+  await b("Indietro").click(); await attendi();
+  await b("Apri esempio.example.com").click();
+  check("il tasto c'è anche nella schermata principale", (await log("apri")).length === 2);
+  await page.screenshot({ path: "/tmp/note-link.png" });
   // archivio guasto: non si scrive sopra
   await page.evaluate(() => localStorage.setItem("archivio", "non-json"));
   await page.reload();

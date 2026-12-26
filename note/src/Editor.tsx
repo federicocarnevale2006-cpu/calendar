@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { trovaData } from "./date";
+import { trovaLink } from "./link";
 import { COLORI, comeTesto, etichetteDi, inLista, inTesto, Nota, tuttoIlTesto, vuota } from "./modello";
 import { dillo, elimina, metti, note, salvaOra } from "./store";
 import { tel, w } from "./telefono";
-import { Foglio, I, Icona, Tasto } from "./ui";
+import { Collegamento, Foglio, I, Icona, Tasto } from "./ui";
 
 export type Subito = "" | "voce" | "foto";
 const grande = (e: HTMLTextAreaElement | null) => { if (e) { e.rows = 1; while (e.scrollHeight > e.clientHeight + 2 && e.rows < 400) e.rows++; } };
@@ -74,6 +75,7 @@ export function Editor({ id, subito, chiudi, foglio, apriFoglio }: { id: string;
           </div>))}
           {!n.cestino && <button class="aggiungi" onClick={() => nuovaRiga(n.voci!.length - 1)}><Icona d={I.piu} /> Aggiungi voce</button>}
         </div>}
+      {trovaLink(tuttoIlTesto(n)).map((l) => <Collegamento key={l.url} {...l} />)}
       <div class="chips">
         {n.promemoria && <button class="chip" onClick={() => !n.cestino && apriFoglio("promemoria")}><Icona d={I.camp} s={14} /> {quando(n.promemoria)}</button>}
         {n.etichette.map((e) => <button class="chip" key={e} onClick={() => !n.cestino && apriFoglio("etichette")}>{e}</button>)}

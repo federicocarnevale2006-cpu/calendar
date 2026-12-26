@@ -3,7 +3,7 @@ interface Ponte {
   leggi(): string; scrivi(json: string): boolean;
   scegliFoto(): void; scattaFoto(): void; togliFoto(id: string): void; fotoB64(id: string): string; mettiFoto(id: string, b64: string): boolean;
   salvaCopia(nome: string, b64: string): void; scegliCopia(): void;
-  calendario(titolo: string, giorno: string, ora: string): boolean; condividi(testo: string): void;
+  calendario(titolo: string, giorno: string, ora: string): boolean; condividi(testo: string): void; apri(url: string): void;
   detta(si: boolean): void; promemoria(json: string): void; daAprire(): string;
   notificheOk(): boolean; chiediNotifiche(): void; tema(scuro: boolean): void;
 }

@@ -4,10 +4,11 @@ import "./style.css";
 import { controllaAggiornamento, agg, installa, rimandato, testoStato } from "./aggiorna";
 import { Editor, Subito } from "./Editor";
 import { Impostazioni } from "./Impostazioni";
-import { etichetteDi, filtra, Nota, nuova, Sezione, vuota } from "./modello";
+import { trovaLink } from "./link";
+import { etichetteDi, filtra, Nota, nuova, Sezione, tuttoIlTesto, vuota } from "./modello";
 import { avviso, carica, elimina, guasto, metti, note, salvaOra } from "./store";
 import { tel, w } from "./telefono";
-import { Foglio, I, Icona, Tasto } from "./ui";
+import { Collegamento, Foglio, I, Icona, Tasto } from "./ui";
 
 const leggi = (k: string) => { try { return localStorage.getItem(k) ?? ""; } catch { return ""; } };
 const scrivi = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* solo una preferenza */ } };
@@ -19,7 +20,9 @@ const CASA: Dove = { sez: { t: "note" }, foglio: "" };
 
 function Carta({ n, apri }: { n: Nota; apri: () => void }) {
   const righe = n.voci?.filter((v) => v.t.trim()) ?? [];
-  return <button class={"carta c" + n.colore} onClick={apri}>
+  const link = trovaLink(tuttoIlTesto(n), 2);
+  return <div class={"carta c" + n.colore}>
+  <button class="nota" onClick={apri}>
     {n.foto[0] && <img src={"./foto/" + n.foto[0]} alt="Foto della nota" loading="lazy" />}
     <span class="dentro">
       {n.titolo && <b>{n.titolo}</b>}
@@ -31,7 +34,9 @@ function Carta({ n, apri }: { n: Nota; apri: () => void }) {
         {n.etichette.map((e) => <span class="chip" key={e}>{e}</span>)}
       </span>}
     </span>
-  </button>;
+  </button>
+  {link.map((l) => <Collegamento key={l.url} {...l} />)}
+  </div>;
 }
 
 function App() {

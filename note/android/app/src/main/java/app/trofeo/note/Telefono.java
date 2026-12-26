@@ -98,6 +98,16 @@ public final class Telefono {
         return true;
     }
 
+    /** Apre un link della nota nel browser del telefono: solo quando lo tocchi. */
+    @JavascriptInterface
+    public void apri(String url) {
+        if (!Regole.linkValido(url)) return;
+        app.runOnUiThread(() -> {
+            try { app.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)); }
+            catch (Exception e) { android.widget.Toast.makeText(app, "Non trovo un'app per aprire il link", android.widget.Toast.LENGTH_LONG).show(); }
+        });
+    }
+
     /** Menu «Condividi» di Android: scegli tu a chi mandarlo. */
     @JavascriptInterface
     public void condividi(String testo) {

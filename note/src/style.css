@@ -23,6 +23,11 @@ input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--tasto)}
 .svuota{align-self:flex-start}
 .griglia{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start}.colonna{display:flex;flex-direction:column;gap:8px}
 .carta{display:flex;flex-direction:column;align-items:stretch;text-align:left;padding:0;overflow:hidden;border-radius:16px;background:var(--piatto);border:1px solid var(--riga);width:100%}
+.carta>.nota{display:flex;flex-direction:column;align-items:stretch;text-align:left;padding:0;background:transparent;border:0;border-radius:0;width:100%;min-height:48px}
+.link{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:0 10px 0 0;min-height:56px;background:rgba(127,127,140,.22);border-radius:12px;overflow:hidden;flex:none}
+.link .globo{display:flex;align-items:center;justify-content:center;width:52px;align-self:stretch;background:rgba(127,127,140,.22);flex:none}
+.link .nome{flex:1;min-width:0;display:flex;flex-direction:column}.link b,.link small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.link b{font-size:14px}.link small{font-size:12px;color:var(--muto)}
+.carta .link{border-radius:0;border-top:1px solid rgba(127,127,140,.35)}.carta .link .globo{width:40px}
 .carta img{width:100%;max-height:220px;object-fit:cover;display:block}
 .dentro{display:flex;flex-direction:column;gap:14px;padding:20px 18px;overflow-wrap:anywhere}.dentro:empty{display:none}
 .dentro b{font-size:18px;font-weight:600;line-height:1.2}.anteprima{white-space:pre-line;font-size:16px;line-height:1.15;display:-webkit-box;-webkit-line-clamp:10;-webkit-box-orient:vertical;overflow:hidden}

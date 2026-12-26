@@ -1,4 +1,5 @@
 import { trovaData } from "../src/date";
+import { trovaLink } from "../src/link";
 import { controlla, filtra, inLista, inTesto, nuova, vuota } from "../src/modello";
 import { cifra, decifra } from "../src/copia";
 
@@ -21,6 +22,10 @@ export default async function (check: (nome: string, ok: boolean, extra?: unknow
   check("data: di venerdì, «sabato» è domani", d("sabato", new Date(2027, 0, 1, 9)) === "2027-01-02");
   check("data: la chiave non cambia col passare dei giorni", trovaData("sabato alle 10", sab)!.chiave === trovaData("sabato alle 10", new Date(2026, 11, 28))!.chiave);
 
+  const l1 = (t: string) => trovaLink(t).map((x) => x.url).join(" ");
+  for (const [t, atteso] of [["vai su https://esempio.it/a?b=1.", "https://esempio.it/a?b=1"], ["www.esempio.com,", "https://www.esempio.com/"], ["buste.esempio.it/", "https://buste.esempio.it/"],
+    ["mario.rossi@esempio.it", ""], ["https://banca.it@cattivo.it", ""], ["javascript:alert(1)", ""], ["file:///x", ""], ["relazione.docx e 2.5", ""]] as const)
+    check("link: " + t, l1(t) === atteso, l1(t));
   const a = { ...nuova(), titolo: "Caffè", etichette: ["Casa"], modificata: 2 }, b = { ...nuova(true), voci: [{ t: "latte", fatto: true }], archiviata: true, modificata: 3 };
   check("vuota", vuota(nuova()) && !vuota(a) && !vuota(b));
   check("filtro: note senza archivio", filtra([a, b], { t: "note" }, "").length === 1);
