@@ -1,7 +1,7 @@
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import "./style.css";
-import { controllaAggiornamento, agg, installa, rimandato, testoStato } from "./aggiorna";
+import { controllaAggiornamento, agg, installa, rimandato, testoStato, percento } from "./aggiorna";
 import { Editor, Subito } from "./Editor";
 import { Impostazioni } from "./Impostazioni";
 import { trovaLink } from "./link";
@@ -118,7 +118,6 @@ function App() {
             <Tasto d={lista ? I.griglia : I.righe} nome={lista ? "Due colonne" : "Una colonna"} fa={() => { setLista(!lista); scrivi("vista", lista ? "" : "lista"); }} />
             <Tasto d={I.opz} nome="Impostazioni" fa={() => vai({ opz: true })} />
           </header>
-          {agg.value.nuova > 0 && !rimandato.value && <div class="aggiorna"><b>Nuovo aggiornamento</b>{testoStato() && <span>{testoStato()}</span>}<div class="due"><button class="pieno" onClick={installa}>Scarica</button><button onClick={() => (rimandato.value = true)}>Dopo</button></div></div>}
           {titolo && <h2 class="sez">{titolo}</h2>}
           {d.sez.t === "cestino" && trovate.length > 0 && <button class="svuota" onClick={() => vai({ foglio: "svuota" })}>Svuota il cestino</button>}
           {!trovate.length && <p class="niente">{cerca ? "Nessuna nota trovata" : d.sez.t === "note" ? "Tocca + per la prima nota" : "Qui non c'è niente"}</p>}
@@ -139,6 +138,13 @@ function App() {
       {([["archivio", "Archivio", I.archivio], ["cestino", "Cestino", I.cestino]] as const).map(([t, nome, ic]) => <button key={t} class={d.sez.t === t ? "on" : ""} onClick={() => sezione({ t })}><Icona d={ic} /> {nome}</button>)}
       <button onClick={() => vai({ menu: false, opz: true }, true)}><Icona d={I.opz} /> Impostazioni</button>
     </nav></div>}
+    {!d.opz && agg.value.nuova > 0 && !rimandato.value && <div class="velo centro"><div class="conferma" role="dialog" aria-modal="true" aria-label="Nuovo aggiornamento">
+      <h2>Nuovo aggiornamento</h2><p>È disponibile la versione 1.0.{agg.value.nuova}.</p>
+      {testoStato() && <p class="piccolo" role="status">{testoStato()}</p>}
+      {agg.value.stato === "scarico" && <progress max={100} value={percento.value} />}
+      <button class="pieno" disabled={agg.value.stato === "scarico"} onClick={installa}>Scarica aggiornamento</button>
+      <button onClick={() => (rimandato.value = true)}>Più tardi</button>
+    </div></div>}
     {d.foglio === "svuota" && <Foglio titolo="Svuotare il cestino?" chiudi={() => history.back()}><p>Le note nel cestino si cancellano per sempre.</p><button class="pieno" onClick={() => { elimina(note.value.filter((n) => n.cestino).map((n) => n.id)); history.back(); }}>Svuota</button></Foglio>}
     {avviso.value && <div class="avviso" role="status">{avviso.value}</div>}
   </>;

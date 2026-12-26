@@ -50,12 +50,15 @@ figure{margin:0;display:flex;flex-direction:column;gap:4px}figure img{width:100%
 .aggiungi{display:flex;gap:8px;align-items:center;background:transparent;padding:0;color:var(--muto)}
 .cestinata{display:flex;flex-direction:column;gap:8px;background:var(--pillola);border-radius:16px;padding:14px}
 .fondo{position:sticky;bottom:0;background:inherit}.strumenti{display:flex;gap:2px;padding:6px 6px 10px}
-.proposta,.ascolto,.aggiorna{display:flex;flex-direction:column;gap:8px;background:var(--pillola);color:var(--testo);border-radius:20px;padding:14px;margin:0 8px 6px}
-.proposta small{color:var(--muto);font-weight:700}.aggiorna{margin:0}
+.proposta,.ascolto{display:flex;flex-direction:column;gap:8px;background:var(--pillola);color:var(--testo);border-radius:20px;padding:14px;margin:0 8px 6px}
+.proposta small{color:var(--muto);font-weight:700}
 .due{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0}.tre{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tre button{padding:0 6px}
 .sotto{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;gap:4px;background:var(--pillola);padding:8px 10px 10px;max-width:640px;margin:0 auto}
 .piu{width:68px;height:64px;flex:none;border-radius:22px;background:var(--tasto);color:var(--su-tasto);display:flex;align-items:center;justify-content:center;margin-left:8px;padding:0}
-.velo{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;z-index:5}.velo.sinistra{justify-content:flex-start;align-items:stretch}
+.velo{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;z-index:5}.velo.centro{align-items:center;padding:24px}
+.conferma{background:var(--foglio);border:1px solid var(--riga);border-radius:28px;padding:24px;width:100%;max-width:360px;display:flex;flex-direction:column;gap:12px;text-align:center}
+.conferma h2,.conferma p{margin:0}.conferma .piccolo{color:var(--muto);font-size:14px}.conferma progress{width:100%;accent-color:var(--anello)}.conferma button:disabled{opacity:.5}
+.velo.sinistra{justify-content:flex-start;align-items:stretch}
 .foglio{width:100%;max-width:640px;max-height:80vh;overflow:auto;background:var(--foglio);border-radius:28px 28px 0 0;padding:14px 20px 26px;display:flex;flex-direction:column;gap:10px}
 .testa{display:flex;align-items:center;justify-content:space-between}.testa h2{margin:0}
 .menu{width:min(300px,80vw);background:var(--foglio);padding:20px 12px;display:flex;flex-direction:column;gap:4px;overflow:auto}.menu h1{margin:0 12px 12px}

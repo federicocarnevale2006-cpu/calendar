@@ -228,6 +228,16 @@ const finto = () => {
   await pg.reload(); await pg.getByText("d", { exact: true }).waitFor();
   check("col dito: il posto resta anche riaprendo", JSON.stringify(await colonne()) === '[["a","c","d"],["b"]]', JSON.stringify(await colonne()));
   await dito.close();
+  // aggiornamento: finestra in sovrimpressione
+  await page.evaluate(() => window.__aggiorna("nuova", 99)); await attendi();
+  const finestra = page.getByRole("dialog", { name: "Nuovo aggiornamento" });
+  const r = await finestra.boundingBox();
+  check("aggiornamento: finestra al centro", !!r && r.y > 100 && await finestra.getByText("1.0.99").count() === 1, r);
+  await page.screenshot({ path: "/tmp/note-aggiorna.png" });
+  await page.evaluate(() => { window.__aggiorna("scarico", 99); window.__scaricato(40); }); await attendi();
+  check("aggiornamento: percentuale e tasto fermo mentre scarica", await finestra.getByText("Scaricamento 40%").count() === 1 && await finestra.getByRole("button", { name: "Scarica aggiornamento" }).isDisabled());
+  await finestra.getByRole("button", { name: "Più tardi" }).click(); await attendi();
+  check("aggiornamento: «Più tardi» la chiude", await finestra.count() === 0);
   // archivio guasto: non si scrive sopra
   await page.evaluate(() => localStorage.setItem("archivio", "non-json"));
   await page.reload();
