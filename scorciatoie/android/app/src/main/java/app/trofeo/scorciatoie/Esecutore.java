@@ -66,6 +66,69 @@ final class Esecutore {
         return true;
     }
 
+    private static final java.util.ArrayDeque<Long> chiamate = new java.util.ArrayDeque<>();
+    private static synchronized boolean frenoChiamate() {
+        long ora = android.os.SystemClock.elapsedRealtime();
+        while (!chiamate.isEmpty() && ora - chiamate.peekFirst() > 3600_000L) chiamate.pollFirst();
+        if (chiamate.size() >= 5) return false;
+        chiamate.addLast(ora);
+        return true;
+    }
+
+    /** «dati.0.nome» dentro un oggetto o un elenco JSON. */
+    private static String json(String testo, String percorso) throws Exception {
+        try {
+            Object o = new org.json.JSONTokener(testo).nextValue();
+            for (String k : percorso.split("\\.")) {
+                if (k.isEmpty()) continue;
+                if (o instanceof org.json.JSONObject) o = ((org.json.JSONObject) o).get(k);
+                else if (o instanceof org.json.JSONArray) o = ((org.json.JSONArray) o).get(Integer.parseInt(k));
+                else throw new Exception();
+            }
+            return String.valueOf(o);
+        } catch (Exception x) { throw new Exception("nel JSON non trovo «" + percorso + "»"); }
+    }
+
+    private void fluttua(String testo, int secondi) {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            Stile s = new Stile(c);
+            android.view.WindowManager w = c.getSystemService(android.view.WindowManager.class);
+            android.widget.TextView t = s.scritta(testo, 15, Stile.TESTO, true);
+            t.setBackground(s.forma(0xF01D1D25, 18));
+            t.setPadding(s.dp(16), s.dp(10), s.dp(16), s.dp(10));
+            android.view.WindowManager.LayoutParams p = new android.view.WindowManager.LayoutParams(-2, -2,
+                    android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                    android.graphics.PixelFormat.TRANSLUCENT);
+            p.gravity = android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL;
+            p.y = s.dp(48);
+            Runnable via = () -> { if (t.isAttachedToWindow()) w.removeView(t); };
+            t.setOnClickListener(v -> via.run());      // un tocco lo chiude
+            try { w.addView(t, p); } catch (RuntimeException x) { App.nota("Non riesco a mostrare il testo"); return; }
+            new Handler(Looper.getMainLooper()).postDelayed(via, secondi * 1000L);
+        });
+    }
+
+    private static android.os.PowerManager.WakeLock acceso;
+    @SuppressWarnings("deprecation")
+    private synchronized void tieniAcceso(int minuti) {
+        if (acceso != null && acceso.isHeld()) acceso.release();
+        acceso = null;
+        if (minuti == 0) return;
+        acceso = c.getSystemService(android.os.PowerManager.class)
+                .newWakeLock(android.os.PowerManager.SCREEN_DIM_WAKE_LOCK | android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP, "scorciatoie:acceso");
+        acceso.acquire(minuti * 60_000L);
+    }
+
+    private void sfondo(String foto, String dove) throws Exception {
+        Uri u = Uri.parse(foto);
+        if (!"content".equals(u.getScheme())) throw new Exception("scegli l'immagine");
+        android.app.WallpaperManager w = android.app.WallpaperManager.getInstance(c);
+        int quali = "solo home".equals(dove) ? android.app.WallpaperManager.FLAG_SYSTEM : "solo blocco".equals(dove) ? android.app.WallpaperManager.FLAG_LOCK
+                : android.app.WallpaperManager.FLAG_SYSTEM | android.app.WallpaperManager.FLAG_LOCK;
+        try (java.io.InputStream in = c.getContentResolver().openInputStream(u)) { w.setStream(in, null, true, quali); }
+        catch (SecurityException | java.io.IOException x) { throw new Exception("non riesco a leggere l'immagine: sceglila di nuovo"); }
+    }
+
     private void tasto(int codice) {
         AudioManager a = c.getSystemService(AudioManager.class);
         a.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, codice));
@@ -322,9 +385,73 @@ final class Esecutore {
                 if (problema != null) throw new Exception(problema);
                 break;
             }
+            case "TESTO_MODIFICA": Variabili.scrivi(c, b.s("nome"), Testi.modifica(b.s("cosa"), riempi(b.s("testo"), e), b.s("con"), b.s("al"))); break;
+            case "ELENCO": {
+                String cosa = b.s("cosa"), da = b.s("da").trim();
+                String r = Testi.elenco(cosa, Variabili.leggi(c, da), riempi(b.s("valore"), e), new java.util.Random().nextInt());
+                // aggiungi e togli cambiano l'elenco stesso, se non scegli un'altra variabile
+                String in = b.s("nome").trim().isEmpty() && (cosa.equals("aggiungi") || cosa.equals("togli")) ? da : b.s("nome");
+                Variabili.scrivi(c, in, r);
+                break;
+            }
+            case "VAR_CALCOLA": Variabili.scrivi(c, b.s("nome"), Testi.calcola(riempi(b.s("a"), e), b.s("op"), riempi(b.s("b"), e))); break;
+            case "CASUALE": {
+                int min = b.n("min", 1), max = Math.max(min, b.n("max", 6));
+                Variabili.scrivi(c, b.s("nome"), String.valueOf(min + new java.util.Random().nextInt(max - min + 1)));
+                break;
+            }
+            case "VAR_TOGLI": Variabili.togli(c, b.s("nome").trim()); break;
+            case "JSON_LEGGI": Variabili.scrivi(c, b.s("nome"), json(Variabili.leggi(c, b.s("da").trim()), b.s("percorso"))); break;
+            case "FINESTRA": {
+                esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
+                Domanda.chiedi(c, riempi(b.s("testo"), e), new String[]{"Ok"}, "");
+                break;
+            }
+            case "TESTO_FLUTTUANTE": {
+                esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
+                fluttua(riempi(b.s("testo"), e), Math.max(1, Math.min(600, b.n("secondi", 10))));
+                break;
+            }
+            case "IMPRONTA": {
+                esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
+                // senza impronta riconosciuta l'automazione si ferma qui
+                if (Domanda.chiedi(c, riempi(b.s("testo"), e), null, "impronta") == null) throw new InterruptedException();
+                break;
+            }
+            case "A_VOCE": {
+                esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
+                String r = Domanda.chiedi(c, "", null, "voce");
+                if (r == null) throw new InterruptedException();
+                Variabili.scrivi(c, b.s("nome"), r);
+                break;
+            }
+            case "WHATSAPP": {
+                String numero = Testi.internazionale(b.s("numero")), t = riempi(b.s("testo"), e);
+                if (t.isEmpty()) throw new Exception("scrivi il testo");
+                boolean solo = "invia da solo".equals(b.s("invio"));
+                if (solo && !frenoSms()) throw new Exception("troppi messaggi: al massimo 5 in un'ora");
+                mostra(new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + numero + "?text=" + Uri.encode(t))).setPackage("com.whatsapp"));
+                if (solo) Accesso.inviaWhatsapp();
+                break;
+            }
+            case "EMAIL_PRONTA": mostra(new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + Uri.encode(b.s("a").trim(), "@,.")
+                    + "?subject=" + Uri.encode(riempi(b.s("oggetto"), e)) + "&body=" + Uri.encode(riempi(b.s("testo"), e))))); break;
+            case "CHIAMA_SUBITO": {
+                esigi(c.checkSelfPermission(android.Manifest.permission.CALL_PHONE) == 0, "Telefono");
+                String numero = numeroTelefono(b.s("numero"));
+                // i codici con * e # cambiano impostazioni della linea: non partono da soli
+                if (numero.contains("*") || numero.contains("#")) throw new Exception("i codici con * o # componili tu");
+                if (!frenoChiamate()) throw new Exception("troppe chiamate: al massimo 5 in un'ora");
+                mostra(new Intent(Intent.ACTION_CALL, Uri.fromParts("tel", numero, null)));
+                break;
+            }
+            case "REGISTRO_CHIAMATE": mostra(new Intent(Intent.ACTION_VIEW).setType(android.provider.CallLog.Calls.CONTENT_TYPE)); break;
+            case "POPUP_VOLUME": c.getSystemService(AudioManager.class).adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_SAME, AudioManager.FLAG_SHOW_UI); break;
+            case "TIENI_ACCESO": tieniAcceso("acceso".equals(b.s("stato")) ? Math.max(1, Math.min(240, b.n("minuti", 30))) : 0); break;
+            case "SFONDO": sfondo(b.s("foto"), b.s("dove")); break;
             case "CHIEDI_CONFERMA": {
                 esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
-                if (Domanda.chiedi(c, riempi(b.s("testo"), e), new String[]{"Sì"}) == null) throw new InterruptedException();
+                if (Domanda.chiedi(c, riempi(b.s("testo"), e), new String[]{"Sì"}, "") == null) throw new InterruptedException();
                 break;
             }
             case "CHIEDI_TESTO": case "CHIEDI_SCELTA": {
@@ -333,7 +460,7 @@ final class Esecutore {
                 if (b.tipo.equals("CHIEDI_SCELTA")) scelte = java.util.Arrays.stream(b.s("scelte").split(";")).map(String::trim)
                         .filter(x -> !x.isEmpty()).limit(20).toArray(String[]::new);
                 if (scelte != null && scelte.length == 0) throw new Exception("scrivi le scelte");
-                String r = Domanda.chiedi(c, riempi(b.s("testo"), e), scelte);
+                String r = Domanda.chiedi(c, riempi(b.s("testo"), e), scelte, "");
                 if (r == null) throw new InterruptedException();   // annullato: l'automazione si ferma
                 Variabili.scrivi(c, b.s("nome"), r);
                 break;

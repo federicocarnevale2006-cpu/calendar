@@ -2,6 +2,147 @@
 "versione": 1,
 "automazioni": [
 {
+"id": "p6",
+"nome": "Prova testi",
+"attiva": true,
+"quando": [
+{
+"tipo": "ICONA",
+"p": {}
+}
+],
+"se": [
+{
+"tipo": "S_GPS",
+"p": {
+"stato": "spenta"
+}
+},
+{
+"tipo": "S_GPS",
+"p": {
+"stato": "spenta",
+"non": "1"
+}
+}
+],
+"fai": [
+{
+"tipo": "TESTO_MODIFICA",
+"p": {
+"cosa": "MAIUSCOLO",
+"testo": "ciao",
+"con": "",
+"al": "",
+"nome": "t"
+}
+},
+{
+"tipo": "ELENCO",
+"p": {
+"cosa": "aggiungi",
+"da": "lista",
+"valore": "uno",
+"nome": ""
+}
+},
+{
+"tipo": "ELENCO",
+"p": {
+"cosa": "conta",
+"da": "lista",
+"valore": "",
+"nome": "n"
+}
+},
+{
+"tipo": "VAR_CALCOLA",
+"p": {
+"a": "{v:n}",
+"op": "più",
+"b": "4",
+"nome": "s"
+}
+},
+{
+"tipo": "VAR_IMPOSTA",
+"p": {
+"nome": "j",
+"valore": "{\"a\":[{\"b\":\"json\"}]}"
+}
+},
+{
+"tipo": "JSON_LEGGI",
+"p": {
+"da": "j",
+"percorso": "a.0.b",
+"nome": "jr"
+}
+},
+{
+"tipo": "RIPETI",
+"p": {
+"volte": "3"
+}
+},
+{
+"tipo": "INTERROMPI",
+"p": {}
+},
+{
+"tipo": "FINE_RIPETI",
+"p": {}
+},
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "testi {v:t} {v:s} {v:jr}"
+}
+}
+],
+"una": true
+},
+{
+"id": "p7",
+"nome": "Persa",
+"attiva": true,
+"quando": [
+{
+"tipo": "CHIAMATA_PERSA",
+"p": {}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "chiamata persa vista"
+}
+}
+]
+},
+{
+"id": "p8",
+"nome": "Gps spento",
+"attiva": true,
+"quando": [
+{
+"tipo": "GPS_OFF",
+"p": {}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "gps spento visto"
+}
+}
+]
+},
+{
 "id": "p5",
 "nome": "Foto e audio",
 "attiva": true,

@@ -33,6 +33,12 @@ final class Flusso {
                     if (--cicli.peek()[1] > 0) i = cicli.peek()[0];
                     else cicli.pop();
                     break;
+                case "CONTINUA":            // salta alla fine del giro, che decide se ripartire
+                    if (!cicli.isEmpty()) i = fine(fai, cicli.peek()[0], "RIPETI", "FINE_RIPETI", null) - 1;
+                    break;
+                case "INTERROMPI":
+                    if (!cicli.isEmpty()) i = fine(fai, cicli.pop()[0], "RIPETI", "FINE_RIPETI", null);
+                    break;
                 case "ESCI": return;
                 default: a.fai(b);
             }

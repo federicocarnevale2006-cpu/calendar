@@ -18,6 +18,7 @@ import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
+import android.location.LocationManager;
 import android.hardware.camera2.CameraManager;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
@@ -99,6 +100,19 @@ public final class Motore extends Service implements Regole.Stato {
                     if (m != modoSuono) { modoSuono = m; arriva(new Regole.Evento("MODO_SUONO", "modo", nomeModo(m))); }
                     break;
                 }
+                case LocationManager.MODE_CHANGED_ACTION:
+                    cambia("GPS", getSystemService(LocationManager.class).isLocationEnabled()); break;
+                case NFC: {
+                    int st = i.getIntExtra("android.nfc.extra.ADAPTER_STATE", 0);
+                    if (st == 3 || st == 1) cambia("NFC", st == 3);
+                    break;
+                }
+                case HOTSPOT: {
+                    int st = i.getIntExtra("wifi_state", 0);
+                    if (st == 13 || st == 11) cambia("HOTSPOT", st == 13);
+                    break;
+                }
+                case USB: cambia("USB", i.getBooleanExtra("connected", false)); break;
                 case Intent.ACTION_USER_PRESENT: arriva(new Regole.Evento("SBLOCCO")); break;
                 case Intent.ACTION_BATTERY_CHANGED: {
                     int livello = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) * 100 / Math.max(1, i.getIntExtra(BatteryManager.EXTRA_SCALE, 100));
@@ -154,6 +168,22 @@ public final class Motore extends Service implements Regole.Stato {
     private int lux = -1, modoAudio;
     private boolean prossimitaAccesa, luceAccesa;
     private Extra extra;
+    private static final String NFC = "android.nfc.action.ADAPTER_STATE_CHANGED", HOTSPOT = "android.net.wifi.WIFI_AP_STATE_CHANGED",
+            USB = "android.hardware.usb.action.USB_STATE";
+    private final java.util.Map<String, Boolean> acceso = new java.util.HashMap<>();
+    private final java.util.Set<android.net.Network> vpn = new java.util.HashSet<>();
+
+    /** Manda «COSA_ON/OFF» solo quando cambia davvero (molti di questi avvisi si ripetono). */
+    private void cambia(String cosa, boolean ora) {
+        Boolean prima = acceso.put(cosa, ora);
+        boolean nuovo = prima == null ? ora && pronto : prima != ora;
+        if (nuovo) arriva(new Regole.Evento(cosa + (ora ? "_ON" : "_OFF")));
+    }
+
+    private final ConnectivityManager.NetworkCallback reteVpn = new ConnectivityManager.NetworkCallback() {
+        @Override public void onAvailable(android.net.Network n) { vpn.add(n); cambia("VPN", true); }
+        @Override public void onLost(android.net.Network n) { vpn.remove(n); if (vpn.isEmpty()) cambia("VPN", false); }
+    };
     private Object ascoltaChiamate;   // AudioManager.OnModeChangedListener, esiste da Android 12
 
     private static boolean inChiamata(int modo) { return modo == AudioManager.MODE_IN_CALL || modo == AudioManager.MODE_IN_COMMUNICATION; }
@@ -165,6 +195,9 @@ public final class Motore extends Service implements Regole.Stato {
         if (modo == AudioManager.MODE_RINGTONE && prima != modo) arriva(new Regole.Evento("CHIAMATA_ARRIVA"));
         else if (inChiamata(modo) && !inChiamata(prima)) arriva(new Regole.Evento("CHIAMATA_INIZIO"));
         else if (!inChiamata(modo) && inChiamata(prima)) arriva(new Regole.Evento("CHIAMATA_FINE"));
+        // squillava ed è tornato tranquillo: nessuno ha risposto
+        if (modo == AudioManager.MODE_NORMAL && prima == AudioManager.MODE_RINGTONE) arriva(new Regole.Evento("CHIAMATA_PERSA"));
+        if (inChiamata(modo) && prima == AudioManager.MODE_NORMAL) arriva(new Regole.Evento("CHIAMATA_USCITA"));
     }
 
     private final SensorEventListener prossimita = new SensorEventListener() {
@@ -276,6 +309,9 @@ public final class Motore extends Service implements Regole.Stato {
         }
         if (cosa.startsWith("schermo:")) return Accesso.vede(cosa.substring(8));
         switch (cosa) {
+            case "adesso": return String.valueOf(System.currentTimeMillis());
+            case "gps": return getSystemService(LocationManager.class).isLocationEnabled() ? "accesa" : "spenta";
+            case "vpn": return vpn.isEmpty() ? "staccata" : "collegata";
             case "posizione": return extra == null ? "" : extra.qui();
             case "wifiNome": return extra == null ? "" : extra.wifi();
             case "calendario": {
@@ -346,7 +382,7 @@ public final class Motore extends Service implements Regole.Stato {
                 Intent.ACTION_HEADSET_PLUG, Intent.ACTION_POWER_CONNECTED, Intent.ACTION_POWER_DISCONNECTED,
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF, Intent.ACTION_USER_PRESENT, Intent.ACTION_BATTERY_CHANGED, PowerManager.ACTION_POWER_SAVE_MODE_CHANGED,
                 Intent.ACTION_AIRPLANE_MODE_CHANGED, NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED,
-                AudioManager.RINGER_MODE_CHANGED_ACTION}) f.addAction(a);
+                AudioManager.RINGER_MODE_CHANGED_ACTION, LocationManager.MODE_CHANGED_ACTION, NFC, HOTSPOT, USB}) f.addAction(a);
         modoSuono = audio.getRingerMode();
         scuro = temaScuro(getResources().getConfiguration());
         registerReceiver(ascolta, f);   // solo messaggi del sistema
@@ -368,6 +404,9 @@ public final class Motore extends Service implements Regole.Stato {
         p.addAction(Intent.ACTION_PACKAGE_REMOVED);
         p.addDataScheme("package");
         registerReceiver(pacchetti, p);
+        getSystemService(ConnectivityManager.class).registerNetworkCallback(new NetworkRequest.Builder()
+                .addTransportType(NetworkCapabilities.TRANSPORT_VPN).removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(), reteVpn, io);
+        acceso.put("GPS", getSystemService(LocationManager.class).isLocationEnabled());
         getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(principale, io);
         getSystemService(CameraManager.class).registerTorchCallback(luce, io);
         if (Build.VERSION.SDK_INT >= 31) {
@@ -396,7 +435,7 @@ public final class Motore extends Service implements Regole.Stato {
             Regole.Evento e = new Regole.Evento(i.getStringExtra("tipo"));
             for (String k : i.getExtras().keySet()) if (k.startsWith("d_")) e.dati.put(k.substring(2), i.getStringExtra(k));
             arriva(e);
-            if ("ORA".equals(e.tipo) || "OGNI".equals(e.tipo) || e.tipo.startsWith("CAL_")) programma(this);
+            if ("ORA".equals(e.tipo) || "OGNI".equals(e.tipo) || e.tipo.startsWith("CAL_") || "ALBA".equals(e.tipo) || "TRAMONTO".equals(e.tipo)) programma(this);
         } else if (i != null && ESEGUI.equals(i.getAction())) {
             Automazione a = App.trova(this, i.getStringExtra("id"), i.getStringExtra("nome"));
             if (a == null) App.nota("Automazione da eseguire non trovata");
@@ -432,7 +471,7 @@ public final class Motore extends Service implements Regole.Stato {
     /** Mette la sveglia per il prossimo scatto di ogni orario. */
     static void programma(Context c) {
         AlarmManager am = c.getSystemService(AlarmManager.class);
-        for (int k = 1; k <= 200; k++) {
+        for (int k = 1; k <= 260; k++) {
             PendingIntent vecchia = PendingIntent.getForegroundService(c, k, new Intent(c, Motore.class).setAction(EVENTO),
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_NO_CREATE);
             if (vecchia != null) { am.cancel(vecchia); vecchia.cancel(); }
@@ -454,6 +493,26 @@ public final class Motore extends Service implements Regole.Stato {
             // ogni giorno si rileggono gli impegni nuovi
             Intent x = new Intent(c, Motore.class).setAction(EVENTO).putExtra("tipo", "CAL_RILEGGI");
             sveglia(am, adesso + 24 * 3600_000L, PendingIntent.getForegroundService(c, 200, x, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        }
+        // alba e tramonto: sveglie 201-260, ricalcolate ogni giorno
+        int sole = 200;
+        for (Automazione a : App.tutte(c)) {
+            if (!a.attiva) continue;
+            for (Blocco b : a.quando) {
+                if (!b.tipo.equals("ALBA") && !b.tipo.equals("TRAMONTO")) continue;
+                double[] z = Regole.zona(b.s("zona"));
+                if (z == null || sole >= 259) continue;
+                long adesso = ora.getTimeInMillis(), oggi = adesso / 86400_000L;
+                for (long g = oggi - 1; g <= oggi + 2; g++) {
+                    long q = Sole.quando(g, z[0], z[1], b.tipo.equals("ALBA"));
+                    if (q < 0) continue;
+                    q += b.n("dopo", 0) * 60_000L;
+                    if (q <= adesso + 60_000L) continue;
+                    Intent x = new Intent(c, Motore.class).setAction(EVENTO).putExtra("tipo", b.tipo).putExtra("d_id", a.id);
+                    sveglia(am, q, PendingIntent.getForegroundService(c, ++sole, x, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+                    break;
+                }
+            }
         }
         int giorno = (ora.get(Calendar.DAY_OF_WEEK) + 5) % 7, minuti = ora.get(Calendar.HOUR_OF_DAY) * 60 + ora.get(Calendar.MINUTE);
         int n = 0;
@@ -508,6 +567,7 @@ public final class Motore extends Service implements Regole.Stato {
         getSystemService(SensorManager.class).unregisterListener(luminosita);
         unregisterReceiver(ascolta);
         unregisterReceiver(pacchetti);
+        getSystemService(ConnectivityManager.class).unregisterNetworkCallback(reteVpn);
         getSystemService(SensorManager.class).unregisterListener(sensore);
         getSystemService(CameraManager.class).unregisterTorchCallback(luce);
         getSystemService(ConnectivityManager.class).unregisterNetworkCallback(principale);

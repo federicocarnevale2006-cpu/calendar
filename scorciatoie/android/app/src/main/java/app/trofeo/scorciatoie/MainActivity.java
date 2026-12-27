@@ -50,6 +50,8 @@ public final class MainActivity extends Activity {
     private final List<String> daUnire = new ArrayList<>();  // chi entra nella stessa scheda al salvataggio
     private Aggiornamento aggiornamento;
     private int nuovaBuild, proposta;
+    private static final int IMMAGINE = 9;
+    private Fatto sceltaImmagine;
     private long ultimoControllo;
 
     @Override protected void onCreate(Bundle b) {
@@ -404,6 +406,13 @@ public final class MainActivity extends Activity {
             r.setOnClickListener(v -> menuBlocco(a, blocchi, genere, posto));
             c.addView(r);
         }
+        if (genere == Catalogo.SE && blocchi.size() > 1) {
+            TextView come = scritta(a.unaBasta ? "Basta che UNA sia vera · tocca per cambiare" : "Devono essere TUTTE vere · tocca per cambiare", 13, tinta, true);
+            come.setGravity(Gravity.CENTER);
+            come.setPadding(dp(12), dp(14), dp(12), dp(14));
+            come.setOnClickListener(v -> { a.unaBasta = !a.unaBasta; modifica(a); });
+            c.addView(come);
+        }
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
         p.topMargin = dp(12);
         pagina.addView(c, p);
@@ -431,6 +440,14 @@ public final class MainActivity extends Activity {
         Catalogo.Tipo t = Catalogo.tipo(genere, b.tipo);
         Foglio f = new Foglio(st, Catalogo.frase(genere, b));
         if (t.campi.length > 0) f.voce("regola", "Modifica", null, false, () -> { f.chiudi(); impostazioni(t, b, 0, () -> modifica(a)); });
+        if (genere == Catalogo.SE || b.tipo.equals("SE")) {
+            String k2 = genere == Catalogo.SE ? "non" : "c_non";
+            f.voce("chiudi", "Al contrario (NON)", null, "1".equals(b.s(k2)), () -> {
+                f.chiudi();
+                if (b.p.remove(k2) == null) b.p.put(k2, "1");
+                modifica(a);
+            });
+        }
         if (genere == Catalogo.FAI && b.tipo.equals("SE")) f.voce("piu", "Aggiungi «Altrimenti»", null, false, () -> {
             f.chiudi();
             blocchi.add(k + 1, new Blocco("ALTRIMENTI"));
@@ -612,6 +629,11 @@ public final class MainActivity extends Activity {
         };
         switch (c.come) {
             case ZONA: posto(c, b.s(c.chiave), avanti); break;
+            case IMMAGINE: {
+                sceltaImmagine = avanti;
+                startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), IMMAGINE);
+                break;
+            }
             case CONDIZIONE:
                 catalogo(Catalogo.SE, x -> {
                     Blocco cond = x.nuovo();
@@ -693,6 +715,7 @@ public final class MainActivity extends Activity {
             case "vpn": return VpnService.prepare(this) == null;
             case "fotocamera": return checkSelfPermission(Manifest.permission.CAMERA) == 0 && Settings.canDrawOverlays(this);
             case "microfono": return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == 0 && Settings.canDrawOverlays(this);
+            case "chiamare": return checkSelfPermission(Manifest.permission.CALL_PHONE) == 0 && Settings.canDrawOverlays(this);
             case "posizione": return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == 0
                     && checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == 0;
             case "calendario": return checkSelfPermission(Manifest.permission.READ_CALENDAR) == 0;
@@ -734,6 +757,10 @@ public final class MainActivity extends Activity {
                     else startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, mio));   // per il riquadro visibile
                     break;
                 }
+                case "chiamare":
+                    if (checkSelfPermission(Manifest.permission.CALL_PHONE) != 0) requestPermissions(new String[]{Manifest.permission.CALL_PHONE}, 1);
+                    else startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, mio));
+                    break;
                 case "calendario": requestPermissions(new String[]{Manifest.permission.READ_CALENDAR}, 1); break;
                 case "sms_ricevi": requestPermissions(new String[]{Manifest.permission.RECEIVE_SMS}, 1); break;
                 case "sms_invia": requestPermissions(new String[]{Manifest.permission.SEND_SMS}, 1); break;
@@ -767,6 +794,7 @@ public final class MainActivity extends Activity {
                 case "posizione": n = new String[]{"Posizione, sempre", "Per i posti e il nome del Wi-Fi. Resta sul telefono"}; break;
                 case "fotocamera": n = new String[]{"Fotocamera e riquadro", "Per le foto. Vedi sempre quando scatta"}; break;
                 case "microfono": n = new String[]{"Microfono e riquadro", "Per registrare. Vedi sempre quando registra"}; break;
+                case "chiamare": n = new String[]{"Chiamare", "Per le chiamate che partono da sole"}; break;
                 case "calendario": n = new String[]{"Calendario", "Per reagire ai tuoi impegni"}; break;
                 case "sms_ricevi": n = new String[]{"Ricevere SMS", "Per reagire agli SMS"}; break;
                 case "sms_invia": n = new String[]{"Inviare SMS", "Per mandare gli SMS delle tue automazioni"}; break;
@@ -841,7 +869,10 @@ public final class MainActivity extends Activity {
     @Override protected void onActivityResult(int che, int esito, Intent dati) {
         if (esito != RESULT_OK || dati == null || dati.getData() == null) return;
         try {
-            if (che == ESPORTA) {
+            if (che == IMMAGINE) {
+                getContentResolver().takePersistableUriPermission(dati.getData(), Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                if (sceltaImmagine != null) sceltaImmagine.con(dati.getData().toString(), null);
+            } else if (che == ESPORTA) {
                 try (OutputStream out = getContentResolver().openOutputStream(dati.getData(), "wt")) {
                     out.write(Automazione.scriviTutte(App.tutte(this)).getBytes(StandardCharsets.UTF_8));
                 }
@@ -851,7 +882,7 @@ public final class MainActivity extends Activity {
                 try (InputStream in = getContentResolver().openInputStream(dati.getData())) { b = App.leggi(in, 1_000_000); }
                 List<Automazione> nuove = Automazione.leggiTutte(new String(b, StandardCharsets.UTF_8));
                 new Foglio(st, "Aggiungere " + nuove.size() + " automazioni?")
-                        .testo("Arrivano spente: controllale e accendile." + (nuove.stream().anyMatch(x -> x.fai.stream().anyMatch(y -> y.tipo.equals("WEB") || y.tipo.equals("SMS_INVIA") || y.tipo.equals("AI_CHIEDI") || y.tipo.equals("FOTO") || y.tipo.equals("REGISTRA") || y.tipo.startsWith("TOCCA") || y.tipo.equals("SCRIVI_CAMPO")))
+                        .testo("Arrivano spente: controllale e accendile." + (nuove.stream().anyMatch(x -> x.fai.stream().anyMatch(y -> y.tipo.equals("WEB") || y.tipo.equals("SMS_INVIA") || y.tipo.equals("WHATSAPP") || y.tipo.equals("CHIAMA_SUBITO") || y.tipo.equals("AI_CHIEDI") || y.tipo.equals("FOTO") || y.tipo.equals("REGISTRA") || y.tipo.startsWith("TOCCA") || y.tipo.equals("SCRIVI_CAMPO")))
                                 ? "\n\nAttenzione: alcune mandano dati o SMS, toccano lo schermo, scattano o registrano da sole. Controllale bene prima di accenderle." : ""))
                         .pulsante("Aggiungi", true, 0, () -> {
                             for (Automazione a : nuove) { a.id = ""; a.attiva = false; App.salva(this, a); }

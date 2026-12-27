@@ -12,7 +12,7 @@ final class Catalogo {
     static final int QUANDO = 0, SE = 1, FAI = 2;
 
     /** Come si sceglie un valore. */
-    enum Come { SCELTA, NUMERO, TESTO, ORA, GIORNI, BLUETOOTH, APP, APP_O_TUTTE, AUTOMAZIONE, VARIABILE, CONDIZIONE, ZONA }
+    enum Come { SCELTA, NUMERO, TESTO, ORA, GIORNI, BLUETOOTH, APP, APP_O_TUTTE, AUTOMAZIONE, VARIABILE, CONDIZIONE, ZONA, IMMAGINE }
 
     static final class Campo {
         final String chiave, nome, iniziale; final Come come; final String[] scelte; final int min, max;
@@ -239,6 +239,50 @@ final class Catalogo {
         f("AI_CHIEDI", "Variabili", "✨", "Chiedi all'AI (manda dati fuori)", "", scelta("servizio", "A chi", "Claude", "Gemini"), testo("testo", "Domanda (puoi usare {testo} e {v:nome})", ""), var);
         f("FOTO", "Camera/Cartella", "📸", "Scatta una foto", "fotocamera", scelta("lato", "Fotocamera", "dietro", "davanti"));
         f("REGISTRA", "Camera/Cartella", "🎙️", "Registra l'audio", "microfono", numero("secondi", "Per quanti secondi", 30, 1, 600));
+
+        q("CHIAMATA_PERSA", "Chiamata/SMS", "📵", "Chiamata persa o rifiutata", "");
+        q("CHIAMATA_USCITA", "Chiamata/SMS", "📲", "Chiami qualcuno", "");
+        q("GPS_ON", "Località", "📡", "Localizzazione accesa", "");
+        q("GPS_OFF", "Località", "📡", "Localizzazione spenta", "");
+        q("VPN_ON", "Connettività", "🛡️", "Una VPN si collega", "");
+        q("VPN_OFF", "Connettività", "🛡️", "La VPN si stacca", "");
+        q("HOTSPOT_ON", "Connettività", "📶", "Hotspot acceso", "");
+        q("HOTSPOT_OFF", "Connettività", "📶", "Hotspot spento", "");
+        q("NFC_ON", "Connettività", "💳", "NFC acceso", "");
+        q("NFC_OFF", "Connettività", "💳", "NFC spento", "");
+        q("USB_ON", "Connettività", "🔌", "Cavo USB collegato a un computer", "");
+        q("USB_OFF", "Connettività", "🔌", "Cavo USB del computer staccato", "");
+        q("TASTO_VOLUME", "Input utente", "🔊", "Premi un tasto del volume (a schermo acceso)", "accessibilita", scelta("quale", "Quale tasto", "su", "giù"), scelta("volte", "Quante volte di fila", "2", "3", "1"));
+        Campo dove = di("zona", "Quale posto (per calcolare il sole)", Come.ZONA, "");
+        q("ALBA", "Data/Orario", "🌅", "Sorge il sole", "", dove, numero("dopo", "Minuti dopo (negativo = prima)", 0, -180, 180));
+        q("TRAMONTO", "Data/Orario", "🌇", "Tramonta il sole", "", dove, numero("dopo", "Minuti dopo (negativo = prima)", 0, -180, 180));
+
+        s("S_SOLE", "Data/Orario", "🌅", "Fuori è", "", scelta("stato", "È", "giorno", "notte"), dove);
+        s("S_GPS", "Località", "📡", "Localizzazione", "", scelta("stato", "Deve essere", "accesa", "spenta"));
+        s("S_VPN_ATTIVA", "Connettività", "🛡️", "VPN", "", scelta("stato", "Deve essere", "collegata", "staccata"));
+
+        Campo var2 = di("nome", "In quale variabile", Come.VARIABILE, "");
+        f("CONTINUA", "Condizioni/Loop", "⏭️", "Passa al giro dopo", "");
+        f("INTERROMPI", "Condizioni/Loop", "⏹️", "Interrompi il ripeti", "");
+        f("TESTO_MODIFICA", "Variabili", "✂️", "Lavora su un testo", "", scelta("cosa", "Cosa fare", "MAIUSCOLO", "minuscolo", "togli gli spazi in più", "solo i numeri", "conta le lettere", "sostituisci", "quello che viene dopo", "quello che viene prima"),
+                testo("testo", "Testo di partenza (anche {testo} o {v:nome})", "{testo}"), testo("con", "Cercando (se serve)", ""), testo("al", "Sostituire con (se serve)", ""), var2);
+        f("ELENCO", "Variabili", "📋", "Lavora su un elenco", "", scelta("cosa", "Cosa fare", "aggiungi", "togli", "prendi il numero", "conta", "uno a caso"),
+                di("da", "Variabile con l'elenco (voci separate da ;)", Come.VARIABILE, ""), testo("valore", "Voce o posizione (se serve)", ""), var2);
+        f("VAR_CALCOLA", "Variabili", "🧮", "Fai un calcolo", "", testo("a", "Primo numero", "{v:nome}"), scelta("op", "Operazione", "più", "meno", "per", "diviso"), testo("b", "Secondo numero", "1"), var2);
+        f("CASUALE", "Variabili", "🎲", "Numero a caso", "", numero("min", "Da", 1, -100000, 100000), numero("max", "A", 6, -100000, 100000), var2);
+        f("VAR_TOGLI", "Variabili", "🗑️", "Elimina una variabile", "", var2);
+        f("JSON_LEGGI", "Interazioni web", "🧩", "Prendi un valore da un JSON", "", di("da", "Variabile con il JSON", Come.VARIABILE, ""), testo("percorso", "Percorso (es. dati.0.nome)", ""), var2);
+        f("FINESTRA", "Notifiche", "🗨️", "Mostra una finestra con Ok", "sopra", testo("testo", "Testo", "Ciao"));
+        f("TESTO_FLUTTUANTE", "Schermo", "💬", "Testo sopra lo schermo", "sopra", testo("testo", "Testo", "Ciao"), numero("secondi", "Per quanti secondi", 10, 1, 600));
+        f("IMPRONTA", "Azioni del dispositivo", "👆", "Chiedi l'impronta (se annulli si ferma)", "sopra", testo("testo", "Cosa scrivere", "Confermi?"));
+        f("A_VOCE", "Variabili", "🎤", "Chiedimi a voce (usa il riconoscimento del telefono)", "sopra", var2);
+        f("WHATSAPP", "Messaggistica", "💬", "Messaggio WhatsApp", "sopra", testo("numero", "Numero", ""), testo("testo", "Testo", ""), scelta("invio", "Invio", "premo Invia io", "invia da solo"));
+        f("EMAIL_PRONTA", "Messaggistica", "📧", "Prepara un'email (invii tu)", "sopra", testo("a", "A chi", ""), testo("oggetto", "Oggetto", ""), testo("testo", "Testo", ""));
+        f("CHIAMA_SUBITO", "Telefono", "📞", "Chiama un numero (parte da solo)", "chiamare", testo("numero", "Numero", ""));
+        f("REGISTRO_CHIAMATE", "Telefono", "🧾", "Apri il registro chiamate", "sopra");
+        f("POPUP_VOLUME", "Volume", "🎚️", "Mostra il pannello del volume", "");
+        f("TIENI_ACCESO", "Schermo", "💡", "Tieni lo schermo acceso", "", scelta("stato", "Tienilo", "acceso", "normale"), numero("minuti", "Al massimo per minuti", 30, 1, 240));
+        f("SFONDO", "Impostazioni del dispositivo", "🖼️", "Cambia sfondo", "", di("foto", "Immagine", Come.IMMAGINE, ""), scelta("dove", "Dove", "home e blocco", "solo home", "solo blocco"));
     }
 
     static Tipo tipo(int genere, String id) {
@@ -267,6 +311,10 @@ final class Catalogo {
 
     /** La frase che descrive un blocco, es. «Imposta il volume: musica, 100%». */
     static String frase(int genere, Blocco b) {
+        return ("1".equals(b.s("non")) ? "NON · " : "") + fraseDritta(genere, b);
+    }
+
+    private static String fraseDritta(int genere, Blocco b) {
         Tipo t = tipo(genere, b.tipo);
         if (t == null) return b.tipo;
         StringBuilder d = new StringBuilder();
@@ -277,6 +325,7 @@ final class Catalogo {
                 v = tipo(SE, x.tipo) == null ? "scegli la condizione" : frase(SE, x);
             }
             else if (c.come == Come.ZONA) v = v.isEmpty() ? "scegli il posto" : "il posto scelto";
+            else if (c.come == Come.IMMAGINE) v = v.isEmpty() ? "scegli l'immagine" : "immagine scelta";
             else if (c.chiave.equals("raggio")) v = v + " m";
             else if (c.come == Come.VARIABILE) v = v.isEmpty() ? (b.tipo.equals("WEB") ? "" : "scegli la variabile") : v;
             else if (c.come == Come.BLUETOOTH) v = v.isEmpty() ? "qualsiasi" : b.s(c.chiave + "_nome");

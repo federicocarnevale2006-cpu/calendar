@@ -55,10 +55,12 @@ final class Extra {
         sms(usa("SMS_ARRIVA"));
         calendario(usa("CAL_INIZIO", "CAL_FINE"));
         pulsanti();
+        Accesso.ascoltaVolume(usa("TASTO_VOLUME"));
     }
 
     void ferma() {
         posizione(false); wifi(false); sms(false); calendario(false);
+        Accesso.ascoltaVolume(false);
         for (View v : mostrati.values()) c.getSystemService(WindowManager.class).removeView(v);
         mostrati.clear();
     }

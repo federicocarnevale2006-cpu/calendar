@@ -61,6 +61,10 @@ final class Regole {
                 return b.s("contiene").isEmpty() || e.s("titolo").toLowerCase().contains(b.s("contiene").toLowerCase());
             case "FLUTTUANTE":
                 return a.id.equals(e.s("id"));
+            case "TASTO_VOLUME":
+                return b.s("quale").equals(e.s("quale")) && b.s("volte").equals(e.s("volte"));
+            case "ALBA": case "TRAMONTO":
+                return a.id.equals(e.s("id"));
             case "VAR_CAMBIATA":
                 return !b.s("nome").isEmpty() && b.s("nome").equals(e.s("nome"));
             case "WIDGET":
@@ -91,7 +95,17 @@ final class Regole {
     }
 
     /** Una condizione che non si capisce vale «no»: meglio non fare niente. */
-    static boolean vale(Blocco b, Stato s) {
+    /** Tutte vere, oppure almeno una se l'automazione lo chiede. Senza condizioni: sempre. */
+    static boolean condizioni(Automazione a, Stato s) {
+        if (a.se.isEmpty()) return true;
+        for (Blocco b : a.se) if (vale(b, s) == a.unaBasta) return a.unaBasta;
+        return !a.unaBasta;
+    }
+
+    /** Con «non» la condizione vale al contrario. */
+    static boolean vale(Blocco b, Stato s) { return "1".equals(b.s("non")) != valeDritta(b, s); }
+
+    private static boolean valeDritta(Blocco b, Stato s) {
         switch (b.tipo) {
             case "S_ORE": {
                 int da = minutiDi(b.s("da")), a = minutiDi(b.s("a")), ora = s.minuti();
@@ -129,6 +143,14 @@ final class Regole {
             case "S_TEMA": return uguale(s, "tema", b.s("stato"));
             case "S_VERSO": return uguale(s, "verso", b.s("stato"));
             case "S_VAR": return confronta(s.info("var:" + b.s("nome")), b.s("confronto"), b.s("valore"));
+            case "S_SOLE": {
+                double[] z = zona(b.s("zona"));
+                String ora = s.info("adesso");
+                if (z == null || ora.isEmpty()) return false;
+                return Sole.giorno(Long.parseLong(ora), z[0], z[1]) == "giorno".equals(b.s("stato"));
+            }
+            case "S_GPS": return uguale(s, "gps", b.s("stato"));
+            case "S_VPN_ATTIVA": return uguale(s, "vpn", b.s("stato"));
             case "S_ZONA": {
                 String[] qui = s.info("posizione").split(",");
                 if (qui.length != 2) return false;
@@ -304,7 +326,7 @@ final class Regole {
             boolean si = false;
             for (Blocco b : a.quando) if (scatta(a, b, e)) { si = true; break; }
             if (!si) continue;
-            for (Blocco b : a.se) if (!vale(b, s)) { si = false; break; }
+            si = condizioni(a, s);
             if (si) esito.add(a);
         }
         return esito;

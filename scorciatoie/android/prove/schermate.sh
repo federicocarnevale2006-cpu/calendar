@@ -37,6 +37,19 @@ adb shell settings put secure accessibility_enabled 1
 adb shell appops set $P SYSTEM_ALERT_WINDOW allow
 adb shell am start -W -n $P/.MainActivity; foto 1-casa
 
+# prova vera 6: testi, elenchi, calcoli, JSON, interrompi, «una basta» e «non»
+tocca "Prova testi"; sleep 1
+adb shell input swipe 500 1900 500 300 300; sleep 1; adb shell input swipe 500 1900 500 300 300; sleep 2
+tocca "Prova adesso"; sleep 3; indietro; sleep 1
+# prova vera 7: chiamata persa (finta) e localizzazione spenta
+adb emu gsm call 3330000000 >/dev/null; sleep 5; adb emu gsm cancel 3330000000 >/dev/null; sleep 5
+adb shell cmd location set-location-enabled false; sleep 4; adb shell cmd location set-location-enabled true; sleep 2
+tocca "Diario"; sleep 2; foto 11-nuove
+vedo "testi CIAO 5 json"
+vedo "gps spento visto"
+vedo "chiamata persa vista"
+tocca "Casa"; sleep 1
+
 # prova vera 5: foto e registrazione con il riquadro visibile; l'AI senza chiave non manda niente
 adb shell pm grant $P android.permission.CAMERA
 adb shell pm grant $P android.permission.RECORD_AUDIO

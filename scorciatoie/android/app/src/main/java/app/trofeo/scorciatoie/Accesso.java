@@ -55,6 +55,62 @@ public final class Accesso extends AccessibilityService {
         return a == null ? "" : a.trova(testo) != null ? "sì" : "no";
     }
 
+    /** Preme «Invia» solo se davanti c'è WhatsApp, e solo il pulsante che si chiama esattamente così. */
+    static void inviaWhatsapp() throws Exception {
+        Accesso a = attivo();
+        for (int prova = 0; prova < 10; prova++) {
+            Thread.sleep(500);
+            AccessibilityNodeInfo radice = a.getRootInActiveWindow();
+            if (radice == null || !"com.whatsapp".contentEquals(String.valueOf(radice.getPackageName()))) continue;
+            for (AccessibilityNodeInfo n : radice.findAccessibilityNodeInfosByText("Invia"))
+                if (n.isVisibleToUser() && n.getContentDescription() != null && "Invia".equalsIgnoreCase(n.getContentDescription().toString())
+                        && n.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return;
+        }
+        throw new Exception("non trovo il pulsante Invia di WhatsApp: premilo tu");
+    }
+
+    // ---- tasti del volume ----
+
+    private static volatile boolean vuoleVolume;
+    private int premute;
+    private String quale = "";
+    private final android.os.Handler dopo = new android.os.Handler(android.os.Looper.getMainLooper());
+
+    /** I tasti si ascoltano solo se un'automazione accesa li usa. */
+    static void ascoltaVolume(boolean si) {
+        vuoleVolume = si;
+        Accesso a = vivo;
+        if (a != null) a.applica();
+    }
+
+    private void applica() {
+        android.accessibilityservice.AccessibilityServiceInfo i = getServiceInfo();
+        if (i == null) return;
+        int f = android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
+        i.flags = vuoleVolume ? i.flags | f : i.flags & ~f;
+        setServiceInfo(i);
+    }
+
+    private final Runnable conta = () -> {
+        Motore.manda(this, new Regole.Evento("TASTO_VOLUME", "quale", quale, "volte", String.valueOf(premute)));
+        premute = 0;
+    };
+
+    /** Guarda solo i due tasti del volume e non li blocca: il volume cambia come sempre. */
+    @Override protected boolean onKeyEvent(android.view.KeyEvent k) {
+        int c = k.getKeyCode();
+        if (!vuoleVolume || (c != android.view.KeyEvent.KEYCODE_VOLUME_UP && c != android.view.KeyEvent.KEYCODE_VOLUME_DOWN)) return false;
+        if (k.getAction() == android.view.KeyEvent.ACTION_DOWN && k.getRepeatCount() == 0) {
+            String q = c == android.view.KeyEvent.KEYCODE_VOLUME_UP ? "su" : "giù";
+            dopo.removeCallbacks(conta);
+            if (!q.equals(quale)) premute = 0;
+            quale = q;
+            premute++;
+            dopo.postDelayed(conta, 600);
+        }
+        return false;
+    }
+
     static void toccaTesto(String testo) throws Exception {
         Accesso a = attivo();
         AccessibilityNodeInfo n = a.trova(testo);
@@ -117,7 +173,8 @@ public final class Accesso extends AccessibilityService {
             throw new Exception("il telefono rifiuta il tocco");
     }
 
-    @Override protected void onServiceConnected() { vivo = this; }
+    @Override protected void onServiceConnected() {
+        getMainExecutor().execute(this::applica); vivo = this; }
     @Override public void onDestroy() { vivo = null; super.onDestroy(); }
     @Override public void onInterrupt() { }
 

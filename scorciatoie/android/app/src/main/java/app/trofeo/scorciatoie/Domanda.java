@@ -25,13 +25,13 @@ public final class Domanda extends Activity {
      * Mostra la domanda e aspetta (al massimo 2 minuti). scelte: null = scrivi un testo.
      * Restituisce null se annulli, chiudi o non rispondi.
      */
-    static String chiedi(Context c, String testo, String[] scelte) throws InterruptedException {
+    static String chiedi(Context c, String testo, String[] scelte, String modo) throws InterruptedException {
         String chiave = UUID.randomUUID().toString();
         Attesa a = new Attesa();
         aperte.put(chiave, a);
         try {
             c.startActivity(new Intent(c, Domanda.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
-                    .putExtra("chiave", chiave).putExtra("testo", testo).putExtra("scelte", scelte));
+                    .putExtra("chiave", chiave).putExtra("testo", testo).putExtra("scelte", scelte).putExtra("modo", modo));
             String r = a.risposta.poll(2, TimeUnit.MINUTES);
             return r == null || r.equals(NIENTE) ? null : r;
         } finally { aperte.remove(chiave); }
@@ -41,6 +41,9 @@ public final class Domanda extends Activity {
         super.onCreate(b);
         attesa = aperte.get(String.valueOf(getIntent().getStringExtra("chiave")));
         if (attesa == null) { finish(); return; }
+        String modo = String.valueOf(getIntent().getStringExtra("modo"));
+        if (modo.equals("impronta")) { impronta(); return; }
+        if (modo.equals("voce")) { if (b == null) voce(); return; }
         Stile s = new Stile(this);
         String testo = getIntent().getStringExtra("testo");
         String[] scelte = getIntent().getStringArrayExtra("scelte");
@@ -50,6 +53,32 @@ public final class Domanda extends Activity {
             f.aggiungi(e).pulsante("Ok", true, 0, () -> rispondi(e.getText().toString()));
         } else for (String x : scelte) f.voce(null, x, null, false, () -> { rispondi(x); f.chiudi(); });
         f.pulsante("Annulla", false, Stile.TESTO, null).mostra();
+    }
+
+    private void impronta() {
+        String t = getIntent().getStringExtra("testo");
+        new android.hardware.biometrics.BiometricPrompt.Builder(this)
+                .setTitle(t == null || t.isEmpty() ? "Confermi?" : t)
+                .setNegativeButton("Annulla", getMainExecutor(), (d, w) -> rispondi(NIENTE))
+                .build().authenticate(new android.os.CancellationSignal(), getMainExecutor(),
+                        new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                            @Override public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult r) { rispondi("sì"); }
+                            @Override public void onAuthenticationError(int e, CharSequence m) { rispondi(NIENTE); }
+                        });
+    }
+
+    private void voce() {
+        try {
+            startActivityForResult(new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "it-IT")
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE, true), 1);
+        } catch (android.content.ActivityNotFoundException x) { rispondi(NIENTE); }
+    }
+
+    @Override protected void onActivityResult(int che, int esito, Intent dati) {
+        java.util.ArrayList<String> l = dati == null ? null : dati.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
+        rispondi(esito == RESULT_OK && l != null && !l.isEmpty() ? l.get(0) : NIENTE);
     }
 
     private void rispondi(String r) {

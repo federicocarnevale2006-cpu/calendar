@@ -1,3 +1,3 @@
 <resources>
-    <string name="accesso">Serve alle tue automazioni per sapere quale app hai davanti, premere i tasti di sistema e, solo quando una tua automazione lo chiede, cercare, toccare o scrivere qualcosa sullo schermo. Non salva e non manda niente. I campi password non vengono toccati.</string>
+    <string name="accesso">Serve alle tue automazioni per sapere quale app hai davanti, premere i tasti di sistema e, solo quando una tua automazione lo chiede, cercare, toccare o scrivere qualcosa sullo schermo. Non salva e non manda niente. I campi password non vengono toccati. Dei tasti guarda solo quelli del volume, e solo se una tua automazione li usa.</string>
 </resources>
