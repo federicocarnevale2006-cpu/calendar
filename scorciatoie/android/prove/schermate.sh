@@ -231,7 +231,7 @@ PY
   adb shell input tap $xy; sleep 2
 }
 if tocca_con "Prova cartella" && tocca_con "File nuovo" && tocca_con "Modifica" && { foto 21-selettore; tocca_con "Documents" || { tocca_con "Show roots" && tocca_con "Android SDK" && tocca_con "Documents"; }; } \
-   && { tocca_con "prova" || true; } && tocca_con "Use this folder" && tocca_con "Allow"; then
+   && { tocca_con "prova" || true; } && tocca_con "Use this folder" && tocca "ALLOW"; then
   sleep 2; foto 22-cartella
   tocca_con "Salva" || true
   sleep 45; adb shell "echo ciao > /sdcard/Documents/prova/nuovo.txt"; sleep 100
