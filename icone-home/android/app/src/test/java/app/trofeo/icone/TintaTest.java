@@ -51,4 +51,11 @@ public class TintaTest {
         assertEquals(FONDO, px[0]);
         assertEquals(TINTA, px[3]);
     }
+
+    @Test public void dueToniAllargaIlContrasto() {
+        int[] px = {0xFF404040, 0xFF404040, 0xFF909090};
+        Tinta.dueToni(px, FONDO, TINTA);
+        assertEquals(FONDO, px[0]);
+        assertEquals(TINTA, px[2]);
+    }
 }

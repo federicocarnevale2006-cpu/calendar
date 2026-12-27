@@ -46,7 +46,7 @@ final class Disegno {
             strato(new Canvas(fg), a.getForeground(), lato);
             int[] px = pixel(fg);
             float quanto = Tinta.copertura(px);
-            if (quanto > 0.02f && quanto < 0.85f) {
+            if (quanto > 0.06f && quanto < 0.85f) {
                 Tinta.simbolo(px, colore.tinta);
                 stendi(tela, px, lato);
                 return esito;

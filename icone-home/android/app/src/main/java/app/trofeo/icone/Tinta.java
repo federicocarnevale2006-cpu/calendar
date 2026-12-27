@@ -57,12 +57,21 @@ final class Tinta {
      */
     static void dueToni(int[] px, int fondo, int tinta) {
         boolean chiara = media(px) > 0.55f;
+        // si allarga il contrasto: anche un disegno tono su tono deve leggersi
+        float min = 1, max = 0;
+        for (int c : px) {
+            if (c >>> 24 < 128) continue;
+            float l = luce(c);
+            min = Math.min(min, l);
+            max = Math.max(max, l);
+        }
+        float campo = Math.max(0.25f, max - min);
         for (int i = 0; i < px.length; i++) {
             int a = px[i] >>> 24;
             if (a == 0) continue;
             float l = luce(px[i]);
-            if (chiara) l = 1 - l;
-            px[i] = (a << 24) | (mescola(fondo, tinta, (l - 0.08f) / 0.8f) & 0x00FFFFFF);
+            float q = chiara ? (max - l) / campo : (l - min) / campo;
+            px[i] = (a << 24) | (mescola(fondo, tinta, q) & 0x00FFFFFF);
         }
     }
 }
