@@ -341,7 +341,7 @@ final class Catalogo {
         f("VIVAVOCE", "Telefono", "📢", "Premi Vivavoce (durante una chiamata)", "accessibilita");
         f("MICROFONO", "Telefono", "🔇", "Microfono in silenzio", "", scelta("stato", "Cosa fare", "muto", "attivo", "inverti"));
         f("JAVASCRIPT", "Variabili", "🧠", "Esegui un JavaScript", "", testo("codice", "Codice (usa testo e v.nome, chiudi con return)", "return testo.length"), v4);
-        f("INTENT_INVIA", "Specifiche di Scorciatoie", "📡", "Invia un comando a un'altra app", "sopra", scelta("tipo", "Come", "messaggio", "apri schermata"), testo("azione", "Azione", ""), testo("app", "Pacchetto dell'app", ""), testo("dati", "Indirizzo (facoltativo)", ""), testo("extra", "Extra chiave=valore separati da ;", ""));
+        f("INTENT_INVIA", "Applicazioni", "📡", "Invia un comando a un'altra app", "sopra", scelta("tipo", "Come", "messaggio", "apri schermata"), testo("azione", "Azione", ""), testo("app", "Pacchetto dell'app", ""), testo("dati", "Indirizzo (facoltativo)", ""), testo("extra", "Extra chiave=valore separati da ;", ""));
         f("SCEGLI_MACRO", "Lista Macro", "🎛️", "Pannello: scegli quale automazione eseguire", "sopra", testo("titolo", "Titolo", "Cosa faccio?"), testo("nomi", "Nomi delle automazioni separati da ;", ""));
     }
 
