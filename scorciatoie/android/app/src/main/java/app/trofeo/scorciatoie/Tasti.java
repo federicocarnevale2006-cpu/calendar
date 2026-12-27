@@ -2,6 +2,9 @@ package app.trofeo.scorciatoie;
 
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
+import android.os.Handler;
+import android.os.Looper;
 import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
 
@@ -51,6 +54,11 @@ public abstract class Tasti extends TileService {
         boolean on = !acceso();
         getSharedPreferences("tasti", MODE_PRIVATE).edit().putBoolean(num(), on).apply();
         disegna(on);
+        boolean vpn = diDns();
+        // spegnere deve funzionare sempre, anche se le automazioni del tasto sono state disattivate
+        if (vpn && !on) startService(new Intent(this, DnsVpn.class).setAction(DnsVpn.SPEGNI));
+        // dopo un attimo il riquadro mostra lo stato vero, qualunque cosa sia successa
+        if (vpn) new Handler(Looper.getMainLooper()).postDelayed(() -> disegna(DnsVpn.acceso()), 1500);
         Motore.manda(this, new Regole.Evento(on ? "TASTO_ON" : "TASTO_OFF", "num", num()));
     }
 }

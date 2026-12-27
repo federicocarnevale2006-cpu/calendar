@@ -154,7 +154,7 @@ public final class MainActivity extends Activity {
             Toast.makeText(this, m.cose.size() == 1 ? "Aggiunta" : "Aggiunte " + m.cose.size(), Toast.LENGTH_SHORT).show();
             casa();
             if (m.nome.equals("Cuffie Bluetooth")) spiega("Ora scegli le cuffie e l'app", "Apri «Cuffie collegate»: tocca il blocco blu per scegliere le tue cuffie e l'ultimo blocco verde per l'app da aprire. Fai lo stesso con «Cuffie scollegate».");
-            if (m.nome.equals("Tasto DNS")) spiega("Ancora due passi", "1. In «Permessi» accetta la VPN locale.\n2. Trascina il riquadro «Tasto 1» accanto al Wi-Fi (matita nelle impostazioni rapide).\n\nIl «DNS privato» del telefono lascialo su Automatico. Puoi cambiare l'indirizzo del DNS dentro le due automazioni.");
+            if (m.nome.equals("Tasto VPN")) spiega("Ancora due passi", "1. In «Permessi» accetta la VPN locale.\n2. Trascina il riquadro «Tasto 1» accanto al Wi-Fi (matita nelle impostazioni rapide).\n\nIl «DNS privato» del telefono lascialo su Automatico. Puoi cambiare l'indirizzo del DNS dentro le due automazioni.");
         });
     }
 
@@ -399,7 +399,7 @@ public final class MainActivity extends Activity {
                 case "sopra": n = new String[]{"Mostra sopra le altre app", "Per aprire app e siti da solo"}; break;
                 case "dnd": n = new String[]{"Non disturbare", "Per silenzioso e non disturbare"}; break;
                 case "scrivi": n = new String[]{"Modifica impostazioni", "Per luminosità e spegnimento schermo"}; break;
-                case "vpn": n = new String[]{"VPN locale", "Per il tasto DNS. Non esce dal telefono"}; break;
+                case "vpn": n = new String[]{"VPN locale", "Per il tasto VPN. Passano da qui solo le richieste DNS, cifrate"}; break;
                 default: n = new String[]{"Accesso alle notifiche", "Per reagire alle notifiche. Il testo non viene salvato"};
             }
             boolean ok = ha(p);

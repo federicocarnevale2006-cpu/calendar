@@ -130,7 +130,7 @@ final class Catalogo {
         f("MUSICA", "Musica", "🎵", "Comanda la musica", "", scelta("comando", "Cosa fare", "pausa", "riprendi", "play/pausa", "avanti", "indietro", "non riprendere più"));
         f("APRI_APP", "Apri", "📦", "Apri un'app", "sopra", di("app", "Quale app", Come.APP, ""));
         f("APRI_SITO", "Apri", "🌐", "Apri un sito", "sopra", testo("url", "Indirizzo (https://…)", "https://"));
-        f("DNS", "Rete", "🛡️", "DNS senza pubblicità", "vpn", scelta("stato", "Cosa fare", "accendi", "spegni", "inverti"), testo("server", "Indirizzo del DNS", "dns.adguard-dns.com"));
+        f("DNS", "Rete", "🛡️", "VPN senza pubblicità", "vpn", scelta("stato", "Cosa fare", "accendi", "spegni", "inverti"), testo("server", "Indirizzo del DNS", "dns.adguard-dns.com"));
         f("NOTIFICA_MIA", "Avvisi", "🔔", "Mostra una notifica", "", testo("titolo", "Titolo", "Scorciatoie"), testo("testo", "Testo", ""));
         f("MESSAGGIO", "Avvisi", "💬", "Messaggio veloce a schermo", "", testo("testo", "Testo", ""));
         f("PARLA", "Avvisi", "🗣️", "Leggi ad alta voce", "", testo("testo", "Testo", ""));

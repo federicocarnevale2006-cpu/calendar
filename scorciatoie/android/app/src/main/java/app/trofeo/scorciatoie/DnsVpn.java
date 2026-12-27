@@ -45,23 +45,23 @@ public final class DnsVpn extends VpnService {
         PendingIntent apri = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent basta = PendingIntent.getService(this, 1, new Intent(this, DnsVpn.class).setAction(SPEGNI), PendingIntent.FLAG_IMMUTABLE);
         Notification n = new Notification.Builder(this, App.CANALE_MOTORE).setSmallIcon(R.drawable.ic_tasto)
-                .setContentTitle("DNS acceso: " + s).setContentIntent(apri).setOngoing(true)
+                .setContentTitle("VPN accesa: " + s).setContentIntent(apri).setOngoing(true)
                 .addAction(new Notification.Action.Builder(null, "Spegni", basta).build()).build();
         if (Build.VERSION.SDK_INT >= 34) startForeground(2, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED);
         else startForeground(2, n);
-        if (!Dns.nomeValido(s) || prepare(this) != null) { App.nota("DNS: manca il permesso o indirizzo non valido"); spegni(); return START_NOT_STICKY; }
+        if (!Dns.nomeValido(s) || prepare(this) != null) { App.nota("VPN: manca il permesso o indirizzo non valido"); spegni(); return START_NOT_STICKY; }
         chiudi();
         server = s;
         try {
             // l'app e' fuori dalla VPN: il suo traffico (e questa ricerca) usa la rete normale
-            tunnel = new Builder().setSession("Scorciatoie DNS").setMtu(4096).setBlocking(true)
+            tunnel = new Builder().setSession("Scorciatoie VPN").setMtu(4096).setBlocking(true)
                     .addAddress(IO_STESSO, 32).addDnsServer(FINTO_DNS).addRoute(FINTO_DNS, 32)
                     .addDisallowedApplication(getPackageName()).setMetered(false).establish();
             if (tunnel == null) throw new IllegalStateException("VPN non concessa");
-        } catch (Exception e) { App.nota("DNS non avviato: " + e.getMessage()); spegni(); return START_NOT_STICKY; }
+        } catch (Exception e) { App.nota("VPN non avviata: " + e.getMessage()); spegni(); return START_NOT_STICKY; }
         coda = new ThreadPoolExecutor(4, 4, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(128), new ThreadPoolExecutor.DiscardOldestPolicy());
         attivo = true;
-        App.nota("DNS acceso (" + s + ")");
+        App.nota("VPN accesa (" + s + ")");
         Tasti.aggiorna(this);
         new Thread(this::leggi, "dns").start();
         return START_NOT_STICKY;
@@ -86,7 +86,7 @@ public final class DnsVpn extends VpnService {
                     try { synchronized (out) { out.write(p); } } catch (Exception ignorato) { }
                 });
             }
-        } catch (Exception e) { if (tunnel == mio) App.nota("DNS interrotto"); }
+        } catch (Exception e) { if (tunnel == mio) App.nota("VPN interrotta"); }
     }
 
     private byte[] chiedi(byte[] domanda) {
@@ -143,7 +143,7 @@ public final class DnsVpn extends VpnService {
 
     private void spegni() {
         chiudi();
-        if (attivo) App.nota("DNS spento");
+        if (attivo) App.nota("VPN spenta");
         attivo = false;
         Tasti.aggiorna(this);
         stopForeground(true);

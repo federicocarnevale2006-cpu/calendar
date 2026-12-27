@@ -37,9 +37,9 @@ final class Modelli {
         m.cose.add(a("Play mentre è muto: alza", b(k("MUSICA_ON")), b(k("S_VOLUME", "stato", "a zero")),
                 b(k("MUSICA", "comando", "non riprendere più"), k("VOLUME_PASSO", "canale", "musica", "verso", "su"))));
         l.add(m);
-        m = new Modello("🛡️", "Tasto DNS", "Un tasto accanto al Wi-Fi che toglie la pubblicità.");
-        m.cose.add(a("DNS acceso", b(k("TASTO_ON", "num", "1", "nome", "DNS")), b(), b(k("DNS", "stato", "accendi", "server", "dns.adguard-dns.com"))));
-        m.cose.add(a("DNS spento", b(k("TASTO_OFF", "num", "1")), b(), b(k("DNS", "stato", "spegni", "server", "dns.adguard-dns.com"))));
+        m = new Modello("🛡️", "Tasto VPN", "Un tasto accanto al Wi-Fi che toglie la pubblicità.");
+        m.cose.add(a("VPN accesa", b(k("TASTO_ON", "num", "1", "nome", "VPN")), b(), b(k("DNS", "stato", "accendi", "server", "dns.adguard-dns.com"))));
+        m.cose.add(a("VPN spenta", b(k("TASTO_OFF", "num", "1")), b(), b(k("DNS", "stato", "spegni", "server", "dns.adguard-dns.com"))));
         l.add(m);
         m = new Modello("🔕", "Silenzioso al lavoro", "Lun–ven: silenzioso alle 9, di nuovo suono alle 13.");
         m.cose.add(a("Silenzioso alle 9", b(k("ORA", "ora", "09:00", "giorni", "1111100")), b(), b(k("SUONERIA", "modo", "silenzioso"))));

@@ -130,6 +130,14 @@ public class RegoleTest {
         assertEquals("DRITTO", m.leggi(0, 0, 9.8f, 6000));
     }
 
+    @Test public void iVecchiNomiDnsDiventanoVpn() {
+        Automazione a = new Automazione(); a.id = "x"; a.nome = "DNS acceso";
+        a.quando.add(new Blocco("TASTO_ON", "num", "1", "nome", "DNS"));
+        Automazione r = Automazione.leggiTutte(Automazione.scriviTutte(Arrays.asList(a))).get(0);
+        assertEquals("VPN accesa", r.nome);
+        assertEquals("VPN", r.quando.get(0).s("nome"));
+    }
+
     @Test public void freno() {
         Regole.Freno f = new Regole.Freno();
         for (int i = 0; i < 8; i++) assertTrue(f.passa("x", 1000 + i));

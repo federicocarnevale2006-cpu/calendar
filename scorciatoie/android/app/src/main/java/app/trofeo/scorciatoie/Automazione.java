@@ -53,9 +53,17 @@ final class Automazione {
             blocchi(m.get("quando"), Catalogo.QUANDO, a.quando);
             blocchi(m.get("se"), Catalogo.SE, a.se);
             blocchi(m.get("fai"), Catalogo.FAI, a.fai);
+            chiamaVpn(a);
             esito.add(a);
         }
         return esito;
+    }
+
+    /** Le automazioni create con la 1.0.2 si chiamavano «DNS»: diventano «VPN», il resto non si tocca. */
+    private static void chiamaVpn(Automazione a) {
+        if (a.nome.equals("DNS acceso")) a.nome = "VPN accesa";
+        else if (a.nome.equals("DNS spento")) a.nome = "VPN spenta";
+        for (Blocco b : a.quando) if (b.tipo.equals("TASTO_ON") && b.s("nome").equals("DNS")) b.p.put("nome", "VPN");
     }
 
     private static void blocchi(Object o, int genere, List<Blocco> in) {
