@@ -27,6 +27,7 @@ import android.widget.BaseAdapter;
 import android.widget.GridView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -75,8 +76,7 @@ public class MainActivity extends Activity {
         super.onCreate(stato);
         app = getSystemService(LauncherApps.class);
         aggiornamento = new Aggiornamento(this);
-        int scelto = getSharedPreferences("home", MODE_PRIVATE).getInt("colore", 0);
-        colore = Colore.TUTTI[scelto >= 0 && scelto < Colore.TUTTI.length ? scelto : 0];
+        colore = Colore.da(getSharedPreferences("home", MODE_PRIVATE).getInt("tinta", Colore.DI_PARTENZA));
 
         pagina = new LinearLayout(this);
         pagina.setOrientation(LinearLayout.VERTICAL);
@@ -256,20 +256,40 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Ruota dei colori con anteprima: il colore si applica con «Applica». */
     private void scegliColore() {
-        String[] nomi = new String[Colore.TUTTI.length + 1];
-        nomi[Colore.TUTTI.length] = "Cerca aggiornamenti";
-        for (int i = 0; i < Colore.TUTTI.length; i++) nomi[i] = Colore.TUTTI[i].nome;
-        new AlertDialog.Builder(this).setTitle("Colore delle icone · versione " + versione()).setItems(nomi, (d, i) -> {
-            if (i == Colore.TUTTI.length) {
-                controlla(true);
-                return;
-            }
-            colore = Colore.TUTTI[i];
-            getSharedPreferences("home", MODE_PRIVATE).edit().putInt("colore", i).apply();
-            applicaColore();
-            dillo("Colore: " + colore.nome);
-        }).show();
+        final int[] tinta = {colore.tinta == 0 ? Colore.DI_PARTENZA : colore.tinta};
+        LinearLayout corpo = new LinearLayout(this);
+        corpo.setOrientation(LinearLayout.VERTICAL);
+        corpo.setPadding(dp(16), dp(8), dp(16), 0);
+
+        ImageView anteprima = new ImageView(this);
+        Voce prova = voci.isEmpty() ? null : voci.get(0);
+        Runnable mostra = () -> {
+            if (prova != null) anteprima.setImageBitmap(Disegno.icona(prova.originale, Colore.da(tinta[0]), dp(56)));
+        };
+        mostra.run();
+        corpo.addView(anteprima, new LinearLayout.LayoutParams(-1, dp(56)));
+        corpo.addView(new Ruota(this, c -> {
+            tinta[0] = c;
+            mostra.run();
+        }));
+        TextView cerca = tasto("Cerca aggiornamenti · versione " + versione(), v -> controlla(true));
+        cerca.setTextSize(13);
+        corpo.addView(cerca, new LinearLayout.LayoutParams(-1, dp(44)));
+        ScrollView scorri = new ScrollView(this);   // in orizzontale la ruota non ci sta tutta
+        scorri.addView(corpo);
+
+        new AlertDialog.Builder(this).setTitle("Colore delle icone").setView(scorri)
+                .setPositiveButton("Applica", (d, i) -> usa(tinta[0]))
+                .setNeutralButton("Originali", (d, i) -> usa(0))
+                .setNegativeButton("Annulla", null).show();
+    }
+
+    private void usa(int tinta) {
+        colore = Colore.da(tinta);
+        getSharedPreferences("home", MODE_PRIVATE).edit().putInt("tinta", tinta).apply();
+        applicaColore();
     }
 
     private String versione() {
