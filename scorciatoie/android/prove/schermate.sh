@@ -162,6 +162,21 @@ tocca "Diario"; sleep 2; foto 17-shizuku
 vedo "shell uid=2000"
 vedo "wifi spento"
 [ "$(adb shell settings get global wifi_on | tr -d '\r')" = 0 ] || { echo "::error::il Wi-Fi non si è spento"; exit 1; }
+# popup dell'aggiornamento: app vecchia, senza rete all'apertura, e poi la rete torna mentre si è in un'altra schermata
+adb shell am force-stop $P
+adb install -r -d -g "$RUNNER_TEMP/vecchia.apk" >/dev/null
+adb shell svc wifi disable; adb shell svc data disable; sleep 3
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 4
+tocca "Diario"; sleep 2
+adb shell svc wifi enable; adb shell svc data enable; sleep 50
+foto 18-popup
+vedo "Nuova versione"
+vedo "Aggiorna"
+# «Più tardi», si esce e si rientra: deve ripresentarsi
+tocca "Più tardi"; sleep 1
+adb shell input keyevent HOME; sleep 65
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 5
+vedo "Nuova versione"
 if adb logcat -d -b crash | grep -q "$P"; then adb logcat -d -b crash; echo "::error::L'app si è chiusa per un errore"; exit 1; fi
 adb shell pidof $P >/dev/null || { echo "::error::L'app non è più aperta"; exit 1; }
 echo "Schermate fatte"

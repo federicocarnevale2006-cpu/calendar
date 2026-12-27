@@ -52,7 +52,24 @@ public final class MainActivity extends Activity {
     private int nuovaBuild, proposta;
     private static final int IMMAGINE = 9;
     private Fatto sceltaImmagine;
-    private long ultimoControllo;
+    private long ultimoControllo, lasciata;
+    private final android.os.Handler giroControllo = new android.os.Handler(android.os.Looper.getMainLooper());
+
+    /** Finché l'app è davanti, in qualsiasi schermata: controlla ogni 5 minuti, e riprova presto se non c'era rete. */
+    private final Runnable controlloPeriodico = new Runnable() {
+        @Override public void run() {
+            giroControllo.removeCallbacks(this);
+            long attesa = ultimoControllo + 60_000L - System.currentTimeMillis();
+            if (attesa > 0) { giroControllo.postDelayed(this, attesa); return; }
+            ultimoControllo = System.currentTimeMillis();
+            giroControllo.postDelayed(this, 5 * 60_000L);
+            aggiornamento.controlla(false, (s, build) -> {
+                if (s.equals("nuova")) proponi(build);
+                else if (s.equals("errore") && davanti) { ultimoControllo = 0; giroControllo.removeCallbacks(this); giroControllo.postDelayed(this, 30_000L); }
+            });
+        }
+    };
+    private boolean davanti;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -80,14 +97,22 @@ public final class MainActivity extends Activity {
         Motore.avvia(this, null);
     }
 
+    @Override protected void onPause() {
+        davanti = false;
+        lasciata = System.currentTimeMillis();
+        giroControllo.removeCallbacks(controlloPeriodico);
+        super.onPause();
+    }
+
     @Override protected void onResume() {
         super.onResume();
         if (dove.equals("casa")) casa(); else if (dove.equals("permessi")) permessi();
-        // l'app resta in memoria: si ricontrolla ogni volta che si torna, al massimo una volta l'ora
-        if (System.currentTimeMillis() - ultimoControllo > 3600_000L) {
-            ultimoControllo = System.currentTimeMillis();
-            aggiornamento.controlla(false, (s, build) -> { if (s.equals("nuova")) proponi(build); });
-        }
+        davanti = true;
+        // tornando dopo un po' il popup si ripresenta, anche se prima avevi scelto «Più tardi»
+        if (lasciata > 0 && System.currentTimeMillis() - lasciata > 60_000L) proposta = 0;
+        lasciata = 0;
+        if (nuovaBuild > 0) proponi(nuovaBuild);
+        controlloPeriodico.run();
     }
 
     @Override @SuppressWarnings("deprecation") public void onBackPressed() {
@@ -893,12 +918,14 @@ public final class MainActivity extends Activity {
 
     /** La finestra in mezzo allo schermo: una volta per versione; dopo «Più tardi» resta la scheda in casa. */
     private void proponi(int build) {
+        boolean primaVolta = nuovaBuild != build;
         nuovaBuild = build;
-        if (dove.equals("casa")) casa();
-        if (proposta == build || isFinishing()) return;
+        if (primaVolta && dove.equals("casa")) casa();
+        if (proposta == build || isFinishing() || isDestroyed() || !davanti) return;
         proposta = build;
         new Foglio(st, "Nuova versione 1.0." + build).alCentro()
-                .testo("La scarico, la controllo e Android ti chiede di confermare. Le tue automazioni restano.")
+                .testo("La scarico, la controllo e Android ti chiede di confermare. Le tue automazioni restano."
+                        + (dove.equals("modifica") ? " Prima salva quella che stai modificando." : ""))
                 .pulsante("Aggiorna", true, 0, this::aggiorna)
                 .pulsante("Più tardi", false, Stile.TESTO, null).mostra();
     }
