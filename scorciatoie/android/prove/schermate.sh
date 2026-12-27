@@ -8,6 +8,10 @@ adb install -g app/build/outputs/apk/debug/app-debug.apk
 adb shell "run-as $P mkdir -p files"
 adb shell "run-as $P sh -c 'cat > files/automazioni.json'" < prove/dati.json
 adb shell dumpsys deviceidle whitelist +$P >/dev/null
+# l'avviso «togli la notifica» è già visto, così le schede restano dove lo script le cerca
+adb shell "run-as $P sh -c 'mkdir -p shared_prefs && cat > shared_prefs/app.xml'" <<'XML'
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><boolean name="avviso_notifica" value="true" /></map>
+XML
 adb logcat -c
 foto() { sleep 3; adb exec-out screencap -p > "$OUT/$1.png"; }
 # tocca il primo elemento che ha quel testo (o quella descrizione)
@@ -78,7 +82,7 @@ vedo "app vista"
 tocca "Casa"; sleep 1
 tocca "Cuffie"; sleep 1; tocca "Collegato"; sleep 1
 tocca "Imposta il volume: musica, 75%"; foto 4-menu-riga
-indietro; tocca "Aggiungi a Fai"; foto 5-categorie
+indietro; tocca "Aggiungi a Fai"; sleep 1; tocca "Applicazioni"; foto 5-categorie
 indietro; indietro; indietro
 tocca "Nuova scorciatoia"; sleep 1; tocca "Da zero"; sleep 2; foto 6-nuova
 tocca "Aggiungi a Quando"; foto 7-eventi
@@ -131,7 +135,8 @@ if adb shell uiautomator dump /sdcard/v.xml >/dev/null && adb exec-out cat /sdca
 # terza tornata: testo letto da un'immagine, e Shizuku vero (app ufficiale, impronta controllata; solo sul telefono finto)
 adb shell am force-stop $P
 adb shell "run-as $P sh -c 'cat > files/automazioni.json'" < prove/dati3.json
-adb push prove/testo.png /sdcard/Pictures/testo.png >/dev/null; sleep 5
+sleep 2; adb push prove/testo.png /sdcard/Pictures/testo.png >/dev/null
+adb shell content call --uri content://media --method scan_file --arg /storage/emulated/0/Pictures/testo.png; sleep 5
 curl -sSfL --retry 3 -o /tmp/shizuku.apk https://github.com/RikkaApps/Shizuku/releases/download/v13.6.0/shizuku-v13.6.0.r1086.2650830c-release.apk
 echo "6e273ab0e991c4e79bc8b1bbb9b9dd739ccac1a8712a541a214078886b7b790f  /tmp/shizuku.apk" | sha256sum -c
 adb install /tmp/shizuku.apk

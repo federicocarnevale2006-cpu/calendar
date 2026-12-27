@@ -184,6 +184,10 @@ public final class MainActivity extends Activity {
         for (String p : serviti()) if (!ha(p)) mancano++;
         if (!ha("batteria")) mancano++;
         if (mancano > 0) avviso("campana", "Manca qualche permesso (" + mancano + ")", "Tocca per sistemare", v -> permessi());
+        android.app.NotificationChannel canale = getSystemService(android.app.NotificationManager.class).getNotificationChannel(App.CANALE_MOTORE);
+        if (!schede.isEmpty() && canale != null && canale.getImportance() != android.app.NotificationManager.IMPORTANCE_NONE
+                && !getSharedPreferences("app", MODE_PRIVATE).getBoolean("avviso_notifica", false))
+            avviso("chiudi", "Via la notifica «attive»", "Tocca e spegni l'interruttore", v -> nascondiNotifica());
         if (schede.isEmpty()) avviso("idea", "Inizia da qui", "Scegli un'idea già pronta", v -> modelli());
         for (Schede.Scheda s : schede) scheda(s);
     }
@@ -399,7 +403,7 @@ public final class MainActivity extends Activity {
             r.setMinimumHeight(dp(60));
             r.setPadding(dp(14) + dp(20) * Math.min(4, rientri[k]), dp(8), dp(8), dp(8));
             r.setBackground(st.tocco(st.forma(0, 0), 0));
-            r.addView(st.tondo(Schede.icona(t), (tinta & 0xFFFFFF) | 0x33000000, tinta, 38));
+            r.addView(st.tondo("@" + (t == null ? b.tipo : t.id), (tinta & 0xFFFFFF) | 0x33000000, tinta, 40));
             TextView f = scritta(Catalogo.frase(genere, b), 15, Stile.TESTO, true);
             f.setPadding(dp(14), 0, dp(6), 0);
             r.addView(f, new LinearLayout.LayoutParams(0, -2, 1));
@@ -468,39 +472,7 @@ public final class MainActivity extends Activity {
 
     private interface Scelto { void tipo(Catalogo.Tipo t); }
 
-    /** Le categorie nell'ordine di MacroDroid, poi le voci; in cima la ricerca. */
-    private void catalogo(int genere, Scelto s) {
-        String titolo = genere == Catalogo.QUANDO ? "Aggiungi evento" : genere == Catalogo.SE ? "Aggiungi condizione" : "Aggiungi azione";
-        Foglio f = new Foglio(st, titolo);
-        java.util.function.Consumer<List<Catalogo.Tipo>> elenca = voci -> {
-            for (Catalogo.Tipo t : voci) f.voce(Schede.icona(t), t.nome, null, false, () -> { f.chiudi(); s.tipo(t); });
-        };
-        Runnable[] tutti = new Runnable[1];
-        tutti[0] = () -> {
-            f.svuota();
-            List<String> presto = new ArrayList<>();
-            for (String g : Catalogo.CATEGORIE[genere]) {
-                List<Catalogo.Tipo> voci = new ArrayList<>();
-                for (Catalogo.Tipo t : Catalogo.TUTTI) if (t.genere == genere && t.gruppo.equals(g)) voci.add(t);
-                if (voci.isEmpty()) { presto.add(g); continue; }
-                f.voce(Schede.iconaCategoria(g), g, voci.size() == 1 ? "1 scelta" : voci.size() + " scelte", false, () -> {
-                    f.svuota();
-                    f.voce("indietro", "Tutte le categorie", null, false, () -> tutti[0].run());
-                    elenca.accept(voci);
-                });
-            }
-            if (!presto.isEmpty()) f.testo("\nIn arrivo: " + android.text.TextUtils.join(", ", presto) + ".");
-        };
-        f.ricerca("Cerca (es. musica)", parola -> {
-            if (parola.trim().isEmpty()) { tutti[0].run(); return; }
-            f.svuota();
-            List<Catalogo.Tipo> voci = Catalogo.cerca(genere, parola);
-            if (voci.isEmpty()) f.testo("Niente trovato.");
-            elenca.accept(voci);
-        });
-        tutti[0].run();
-        f.mostra();
-    }
+    private void catalogo(int genere, Scelto s) { Scelta.apri(this, st, genere, s::tipo); }
 
     // ---------------------------------------------------------------- variabili
 
@@ -885,9 +857,19 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /** Android obbliga a mostrarla a chi lavora in sottofondo, ma chi vuole la può spegnere dal canale: l'app continua. */
+    private void nascondiNotifica() {
+        getSharedPreferences("app", MODE_PRIVATE).edit().putBoolean("avviso_notifica", true).apply();
+        try {
+            startActivity(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()).putExtra(Settings.EXTRA_CHANNEL_ID, App.CANALE_MOTORE));
+        } catch (android.content.ActivityNotFoundException e) { Toast.makeText(this, "Apri le notifiche di Scorciatoie dalle impostazioni", Toast.LENGTH_LONG).show(); }
+    }
+
     private void altro() {
         Foglio f = new Foglio(st, "Impostazioni");
         f.voce("campana", "Permessi", null, false, () -> { f.chiudi(); permessi(); });
+        f.voce("chiudi", "Nascondi la notifica «attive»", "Spegni l'interruttore nella schermata che si apre", false, () -> { f.chiudi(); nascondiNotifica(); });
         f.voce("fulmine", "Cerca aggiornamenti", null, false, () -> {
             f.chiudi();
             aggiornamento.controlla(false, (s, b) -> {

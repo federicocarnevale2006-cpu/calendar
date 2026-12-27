@@ -84,7 +84,10 @@ final class Stile {
 
     ImageView disegno(String icona, int tratto) {
         ImageView v = new ImageView(c);
-        v.setImageResource(risorsa(icona));
+        // «@chiave»: il simbolo proprio di una voce o di una categoria
+        String simbolo = icona.startsWith("@") ? Icone.simbolo(icona.substring(1)) : null;
+        if (simbolo != null) v.setImageDrawable(new Simbolo(c.getResources().getFont(R.font.icone), simbolo));
+        else v.setImageResource(risorsa(icona));
         v.setImageTintList(ColorStateList.valueOf(tratto));
         return v;
     }
