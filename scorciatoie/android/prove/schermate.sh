@@ -233,7 +233,8 @@ PY
 if tocca_con "Prova cartella" && tocca_con "File nuovo" && tocca_con "Modifica" && { foto 21-selettore; tocca_con "Documents" || { tocca_con "Show roots" && tocca_con "Android SDK" && tocca_con "Documents"; }; } \
    && { tocca_con "prova" || true; } && tocca_con "Use this folder" && tocca "ALLOW"; then
   sleep 2; foto 22-cartella
-  tocca_con "Salva" || true
+  tocca "Fatto"; sleep 2     # la domanda «Nel nome», lasciata vuota
+  tocca "Salva"; sleep 2
   sleep 45; adb shell "echo ciao > /sdcard/Documents/prova/nuovo.txt"; sleep 100
   adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3
   tocca "Diario"; sleep 2; foto 23-file
@@ -243,6 +244,23 @@ else
 fi
 adb shell settings put secure enabled_accessibility_services none
 adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3
+
+# trascrizione sul telefono: file della lingua controllato, un audio di esempio (in inglese) e Whisper vero
+curl -sSfL --retry 3 -o /tmp/lingua.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin
+echo "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898  /tmp/lingua.bin" | sha256sum -c
+adb shell am force-stop $P
+adb push /tmp/lingua.bin /data/local/tmp/lingua.bin >/dev/null
+adb push whisper.cpp/samples/jfk.wav /data/local/tmp/audio.wav >/dev/null
+adb shell "run-as $P sh -c 'mkdir -p files/modelli cache && cp /data/local/tmp/lingua.bin files/modelli/ggml-base-q5_1.bin && cp /data/local/tmp/audio.wav cache/ricevuto'"
+cat > /tmp/voce.json <<'J'
+{"automazioni":[{"id":"v1","nome":"Prova voce","attiva":true,"quando":[{"tipo":"WIFIRADIO_OFF","p":{}}],"se":[],"fai":[{"tipo":"TRASCRIVI","p":{"da":"il file condiviso o aperto","lingua":"inglese","uscita":"nella lingua parlata","modello":"veloce (60 MB)","anche":"copialo negli appunti","nome":"voce"}},{"tipo":"REGISTRO","p":{"testo":"g-voce {v:voce}"}}]}]}
+J
+adb shell "run-as $P sh -c 'cat > files/automazioni.json'" < /tmp/voce.json
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 6
+adb shell svc wifi disable; sleep 60; adb shell svc wifi enable; sleep 5
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3
+tocca "Diario"; sleep 2; foto 24-voce
+vedo "fellow Americans"
 
 # popup dell'aggiornamento: app vecchia, senza rete all'apertura, e poi la rete torna mentre si è in un'altra schermata
 adb shell am force-stop $P

@@ -1,0 +1,26 @@
+cmake_minimum_required(VERSION 3.22)
+project(trascrivi CXX C)
+set(CMAKE_CXX_STANDARD 17)
+# sempre ottimizzato, anche nella versione di prova: senza, Whisper è decine di volte più lento
+set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
+set(BUILD_SHARED_LIBS ON)
+set(WHISPER_BUILD_EXAMPLES OFF)
+set(WHISPER_BUILD_TESTS OFF)
+set(WHISPER_BUILD_SERVER OFF)
+set(GGML_NATIVE OFF)
+set(GGML_OPENMP OFF)
+set(GGML_LLAMAFILE OFF)
+# una libreria per ogni tipo di processore: si carica quella che il telefono sa usare
+set(GGML_BACKEND_DL ON)
+set(GGML_CPU_ALL_VARIANTS ON)
+# sorgenti scaricati e controllati da lingue.sh
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../../../whisper.cpp whisper EXCLUDE_FROM_ALL)
+add_library(trascrivi SHARED jni.cpp)
+target_link_libraries(trascrivi whisper ggml)
+# le varianti del processore non sono collegate: vanno chieste per nome
+get_property(varianti DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/../../../../whisper.cpp/ggml/src PROPERTY BUILDSYSTEM_TARGETS)
+foreach(v IN LISTS varianti)
+    if(v MATCHES "^ggml-cpu")
+        add_dependencies(trascrivi ${v})
+    endif()
+endforeach()
