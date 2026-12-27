@@ -49,6 +49,9 @@ jobs:
   # Telefono finto: l'app si installa, si apre e si fotografa. Nessun segreto qui (APK di prova).
   schermate:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ANDROID_AVD_HOME: /home/runner/avd
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { persist-credentials: false }
@@ -68,10 +71,11 @@ jobs:
           IMG="system-images;android-34;google_apis;x86_64"
           yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$SDK/cmdline-tools/latest/bin/sdkmanager" "$IMG" emulator platform-tools >/dev/null
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n prova -k "$IMG" -d pixel_6 --force
           "$SDK/emulator/emulator" -avd prova -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect >/tmp/emu.log 2>&1 &
-          "$SDK/platform-tools/adb" wait-for-device
-          timeout 420 bash -c 'until [ "$('"$SDK"'/platform-tools/adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 5; done'
+          timeout 180 "$SDK/platform-tools/adb" wait-for-device || { cat /tmp/emu.log; exit 1; }
+          timeout 420 bash -c 'until [ "$('"$SDK"'/platform-tools/adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 5; done' || { cat /tmp/emu.log; exit 1; }
           sleep 30
           echo "$SDK/platform-tools" >> "$GITHUB_PATH"
       - name: Schermate
