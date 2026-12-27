@@ -12,7 +12,7 @@ final class Catalogo {
     static final int QUANDO = 0, SE = 1, FAI = 2;
 
     /** Come si sceglie un valore. */
-    enum Come { SCELTA, NUMERO, TESTO, ORA, GIORNI, BLUETOOTH, APP, APP_O_TUTTE, AUTOMAZIONE, VARIABILE, CONDIZIONE }
+    enum Come { SCELTA, NUMERO, TESTO, ORA, GIORNI, BLUETOOTH, APP, APP_O_TUTTE, AUTOMAZIONE, VARIABILE, CONDIZIONE, ZONA }
 
     static final class Campo {
         final String chiave, nome, iniziale; final Come come; final String[] scelte; final int min, max;
@@ -205,6 +205,35 @@ final class Catalogo {
         f("SCRIVI_FILE", "File", "📄", "Scrivi una riga in un file", "", testo("file", "Nome del file", "Note"), testo("testo", "Testo", "{data} {ora}"));
         f("WEB", "Interazioni web", "🌐", "Richiesta web (manda dati fuori)", "", testo("url", "Indirizzo (https://…)", "https://"), scelta("metodo", "Come", "leggi", "invia"), testo("corpo", "Testo da inviare", ""), di("nome", "Salva la risposta nella variabile", Come.VARIABILE, ""));
         f("REGISTRO", "Registro", "📒", "Scrivi nel diario", "", testo("testo", "Testo", ""));
+
+        Campo zona = di("zona", "Quale posto", Come.ZONA, "");
+        Campo raggio = numero("raggio", "Raggio in metri", 200, 50, 20000);
+        q("ZONA_ENTRA", "Località", "📍", "Arrivi in un posto", "posizione", zona, raggio);
+        q("ZONA_ESCI", "Località", "📍", "Esci da un posto", "posizione", zona, raggio);
+        q("WIFI_NOME_ON", "Connettività", "📶", "Ti colleghi a un Wi-Fi preciso", "posizione", testo("nome", "Nome del Wi-Fi", ""));
+        q("WIFI_NOME_OFF", "Connettività", "📶", "Lasci un Wi-Fi preciso", "posizione", testo("nome", "Nome del Wi-Fi", ""));
+        q("SMS_ARRIVA", "Chiamata/SMS", "✉️", "Arriva un SMS", "sms_ricevi", testo("da", "Dal numero (vuoto = chiunque)", ""), testo("contiene", "Che contiene (vuoto = qualsiasi)", ""));
+        q("CAL_INIZIO", "Data/Orario", "📅", "Inizia un impegno del calendario", "calendario", testo("contiene", "Nel titolo (vuoto = tutti)", ""));
+        q("CAL_FINE", "Data/Orario", "📅", "Finisce un impegno del calendario", "calendario", testo("contiene", "Nel titolo (vuoto = tutti)", ""));
+        q("FLUTTUANTE", "Input utente", "🔘", "Tocchi il pulsante fluttuante", "sopra");
+
+        s("S_ZONA", "Località", "📍", "Posto", "posizione", zona, raggio, scelta("stato", "Devo essere", "dentro", "fuori"));
+        s("S_WIFI_NOME", "Connettività", "📶", "Nome del Wi-Fi", "posizione", testo("nome", "Nome del Wi-Fi", ""), scelta("stato", "Deve essere", "collegato", "non collegato"));
+        s("S_CALENDARIO", "Data/Orario", "📅", "Calendario", "calendario", scelta("stato", "In questo momento", "occupato", "libero"));
+        s("S_TESTO_SCHERMO", "Schermo", "🔎", "Testo sullo schermo", "accessibilita", testo("testo", "Quale testo", ""), scelta("stato", "Deve", "esserci", "non esserci"));
+
+        f("SMS_INVIA", "Messaggistica", "✉️", "Invia un SMS (parte da solo)", "sms_invia", testo("numero", "Numero", ""), testo("testo", "Testo", ""));
+        f("RISPONDI", "Telefono", "📞", "Rispondi alla chiamata", "telefono");
+        f("RIAGGANCIA", "Telefono", "📵", "Chiudi la chiamata", "telefono");
+        f("TOCCA_TESTO", "Azioni del dispositivo", "👆", "Tocca una scritta sullo schermo", "accessibilita", testo("testo", "Quale scritta", ""));
+        f("TOCCA_PUNTO", "Azioni del dispositivo", "🎯", "Tocca un punto dello schermo", "accessibilita", numero("x", "Da sinistra (%)", 50, 0, 100), numero("y", "Dall'alto (%)", 50, 0, 100));
+        f("SCORRI", "Azioni del dispositivo", "↕️", "Scorri lo schermo", "accessibilita", scelta("verso", "Verso", "su", "giù", "sinistra", "destra"));
+        f("SCRIVI_CAMPO", "Azioni del dispositivo", "⌨️", "Scrivi nel campo selezionato", "accessibilita", testo("testo", "Testo", ""));
+        f("CHIEDI_CONFERMA", "Notifiche", "❔", "Chiedi conferma (se annulli si ferma)", "sopra", testo("testo", "Domanda", "Continuo?"));
+        f("CHIEDI_TESTO", "Variabili", "✍️", "Chiedimi un valore", "sopra", testo("testo", "Domanda", "Quanto?"), var);
+        f("CHIEDI_SCELTA", "Variabili", "📝", "Fammi scegliere da un elenco", "sopra", testo("testo", "Domanda", "Quale?"), testo("scelte", "Scelte separate da ;", "uno;due"), var);
+        f("POSIZIONE_VAR", "Località", "📌", "Salva dove sono in una variabile", "posizione", var);
+        f("APRI_FOTOCAMERA", "Camera/Cartella", "📷", "Apri la fotocamera", "sopra");
     }
 
     static Tipo tipo(int genere, String id) {
@@ -242,6 +271,8 @@ final class Catalogo {
                 Blocco x = Regole.condizione(b);
                 v = tipo(SE, x.tipo) == null ? "scegli la condizione" : frase(SE, x);
             }
+            else if (c.come == Come.ZONA) v = v.isEmpty() ? "scegli il posto" : "il posto scelto";
+            else if (c.chiave.equals("raggio")) v = v + " m";
             else if (c.come == Come.VARIABILE) v = v.isEmpty() ? (b.tipo.equals("WEB") ? "" : "scegli la variabile") : v;
             else if (c.come == Come.BLUETOOTH) v = v.isEmpty() ? "qualsiasi" : b.s(c.chiave + "_nome");
             else if (c.come == Come.AUTOMAZIONE) v = v.isEmpty() ? "scegli quale" : b.s(c.chiave + "_nome");

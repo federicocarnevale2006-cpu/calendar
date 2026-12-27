@@ -520,6 +520,29 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private void posto(Catalogo.Campo c, String attuale, Fatto f) {
+        Foglio g = new Foglio(st, c.nome);
+        g.voce("apri", "Dove sono adesso", "Salva la posizione di questo momento", false, () -> {
+            g.chiudi();
+            if (!ha("posizione")) { chiedi("posizione"); return; }
+            Toast.makeText(this, "Cerco la posizione…", Toast.LENGTH_SHORT).show();
+            new Thread(() -> {
+                try {
+                    String p = Posto.adesso(this);
+                    runOnUiThread(() -> f.con(p, null));
+                } catch (Exception x) { runOnUiThread(() -> Toast.makeText(this, x.getMessage(), Toast.LENGTH_LONG).show()); }
+            }).start();
+        });
+        g.voce("testo", "Scrivo le coordinate", attuale.isEmpty() ? "Esempio: 45.4642, 9.1900" : attuale, false, () -> {
+            g.chiudi();
+            Foglio.scrivi(st, "Latitudine, longitudine", attuale, v -> {
+                if (Regole.zona(v) == null) Toast.makeText(this, "Coordinate non valide", Toast.LENGTH_LONG).show();
+                else f.con(v.replace(" ", ""), null);
+            });
+        });
+        g.mostra();
+    }
+
     private void icona(Automazione a) {
         android.content.pm.ShortcutManager m = getSystemService(android.content.pm.ShortcutManager.class);
         if (!m.isRequestPinShortcutSupported()) { Toast.makeText(this, "La tua schermata home non lo permette", Toast.LENGTH_LONG).show(); return; }
@@ -554,6 +577,7 @@ public final class MainActivity extends Activity {
             impostazioni(t, b, n + 1, fine);
         };
         switch (c.come) {
+            case ZONA: posto(c, b.s(c.chiave), avanti); break;
             case CONDIZIONE:
                 catalogo(Catalogo.SE, x -> {
                     Blocco cond = x.nuovo();
@@ -633,6 +657,12 @@ public final class MainActivity extends Activity {
             case "dnd": return getSystemService(NotificationManager.class).isNotificationPolicyAccessGranted();
             case "scrivi": return Settings.System.canWrite(this);
             case "vpn": return VpnService.prepare(this) == null;
+            case "posizione": return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == 0
+                    && checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == 0;
+            case "calendario": return checkSelfPermission(Manifest.permission.READ_CALENDAR) == 0;
+            case "sms_ricevi": return checkSelfPermission(Manifest.permission.RECEIVE_SMS) == 0;
+            case "sms_invia": return checkSelfPermission(Manifest.permission.SEND_SMS) == 0;
+            case "telefono": return checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) == 0;
             case "accessibilita": {
                 String s = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
                 return s != null && s.contains(getPackageName() + "/");
@@ -653,9 +683,22 @@ public final class MainActivity extends Activity {
                 case "dnd": startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)); break;
                 case "scrivi": startActivity(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, mio)); break;
                 case "vpn": { Intent i = VpnService.prepare(this); if (i != null) startActivityForResult(i, 3); break; }
+                case "posizione":
+                    // Android vuole due passaggi: prima «mentre usi l'app», poi «sempre»
+                    if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != 0)
+                        requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, 1);
+                    else new Foglio(st, "Posizione sempre")
+                            .testo("Perché funzioni ad app chiusa, nella prossima schermata scegli «Consenti sempre». La posizione resta sul telefono.")
+                            .pulsante("Continua", true, 0, () -> requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION}, 1))
+                            .pulsante("Non ora", false, Stile.TESTO, null).mostra();
+                    break;
+                case "calendario": requestPermissions(new String[]{Manifest.permission.READ_CALENDAR}, 1); break;
+                case "sms_ricevi": requestPermissions(new String[]{Manifest.permission.RECEIVE_SMS}, 1); break;
+                case "sms_invia": requestPermissions(new String[]{Manifest.permission.SEND_SMS}, 1); break;
+                case "telefono": requestPermissions(new String[]{Manifest.permission.ANSWER_PHONE_CALLS}, 1); break;
                 case "accessibilita":
                     new Foglio(st, "Accessibilità")
-                            .testo("Scorciatoie vede solo QUALE app hai davanti e preme i tasti di sistema che scegli tu. Non può leggere lo schermo né quello che scrivi.\n\nSe la voce è grigia: Impostazioni → App → Scorciatoie → i tre puntini → «Consenti impostazioni limitate», poi riprova. Alcune app della banca si lamentano quando c'è un servizio di accessibilità acceso.")
+                            .testo("Serve per sapere quale app hai davanti e, solo quando lo chiede una tua automazione, premere tasti, toccare o scrivere sullo schermo. Non salva e non manda niente.\n\nSe la voce è grigia: Impostazioni → App → Scorciatoie → i tre puntini → «Consenti impostazioni limitate», poi riprova. Alcune app della banca si lamentano quando c'è un servizio di accessibilità acceso.")
                             .pulsante("Apri le impostazioni", true, 0, () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
                             .pulsante("Non ora", false, Stile.TESTO, null).mostra();
                     break;
@@ -678,7 +721,12 @@ public final class MainActivity extends Activity {
                 case "sopra": n = new String[]{"Mostra sopra le altre app", "Per aprire app e siti da solo"}; break;
                 case "dnd": n = new String[]{"Non disturbare", "Per silenzioso e non disturbare"}; break;
                 case "scrivi": n = new String[]{"Modifica impostazioni", "Per luminosità e spegnimento schermo"}; break;
-                case "accessibilita": n = new String[]{"Accessibilità", "Per sapere quale app è aperta e premere i tasti di sistema"}; break;
+                case "accessibilita": n = new String[]{"Accessibilità", "Per app aperte, tasti di sistema e tocchi sullo schermo"}; break;
+                case "posizione": n = new String[]{"Posizione, sempre", "Per i posti e il nome del Wi-Fi. Resta sul telefono"}; break;
+                case "calendario": n = new String[]{"Calendario", "Per reagire ai tuoi impegni"}; break;
+                case "sms_ricevi": n = new String[]{"Ricevere SMS", "Per reagire agli SMS"}; break;
+                case "sms_invia": n = new String[]{"Inviare SMS", "Per mandare gli SMS delle tue automazioni"}; break;
+                case "telefono": n = new String[]{"Rispondere alle chiamate", "Per rispondere o chiudere"}; break;
                 case "vpn": n = new String[]{"VPN locale", "Per il tasto VPN. Passano da qui solo le richieste DNS, cifrate"}; break;
                 default: n = new String[]{"Accesso alle notifiche", "Per reagire alle notifiche. Il testo non viene salvato"};
             }
@@ -758,8 +806,8 @@ public final class MainActivity extends Activity {
                 try (InputStream in = getContentResolver().openInputStream(dati.getData())) { b = App.leggi(in, 1_000_000); }
                 List<Automazione> nuove = Automazione.leggiTutte(new String(b, StandardCharsets.UTF_8));
                 new Foglio(st, "Aggiungere " + nuove.size() + " automazioni?")
-                        .testo("Arrivano spente: controllale e accendile." + (nuove.stream().anyMatch(x -> x.fai.stream().anyMatch(y -> y.tipo.equals("WEB")))
-                                ? "\n\nAttenzione: alcune mandano dati a un sito. Controlla l'indirizzo prima di accenderle." : ""))
+                        .testo("Arrivano spente: controllale e accendile." + (nuove.stream().anyMatch(x -> x.fai.stream().anyMatch(y -> y.tipo.equals("WEB") || y.tipo.equals("SMS_INVIA") || y.tipo.startsWith("TOCCA") || y.tipo.equals("SCRIVI_CAMPO")))
+                                ? "\n\nAttenzione: alcune mandano dati, SMS o toccano lo schermo da sole. Controllale bene prima di accenderle." : ""))
                         .pulsante("Aggiungi", true, 0, () -> {
                             for (Automazione a : nuove) { a.id = ""; a.attiva = false; App.salva(this, a); }
                             casa();

@@ -2,6 +2,46 @@
 "versione": 1,
 "automazioni": [
 {
+"id": "p4",
+"nome": "Prova domanda",
+"attiva": true,
+"quando": [
+{
+"tipo": "ICONA",
+"p": {}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "CHIEDI_SCELTA",
+"p": {
+"testo": "Quale colore?",
+"scelte": "rosso;verde",
+"nome": "colore"
+}
+},
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "scelto {v:colore}"
+}
+},
+{
+"tipo": "ATTENDI",
+"p": {
+"secondi": "6"
+}
+},
+{
+"tipo": "TOCCA_TESTO",
+"p": {
+"testo": "Idee"
+}
+}
+]
+},
+{
 "id": "p1",
 "nome": "Prova logica",
 "attiva": true,
@@ -229,6 +269,29 @@
 "p": {
 "stato": "spegni",
 "server": "dns.adguard-dns.com"
+}
+}
+]
+},
+{
+"id": "p3",
+"nome": "SMS di prova",
+"attiva": true,
+"quando": [
+{
+"tipo": "SMS_ARRIVA",
+"p": {
+"da": "",
+"contiene": "apri"
+}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "sms arrivato: {testo}"
 }
 }
 ]

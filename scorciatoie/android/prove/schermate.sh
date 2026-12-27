@@ -34,7 +34,22 @@ indietro() { adb shell input keyevent BACK; sleep 1; }
 # accessibilità accesa, per provare «apri un'app»
 adb shell settings put secure enabled_accessibility_services $P/$P.Accesso
 adb shell settings put secure accessibility_enabled 1
+adb shell appops set $P SYSTEM_ALERT_WINDOW allow
 adb shell am start -W -n $P/.MainActivity; foto 1-casa
+
+# prova vera 3: finestra di domanda, variabile, e tocco di una scritta sullo schermo
+tocca "Prova domanda"; sleep 1
+adb shell input swipe 500 1900 500 300 300; sleep 1; adb shell input swipe 500 1900 500 300 300; sleep 2
+tocca "Prova adesso"; sleep 3; foto 9-domanda
+tocca "verde"; sleep 1; indietro; sleep 8
+vedo "Tocca, poi ritocca"     # l'ha toccato l'automazione, non lo script
+tocca "Diario"; sleep 2; vedo "scelto verde"
+
+# prova vera 4: SMS in arrivo (finto, dell'emulatore)
+adb emu sms send 3330000000 apri il cancello >/dev/null; sleep 6
+tocca "Casa"; sleep 1; tocca "Diario"; sleep 2
+vedo "sms arrivato: apri il cancello"
+tocca "Casa"; sleep 1
 
 # prova vera 1: variabili, ripeti e se/altrimenti, col tasto «Prova adesso»
 tocca "Prova logica"; foto 2-modifica

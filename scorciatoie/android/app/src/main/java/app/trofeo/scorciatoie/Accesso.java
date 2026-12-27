@@ -1,12 +1,19 @@
 package app.trofeo.scorciatoie;
 
 import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.GestureDescription;
 import android.content.ComponentName;
+import android.graphics.Path;
+import android.graphics.Rect;
+import android.os.Bundle;
+import android.util.DisplayMetrics;
+import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
 
 /**
- * Accessibilità, al minimo: sa solo QUALE app è davanti (non può leggere lo schermo né quello che scrivi)
- * e preme i tasti di sistema quando un'automazione lo chiede. Non salva e non manda niente.
+ * Accessibilità. Guarda lo schermo SOLO nel momento in cui un'automazione accesa lo chiede (cercare, toccare
+ * o scrivere una cosa). Non salva e non manda niente; i campi password non si toccano.
  */
 public final class Accesso extends AccessibilityService {
     private static volatile Accesso vivo;
@@ -31,6 +38,83 @@ public final class Accesso extends AccessibilityService {
             default: return false;
         }
         return a.performGlobalAction(g);
+    }
+
+    /** Il primo elemento visibile (non password) con quel testo o descrizione. */
+    private AccessibilityNodeInfo trova(String testo) {
+        AccessibilityNodeInfo radice = getRootInActiveWindow();
+        if (radice == null || testo.isEmpty()) return null;
+        for (AccessibilityNodeInfo n : radice.findAccessibilityNodeInfosByText(testo))
+            if (n.isVisibleToUser() && !n.isPassword()) return n;
+        return null;
+    }
+
+    /** «sì» / «no»; "" se l'accesso non è attivo. */
+    static String vede(String testo) {
+        Accesso a = vivo;
+        return a == null ? "" : a.trova(testo) != null ? "sì" : "no";
+    }
+
+    static void toccaTesto(String testo) throws Exception {
+        Accesso a = attivo();
+        AccessibilityNodeInfo n = a.trova(testo);
+        if (n == null) throw new Exception("non vedo «" + testo + "»");
+        for (AccessibilityNodeInfo x = n; x != null; x = x.getParent())
+            if (x.isClickable() && x.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return;
+        Rect r = new Rect();
+        n.getBoundsInScreen(r);
+        a.gesto(r.centerX(), r.centerY(), r.centerX(), r.centerY(), 60);
+    }
+
+    static void toccaPunto(int x, int y) throws Exception {
+        Accesso a = attivo();
+        DisplayMetrics m = a.misure();
+        int px = Math.max(1, Math.min(m.widthPixels - 1, m.widthPixels * x / 100)), py = Math.max(1, Math.min(m.heightPixels - 1, m.heightPixels * y / 100));
+        a.gesto(px, py, px, py, 60);
+    }
+
+    static void scorri(String verso) throws Exception {
+        Accesso a = attivo();
+        DisplayMetrics m = a.misure();
+        int x = m.widthPixels / 2, y = m.heightPixels / 2, dx = m.widthPixels / 3, dy = m.heightPixels / 4;
+        // «giù» = vedere cosa c'è più sotto: il dito va verso l'alto
+        switch (verso) {
+            case "giù": a.gesto(x, y + dy, x, y - dy, 300); break;
+            case "su": a.gesto(x, y - dy, x, y + dy, 300); break;
+            case "destra": a.gesto(x + dx, y, x - dx, y, 300); break;
+            default: a.gesto(x - dx, y, x + dx, y, 300);
+        }
+    }
+
+    static void scrivi(String testo) throws Exception {
+        AccessibilityNodeInfo radice = attivo().getRootInActiveWindow();
+        AccessibilityNodeInfo n = radice == null ? null : radice.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        if (n == null || !n.isEditable()) throw new Exception("nessun campo selezionato");
+        if (n.isPassword()) throw new Exception("nei campi password non scrivo");
+        Bundle b = new Bundle();
+        b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, testo);
+        if (!n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b)) throw new Exception("il campo non accetta il testo");
+    }
+
+    private static Accesso attivo() throws Exception {
+        Accesso a = vivo;
+        if (a == null) throw new Exception("manca il permesso: Accessibilità");
+        return a;
+    }
+
+    @SuppressWarnings("deprecation")
+    private DisplayMetrics misure() {
+        DisplayMetrics m = new DisplayMetrics();
+        getSystemService(WindowManager.class).getDefaultDisplay().getRealMetrics(m);
+        return m;
+    }
+
+    private void gesto(int x0, int y0, int x1, int y1, int ms) throws Exception {
+        Path p = new Path();
+        p.moveTo(x0, y0);
+        if (x0 != x1 || y0 != y1) p.lineTo(x1, y1);
+        if (!dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, ms)).build(), null, null))
+            throw new Exception("il telefono rifiuta il tocco");
     }
 
     @Override protected void onServiceConnected() { vivo = this; }

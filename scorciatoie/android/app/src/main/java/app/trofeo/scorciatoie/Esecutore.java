@@ -12,6 +12,7 @@ import android.content.ClipboardManager;
 import android.media.Ringtone;
 import android.media.RingtoneManager;
 import android.os.BatteryManager;
+import android.os.Build;
 import android.provider.AlarmClock;
 import android.database.Cursor;
 import android.hardware.camera2.CameraCharacteristics;
@@ -53,6 +54,16 @@ final class Esecutore {
             case "chiamata": return AudioManager.STREAM_VOICE_CALL;
             default: return AudioManager.STREAM_MUSIC;
         }
+    }
+
+    private static final java.util.ArrayDeque<Long> sms = new java.util.ArrayDeque<>();
+    /** Al massimo 5 SMS l'ora: un errore in un'automazione non deve costare soldi. */
+    private static synchronized boolean frenoSms() {
+        long ora = android.os.SystemClock.elapsedRealtime();
+        while (!sms.isEmpty() && ora - sms.peekFirst() > 3600_000L) sms.pollFirst();
+        if (sms.size() >= 5) return false;
+        sms.addLast(ora);
+        return true;
     }
 
     private void tasto(int codice) {
@@ -279,6 +290,44 @@ final class Esecutore {
                 if (!b.s("nome").trim().isEmpty()) Variabili.scrivi(c, b.s("nome"), risposta);
                 break;
             }
+            case "SMS_INVIA": {
+                esigi(c.checkSelfPermission(android.Manifest.permission.SEND_SMS) == 0, "SMS");
+                String numero = numeroTelefono(b.s("numero")), t = riempi(b.s("testo"), e);
+                if (t.isEmpty()) throw new Exception("scrivi il testo");
+                if (!frenoSms()) throw new Exception("troppi SMS: al massimo 5 in un'ora");
+                android.telephony.SmsManager sm = Build.VERSION.SDK_INT >= 31 ? c.getSystemService(android.telephony.SmsManager.class)
+                        : android.telephony.SmsManager.getDefault();
+                sm.sendMultipartTextMessage(numero, null, sm.divideMessage(t.length() > 450 ? t.substring(0, 450) : t), null, null);
+                break;
+            }
+            case "RISPONDI": case "RIAGGANCIA": {
+                esigi(c.checkSelfPermission(android.Manifest.permission.ANSWER_PHONE_CALLS) == 0, "Telefono");
+                android.telecom.TelecomManager tm = c.getSystemService(android.telecom.TelecomManager.class);
+                if (b.tipo.equals("RISPONDI")) tm.acceptRingingCall(); else tm.endCall();
+                break;
+            }
+            case "TOCCA_TESTO": Accesso.toccaTesto(riempi(b.s("testo"), e)); break;
+            case "TOCCA_PUNTO": Accesso.toccaPunto(b.n("x", 50), b.n("y", 50)); break;
+            case "SCORRI": Accesso.scorri(b.s("verso")); break;
+            case "SCRIVI_CAMPO": Accesso.scrivi(riempi(b.s("testo"), e)); break;
+            case "APRI_FOTOCAMERA": mostra(new Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)); break;
+            case "CHIEDI_CONFERMA": {
+                esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
+                if (Domanda.chiedi(c, riempi(b.s("testo"), e), new String[]{"Sì"}) == null) throw new InterruptedException();
+                break;
+            }
+            case "CHIEDI_TESTO": case "CHIEDI_SCELTA": {
+                esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
+                String[] scelte = null;
+                if (b.tipo.equals("CHIEDI_SCELTA")) scelte = java.util.Arrays.stream(b.s("scelte").split(";")).map(String::trim)
+                        .filter(x -> !x.isEmpty()).limit(20).toArray(String[]::new);
+                if (scelte != null && scelte.length == 0) throw new Exception("scrivi le scelte");
+                String r = Domanda.chiedi(c, riempi(b.s("testo"), e), scelte);
+                if (r == null) throw new InterruptedException();   // annullato: l'automazione si ferma
+                Variabili.scrivi(c, b.s("nome"), r);
+                break;
+            }
+            case "POSIZIONE_VAR": Variabili.scrivi(c, b.s("nome"), Posto.adesso(c)); break;
             case "REGISTRO": App.nota("✎ " + riempi(b.s("testo"), e)); break;
             default: throw new Exception("azione sconosciuta");
         }

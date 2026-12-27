@@ -67,6 +67,9 @@ final class Foglio {
     /** Finestra in mezzo allo schermo, come l'avviso di aggiornamento delle altre app. */
     Foglio alCentro() { centro = true; return this; }
 
+    /** Chiamata quando il pannello si chiude in qualsiasi modo (dopo l'eventuale scelta). */
+    Foglio allaChiusura(Runnable r) { d.setOnDismissListener(x -> new android.os.Handler(android.os.Looper.getMainLooper()).post(r)); return this; }
+
     Foglio testo(String t) {
         TextView v = s.scritta(t, 15, Stile.GRIGIO, false);
         v.setPadding(s.dp(6), 0, s.dp(6), s.dp(12));

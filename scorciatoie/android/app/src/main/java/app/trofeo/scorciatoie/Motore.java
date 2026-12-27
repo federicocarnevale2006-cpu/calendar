@@ -153,6 +153,7 @@ public final class Motore extends Service implements Regole.Stato {
     private Boolean vicino;
     private int lux = -1, modoAudio;
     private boolean prossimitaAccesa, luceAccesa;
+    private Extra extra;
     private Object ascoltaChiamate;   // AudioManager.OnModeChangedListener, esiste da Android 12
 
     private static boolean inChiamata(int modo) { return modo == AudioManager.MODE_IN_CALL || modo == AudioManager.MODE_IN_COMMUNICATION; }
@@ -210,6 +211,7 @@ public final class Motore extends Service implements Regole.Stato {
 
     /** L'accelerometro resta acceso solo se serve e solo a schermo acceso: la batteria ringrazia. */
     private void aggiornaSensori() {
+        if (extra != null) extra.aggiorna();
         boolean acceso = schermo();
         prossimitaAccesa = sensore(prossimita, prossimitaAccesa, acceso && usa("VICINO", "LONTANO", "S_VICINO"), Sensor.TYPE_PROXIMITY);
         if (!prossimitaAccesa) vicino = null;
@@ -271,7 +273,16 @@ public final class Motore extends Service implements Regole.Stato {
             int k = Esecutore.canale(cosa.substring(4)), max = audio.getStreamMaxVolume(k);
             return max <= 0 ? "" : String.valueOf(Math.round(audio.getStreamVolume(k) * 100f / max));
         }
+        if (cosa.startsWith("schermo:")) return Accesso.vede(cosa.substring(8));
         switch (cosa) {
+            case "posizione": return extra == null ? "" : extra.qui();
+            case "wifiNome": return extra == null ? "" : extra.wifi();
+            case "calendario": {
+                if (checkSelfPermission(android.Manifest.permission.READ_CALENDAR) != 0) return "";
+                long ora = System.currentTimeMillis();
+                for (Extra.Impegno i : Extra.impegni(this, ora, ora + 1)) if (i.inizio <= ora && i.fine > ora) return "occupato";
+                return "libero";
+            }
             case "app": return Accesso.davanti();
             case "chiamata": return inChiamata(audio.getMode()) ? "in corso" : "nessuna";
             case "vicino": return vicino == null ? "" : vicino ? "coperto" : "libero";
@@ -364,6 +375,7 @@ public final class Motore extends Service implements Regole.Stato {
             audio.addOnModeChangedListener(getMainExecutor(), l);
             ascoltaChiamate = l;
         }
+        extra = new Extra(this, this::arriva);
         aggiornaSensori();
         io.postDelayed(() -> pronto = true, 3000);
         io.postDelayed(novita, 60_000);
@@ -383,7 +395,7 @@ public final class Motore extends Service implements Regole.Stato {
             Regole.Evento e = new Regole.Evento(i.getStringExtra("tipo"));
             for (String k : i.getExtras().keySet()) if (k.startsWith("d_")) e.dati.put(k.substring(2), i.getStringExtra(k));
             arriva(e);
-            if ("ORA".equals(e.tipo) || "OGNI".equals(e.tipo)) programma(this);
+            if ("ORA".equals(e.tipo) || "OGNI".equals(e.tipo) || e.tipo.startsWith("CAL_")) programma(this);
         } else if (i != null && ESEGUI.equals(i.getAction())) {
             Automazione a = App.trova(this, i.getStringExtra("id"), i.getStringExtra("nome"));
             if (a == null) App.nota("Automazione da eseguire non trovata");
@@ -412,7 +424,7 @@ public final class Motore extends Service implements Regole.Stato {
                     catch (InterruptedException x) { throw x; }
                     catch (Exception x) { App.nota("✖ " + a.nome + ": " + Catalogo.frase(Catalogo.FAI, b) + " (" + x.getMessage() + ")"); }
                 });
-            } catch (InterruptedException x) { Thread.currentThread().interrupt(); }
+            } catch (InterruptedException x) { App.nota("Fermata: " + a.nome); }
         });
     }
 
@@ -425,12 +437,29 @@ public final class Motore extends Service implements Regole.Stato {
             if (vecchia != null) { am.cancel(vecchia); vecchia.cancel(); }
         }
         Calendar ora = Calendar.getInstance();
+        boolean agenda = false;
+        for (Automazione a : App.tutte(c)) if (a.attiva) for (Blocco b : a.quando) agenda |= b.tipo.equals("CAL_INIZIO") || b.tipo.equals("CAL_FINE");
+        if (agenda) {
+            long adesso = ora.getTimeInMillis(), domani = adesso + 26 * 3600_000L;
+            int k = 150;    // sveglie 151-200: calendario
+            for (Extra.Impegno i : Extra.impegni(c, adesso, domani)) {
+                long[] quando = {i.inizio, i.fine};
+                for (int w = 0; w < 2 && k < 199; w++) {
+                    if (quando[w] <= adesso || quando[w] > domani) continue;
+                    Intent x = new Intent(c, Motore.class).setAction(EVENTO).putExtra("tipo", w == 0 ? "CAL_INIZIO" : "CAL_FINE").putExtra("d_titolo", i.titolo);
+                    sveglia(am, quando[w], PendingIntent.getForegroundService(c, ++k, x, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+                }
+            }
+            // ogni giorno si rileggono gli impegni nuovi
+            Intent x = new Intent(c, Motore.class).setAction(EVENTO).putExtra("tipo", "CAL_RILEGGI");
+            sveglia(am, adesso + 24 * 3600_000L, PendingIntent.getForegroundService(c, 200, x, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        }
         int giorno = (ora.get(Calendar.DAY_OF_WEEK) + 5) % 7, minuti = ora.get(Calendar.HOUR_OF_DAY) * 60 + ora.get(Calendar.MINUTE);
         int n = 0;
         for (Automazione a : App.tutte(c)) {
             if (!a.attiva) continue;
             for (Blocco b : a.quando) {
-                if (b.tipo.equals("OGNI") && n < 200) {
+                if (b.tipo.equals("OGNI") && n < 150) {
                     Intent i = new Intent(c, Motore.class).setAction(EVENTO).putExtra("tipo", "OGNI")
                             .putExtra("d_id", a.id).putExtra("d_minuti", b.s("minuti"));
                     sveglia(am, Regole.prossimoOgni(ora.getTimeInMillis(), b.n("minuti", 60)),
@@ -438,7 +467,7 @@ public final class Motore extends Service implements Regole.Stato {
                 }
                 if (!b.tipo.equals("ORA")) continue;
                 int tra = Regole.traQuanto(b.s("ora"), b.s("giorni"), giorno, minuti);
-                if (tra < 0 || n >= 200) continue;
+                if (tra < 0 || n >= 150) continue;
                 Calendar q = (Calendar) ora.clone();
                 q.set(Calendar.SECOND, 0); q.set(Calendar.MILLISECOND, 0);
                 q.add(Calendar.MINUTE, tra);
@@ -472,6 +501,7 @@ public final class Motore extends Service implements Regole.Stato {
 
     @Override public void onDestroy() {
         io.removeCallbacks(novita);
+        if (extra != null) extra.ferma();
         if (Build.VERSION.SDK_INT >= 31 && ascoltaChiamate != null) audio.removeOnModeChangedListener((AudioManager.OnModeChangedListener) ascoltaChiamate);
         getSystemService(SensorManager.class).unregisterListener(prossimita);
         getSystemService(SensorManager.class).unregisterListener(luminosita);

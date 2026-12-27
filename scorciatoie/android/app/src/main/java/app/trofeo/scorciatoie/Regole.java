@@ -50,6 +50,17 @@ final class Regole {
                 if (soglia < 0 || prima < 0 || ora < 0) return false;
                 return b.tipo.equals("BUIO") ? prima >= soglia && ora < soglia : prima <= soglia && ora > soglia;
             }
+            case "ZONA_ENTRA": case "ZONA_ESCI":
+                return !b.s("zona").isEmpty() && b.s("zona").equals(e.s("zona")) && b.s("raggio").equals(e.s("raggio"));
+            case "WIFI_NOME_ON": case "WIFI_NOME_OFF":
+                return !b.s("nome").isEmpty() && b.s("nome").equalsIgnoreCase(e.s("nome"));
+            case "SMS_ARRIVA":
+                return stessoNumero(b.s("da"), e.s("da"))
+                        && (b.s("contiene").isEmpty() || e.s("testo").toLowerCase().contains(b.s("contiene").toLowerCase()));
+            case "CAL_INIZIO": case "CAL_FINE":
+                return b.s("contiene").isEmpty() || e.s("titolo").toLowerCase().contains(b.s("contiene").toLowerCase());
+            case "FLUTTUANTE":
+                return a.id.equals(e.s("id"));
             case "VAR_CAMBIATA":
                 return !b.s("nome").isEmpty() && b.s("nome").equals(e.s("nome"));
             case "ICONA":
@@ -116,6 +127,21 @@ final class Regole {
             case "S_TEMA": return uguale(s, "tema", b.s("stato"));
             case "S_VERSO": return uguale(s, "verso", b.s("stato"));
             case "S_VAR": return confronta(s.info("var:" + b.s("nome")), b.s("confronto"), b.s("valore"));
+            case "S_ZONA": {
+                String[] qui = s.info("posizione").split(",");
+                if (qui.length != 2) return false;
+                Boolean d;
+                try { d = inZona(Double.parseDouble(qui[0]), Double.parseDouble(qui[1]), b.s("zona"), b.n("raggio", 200), null); }
+                catch (NumberFormatException x) { return false; }
+                return d != null && d == "dentro".equals(b.s("stato"));
+            }
+            case "S_WIFI_NOME":
+                return !b.s("nome").isEmpty() && b.s("nome").equalsIgnoreCase(s.info("wifiNome")) == "collegato".equals(b.s("stato"));
+            case "S_CALENDARIO": return uguale(s, "calendario", b.s("stato"));
+            case "S_TESTO_SCHERMO": {
+                String c = b.s("testo").isEmpty() ? "" : s.info("schermo:" + b.s("testo"));
+                return !c.isEmpty() && c.equals("sì") == "esserci".equals(b.s("stato"));
+            }
             case "S_APP": {
                 String davanti = s.info("app");
                 return !davanti.isEmpty() && !b.s("app").isEmpty() && davanti.equals(b.s("app")) == "aperta".equals(b.s("stato"));
@@ -138,6 +164,37 @@ final class Regole {
             }
             default: return false;
         }
+    }
+
+    /** Due numeri sono lo stesso se coincidono le ultime 9 cifre (con o senza +39). Vuoto = chiunque. */
+    static boolean stessoNumero(String voluto, String vero) {
+        String a = voluto.replaceAll("[ ().-]", ""), b = vero.replaceAll("[ ().-]", "");
+        if (a.isEmpty()) return true;
+        if (a.length() < 9 || b.length() < 9) return a.equalsIgnoreCase(b);
+        return a.substring(a.length() - 9).equals(b.substring(b.length() - 9));
+    }
+
+    /** "lat,lon" valido, altrimenti null. */
+    static double[] zona(String s) {
+        String[] p = s.split(",");
+        if (p.length != 2) return null;
+        try {
+            double a = Double.parseDouble(p[0].trim()), o = Double.parseDouble(p[1].trim());
+            return Math.abs(a) <= 90 && Math.abs(o) <= 180 ? new double[]{a, o} : null;
+        } catch (NumberFormatException e) { return null; }
+    }
+
+    /**
+     * Sei nel posto? Con un margine del 20% in uscita, così sul bordo non va avanti e indietro.
+     * prima = com'era l'ultima volta (null se non si sa). Restituisce null se il posto non è scelto.
+     */
+    static Boolean inZona(double lat, double lon, String zona, int raggio, Boolean prima) {
+        double[] z = zona(zona);
+        if (z == null || raggio <= 0) return null;
+        double dLat = Math.toRadians(z[0] - lat), dLon = Math.toRadians(z[1] - lon);
+        double h = Math.pow(Math.sin(dLat / 2), 2) + Math.cos(Math.toRadians(lat)) * Math.cos(Math.toRadians(z[0])) * Math.pow(Math.sin(dLon / 2), 2);
+        double metri = 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h)));
+        return metri <= (Boolean.TRUE.equals(prima) ? raggio * 1.2 : raggio);
     }
 
     /** La condizione scritta dentro un blocco «Se» (c_tipo, c_…). */
