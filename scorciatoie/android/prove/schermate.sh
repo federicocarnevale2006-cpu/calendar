@@ -109,6 +109,25 @@ adb shell ls /sdcard/Movies/Scorciatoie | grep -q mp4 || { echo "manca: il video
 indietro; sleep 1; tocca "Diario"; sleep 2; foto 12-video
 vedo "video fatto segreto"
 vedo "fine vista"
+# prova vera 9: QR creato e riletto, JavaScript, SMS uscito, comando dalla rete e da un'app
+adb shell pm grant $P android.permission.READ_MEDIA_IMAGES
+adb shell pm grant $P android.permission.READ_SMS
+adb shell am force-stop $P
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 4
+tocca "Prova codici"; sleep 1
+adb shell input swipe 500 1900 500 300 300; sleep 1; adb shell input swipe 500 1900 500 300 300; sleep 2
+tocca "Prova adesso"; sleep 14
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 2; indietro; sleep 1
+adb forward tcp:8723 tcp:8723
+curl -s -m 5 "http://127.0.0.1:8723/aaaaaaaaaaaaaaaaaaaaaaaa?v=ciao" || true; sleep 2
+curl -s -m 5 "http://127.0.0.1:8723/cccccccccccccccccccccccc?v=ladro" || true; sleep 2
+adb shell am broadcast -a $P.ESTERNO -p $P --es codice bbbbbbbbbbbbbbbbbbbbbbbb --es testo salve >/dev/null; sleep 4
+tocca "Diario"; sleep 2; foto 13-codici
+vedo "codici ABC-QR"
+vedo "uscito prova inviata"
+vedo "dalla rete ciao"
+vedo "da un'app salve"
+if adb shell uiautomator dump /sdcard/v.xml >/dev/null && adb exec-out cat /sdcard/v.xml | grep -q "ladro"; then echo "::error::un codice sbagliato è passato"; exit 1; fi
 if adb logcat -d -b crash | grep -q "$P"; then adb logcat -d -b crash; echo "::error::L'app si è chiusa per un errore"; exit 1; fi
 adb shell pidof $P >/dev/null || { echo "::error::L'app non è più aperta"; exit 1; }
 echo "Schermate fatte"

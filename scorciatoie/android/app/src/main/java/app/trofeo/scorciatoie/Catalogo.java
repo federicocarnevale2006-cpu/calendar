@@ -12,7 +12,7 @@ final class Catalogo {
     static final int QUANDO = 0, SE = 1, FAI = 2;
 
     /** Come si sceglie un valore. */
-    enum Come { SCELTA, NUMERO, TESTO, ORA, GIORNI, BLUETOOTH, APP, APP_O_TUTTE, AUTOMAZIONE, VARIABILE, CONDIZIONE, ZONA, IMMAGINE, TAG }
+    enum Come { SCELTA, NUMERO, TESTO, ORA, GIORNI, BLUETOOTH, APP, APP_O_TUTTE, AUTOMAZIONE, VARIABILE, CONDIZIONE, ZONA, IMMAGINE, TAG, CODICE }
 
     static final class Campo {
         final String chiave, nome, iniziale; final Come come; final String[] scelte; final int min, max;
@@ -30,9 +30,18 @@ final class Catalogo {
         }
         Blocco nuovo() {
             Blocco b = new Blocco(id);
-            for (Campo c : campi) b.p.put(c.chiave, c.iniziale);
+            for (Campo c : campi) b.p.put(c.chiave, c.come == Come.CODICE ? codice() : c.iniziale);
             return b;
         }
+    }
+
+    /** 24 cifre a caso: la «password» di un collegamento. */
+    static String codice() {
+        byte[] b = new byte[12];
+        new java.security.SecureRandom().nextBytes(b);
+        StringBuilder s = new StringBuilder();
+        for (byte x : b) s.append(String.format("%02x", x & 255));
+        return s.toString();
     }
 
     private static Campo scelta(String k, String n, String... s) { return new Campo(k, n, Come.SCELTA, s[0], 0, 0, s); }
@@ -317,6 +326,23 @@ final class Catalogo {
         f("VIDEO", "Camera/Cartella", "🎥", "Registra un video", "video", scelta("lato", "Fotocamera", "dietro", "davanti"), numero("secondi", "Per quanti secondi", 15, 1, 300));
         f("METEO", "Interazioni web", "⛅", "Meteo di adesso (manda il posto fuori)", "", scelta("cosa", "Cosa", "descrizione", "temperatura", "sta piovendo", "vento (km/h)"), di("zona", "Di quale posto", Come.ZONA, ""), v3);
         f("CRIPTA", "Variabili", "🔐", "Cifra o decifra un testo", "", scelta("cosa", "Cosa fare", "cifra", "decifra"), testo("testo", "Testo", "{testo}"), testo("password", "Password", ""), v3);
+
+        Campo codice = di("codice", "Il collegamento", Come.CODICE, "");
+        q("WEBHOOK", "Connettività", "🕸️", "Arriva una richiesta dalla rete di casa", "", codice);
+        q("INTENT_RICEVUTO", "Specifiche di Scorciatoie", "📨", "Un'altra app manda un comando", "", codice);
+        q("SMS_INVIATO", "Chiamata/SMS", "📤", "Mandi un SMS", "sms_leggi");
+
+        s("S_MIC_MUTO", "Telefono", "🔇", "Microfono in silenzio", "", scelta("stato", "Deve essere", "muto", "attivo"));
+
+        Campo v4 = di("nome", "In quale variabile", Come.VARIABILE, "");
+        f("QR_CREA", "Camera/Cartella", "🔳", "Crea un codice QR", "sopra", testo("testo", "Cosa metterci", "{testo}"));
+        f("QR_LEGGI", "Camera/Cartella", "🔎", "Leggi un codice QR o a barre", "foto", scelta("da", "Da dove", "scatta una foto ora", "ultima foto"), v4);
+        f("CONTATTO", "Telefono", "👤", "Cerca in rubrica", "contatti", scelta("cosa", "Cosa cercare", "il numero di un nome", "il nome di un numero"), testo("chi", "Nome o numero", ""), v4);
+        f("VIVAVOCE", "Telefono", "📢", "Premi Vivavoce (durante una chiamata)", "accessibilita");
+        f("MICROFONO", "Telefono", "🔇", "Microfono in silenzio", "", scelta("stato", "Cosa fare", "muto", "attivo", "inverti"));
+        f("JAVASCRIPT", "Variabili", "🧠", "Esegui un JavaScript", "", testo("codice", "Codice (usa testo e v.nome, chiudi con return)", "return testo.length"), v4);
+        f("INTENT_INVIA", "Specifiche di Scorciatoie", "📡", "Invia un comando a un'altra app", "sopra", scelta("tipo", "Come", "messaggio", "apri schermata"), testo("azione", "Azione", ""), testo("app", "Pacchetto dell'app", ""), testo("dati", "Indirizzo (facoltativo)", ""), testo("extra", "Extra chiave=valore separati da ;", ""));
+        f("PANNELLO", "Lista Macro", "🎛️", "Pannello: scegli quale automazione eseguire", "sopra", testo("titolo", "Titolo", "Cosa faccio?"), testo("nomi", "Nomi delle automazioni separati da ;", ""));
     }
 
     static Tipo tipo(int genere, String id) {
@@ -359,6 +385,7 @@ final class Catalogo {
                 v = tipo(SE, x.tipo) == null ? "scegli la condizione" : frase(SE, x);
             }
             else if (c.come == Come.ZONA) v = v.isEmpty() ? "scegli il posto" : "il posto scelto";
+            else if (c.come == Come.CODICE) v = "codice " + (v.length() < 4 ? "?" : v.substring(0, 4) + "…");
             else if (c.come == Come.TAG) v = v.isEmpty() ? "prepara il tag" : "tag preparato";
             else if (c.come == Come.IMMAGINE) v = v.isEmpty() ? "scegli l'immagine" : "immagine scelta";
             else if (c.chiave.equals("raggio")) v = v + " m";

@@ -129,6 +129,71 @@ final class Esecutore {
         catch (SecurityException | java.io.IOException x) { throw new Exception("non riesco a leggere l'immagine: sceglila di nuovo"); }
     }
 
+    private Uri ultimaFoto() throws Exception {
+        try (android.database.Cursor q = c.getContentResolver().query(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                new String[]{android.provider.MediaStore.Images.Media._ID}, null, null, android.provider.MediaStore.Images.Media.DATE_ADDED + " DESC")) {
+            if (q != null && q.moveToFirst())
+                return android.content.ContentUris.withAppendedId(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, q.getLong(0));
+        } catch (SecurityException x) { throw new Exception("manca il permesso: foto"); }
+        throw new Exception("non trovo foto");
+    }
+
+    private String leggiQr(Uri foto) throws Exception {
+        android.graphics.ImageDecoder.Source s = android.graphics.ImageDecoder.createSource(c.getContentResolver(), foto);
+        android.graphics.Bitmap bm = android.graphics.ImageDecoder.decodeBitmap(s, (d, info, src) -> {
+            d.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);
+            int grande = Math.max(info.getSize().getWidth(), info.getSize().getHeight());
+            if (grande > 1600) d.setTargetSampleSize(Math.max(1, grande / 1200));
+        });
+        int[] p = new int[bm.getWidth() * bm.getHeight()];
+        bm.getPixels(p, 0, bm.getWidth(), 0, 0, bm.getWidth(), bm.getHeight());
+        return Qr.leggi(p, bm.getWidth(), bm.getHeight());
+    }
+
+    private void salvaEMostraQr(String testo) throws Exception {
+        android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(Qr.disegna(testo, 800), 800, 800, android.graphics.Bitmap.Config.ARGB_8888);
+        android.content.ContentValues v = new android.content.ContentValues();
+        v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, "QR_" + System.currentTimeMillis() + ".png");
+        v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "image/png");
+        v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/Scorciatoie");
+        Uri u = c.getContentResolver().insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+        try (java.io.OutputStream o = c.getContentResolver().openOutputStream(u)) { bm.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o); }
+        mostra(new Intent(Intent.ACTION_VIEW).setDataAndType(u, "image/png").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+    }
+
+    private String contatto(boolean cercoNumero, String chi) throws Exception {
+        if (chi.isEmpty()) throw new Exception("scrivi chi cercare");
+        Uri u = cercoNumero
+                ? Uri.withAppendedPath(android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_FILTER_URI, Uri.encode(chi))
+                : Uri.withAppendedPath(android.provider.ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(chi));
+        String colonna = cercoNumero ? android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER : android.provider.ContactsContract.PhoneLookup.DISPLAY_NAME;
+        try (android.database.Cursor q = c.getContentResolver().query(u, new String[]{colonna}, null, null, null)) {
+            if (q != null && q.moveToFirst() && q.getString(0) != null) return q.getString(0);
+        }
+        throw new Exception("in rubrica non trovo «" + chi + "»");
+    }
+
+    /** Comando a un'altra app scelta per nome. Mai verso se stessa, mai chiamate (quelle hanno il loro blocco e il loro limite). */
+    private void comando(Blocco b, Regole.Evento e) throws Exception {
+        String azione = b.s("azione").trim(), app = b.s("app").trim(), dati = riempi(b.s("dati"), e).trim();
+        if (azione.isEmpty()) throw new Exception("scrivi l'azione");
+        if (app.equals(c.getPackageName())) throw new Exception("non verso Scorciatoie stessa");
+        if (azione.contains("CALL")) throw new Exception("per chiamare usa il blocco «Chiama»");
+        if (dati.startsWith("file:")) throw new Exception("indirizzo non permesso");
+        Intent i = new Intent(azione);
+        if (!dati.isEmpty()) i.setData(Uri.parse(dati));
+        if (!app.isEmpty()) i.setPackage(app);
+        for (String coppia : riempi(b.s("extra"), e).split(";")) {
+            int k = coppia.indexOf('=');
+            if (k > 0) i.putExtra(coppia.substring(0, k).trim(), coppia.substring(k + 1));
+        }
+        if ("apri schermata".equals(b.s("tipo"))) mostra(i);
+        else {
+            if (app.isEmpty()) throw new Exception("scrivi il pacchetto dell'app");
+            c.sendBroadcast(i);
+        }
+    }
+
     private void tasto(int codice) {
         AudioManager a = c.getSystemService(AudioManager.class);
         a.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, codice));
@@ -512,6 +577,55 @@ final class Esecutore {
                 String r = "cifra".equals(b.s("cosa")) ? Cripta.cifra(t, b.s("password")) : Cripta.decifra(t, b.s("password"));
                 if (r.length() > 500) throw new Exception("testo troppo lungo per una variabile");
                 Variabili.scrivi(c, b.s("nome"), r);
+                break;
+            }
+            case "QR_CREA": {
+                esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
+                String t = riempi(b.s("testo"), e);
+                salvaEMostraQr(t);
+                break;
+            }
+            case "QR_LEGGI": {
+                if ("scatta una foto ora".equals(b.s("da"))) {
+                    esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
+                    String problema = Scatto.fai(c, "foto", false, 30);
+                    if (problema != null) throw new Exception(problema);
+                }
+                String letto = leggiQr(ultimaFoto());
+                if (letto == null) throw new Exception("nella foto non vedo codici");
+                Variabili.scrivi(c, b.s("nome"), letto);
+                break;
+            }
+            case "CONTATTO": {
+                esigi(c.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) == 0, "Contatti");
+                Variabili.scrivi(c, b.s("nome"), contatto(b.s("cosa").startsWith("il numero"), riempi(b.s("chi"), e).trim()));
+                break;
+            }
+            case "VIVAVOCE": {
+                int modo = c.getSystemService(AudioManager.class).getMode();
+                if (modo != AudioManager.MODE_IN_CALL && modo != AudioManager.MODE_IN_COMMUNICATION) throw new Exception("non sei in chiamata");
+                Accesso.toccaTesto("Vivavoce");
+                break;
+            }
+            case "MICROFONO": {
+                AudioManager a = c.getSystemService(AudioManager.class);
+                boolean muto = "muto".equals(b.s("stato")) || "inverti".equals(b.s("stato")) && !a.isMicrophoneMute();
+                a.setMicrophoneMute(muto);
+                if (a.isMicrophoneMute() != muto) throw new Exception("il telefono non lo permette");
+                break;
+            }
+            case "JAVASCRIPT": {
+                String r = Js.esegui(c, b.s("codice"), e.s("testo"), Variabili.tutte(c));
+                if (!b.s("nome").trim().isEmpty()) Variabili.scrivi(c, b.s("nome"), r.length() > 500 ? r.substring(0, 500) : r);
+                break;
+            }
+            case "INTENT_INVIA": comando(b, e); break;
+            case "PANNELLO": {
+                esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
+                String[] nomi = java.util.Arrays.stream(b.s("nomi").split(";")).map(String::trim).filter(x -> !x.isEmpty()).limit(20).toArray(String[]::new);
+                if (nomi.length == 0) throw new Exception("scrivi i nomi delle automazioni");
+                String scelta = Domanda.chiedi(c, b.s("titolo"), nomi, "");
+                if (scelta != null) Motore.avvia(c, new Intent(c, Motore.class).setAction(Motore.ESEGUI).putExtra("nome", scelta).putExtra("auto", true));
                 break;
             }
             case "CHIEDI_CONFERMA": {

@@ -26,6 +26,9 @@
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.NFC" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.READ_SMS" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.WRITE_SYNC_SETTINGS" />
     <uses-permission android:name="android.permission.READ_SYNC_SETTINGS" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
@@ -138,6 +141,11 @@
                 <data android:mimeType="application/vnd.app.trofeo.scorciatoie" />
             </intent-filter>
         </activity>
+
+        <!-- esposto per forza (comandi da altre app): senza il codice segreto dell'automazione non fa niente -->
+        <receiver android:name=".Esterno" android:exported="true">
+            <intent-filter><action android:name="app.trofeo.scorciatoie.ESTERNO" /></intent-filter>
+        </receiver>
 
         <activity android:name=".Scorciatoia" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:excludeFromRecents="true" android:taskAffinity="" />

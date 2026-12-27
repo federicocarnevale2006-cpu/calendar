@@ -326,6 +326,7 @@ public final class Motore extends Service implements Regole.Stato {
         }
         if (cosa.startsWith("schermo:")) return Accesso.vede(cosa.substring(8));
         switch (cosa) {
+            case "micMuto": return audio.isMicrophoneMute() ? "muto" : "attivo";
             case "sincronia": return android.content.ContentResolver.getMasterSyncAutomatically() ? "accesa" : "spenta";
             case "camera": return fotocamere.isEmpty() ? "libera" : "in uso";
             case "microfono": return microfono ? "in uso" : "libero";

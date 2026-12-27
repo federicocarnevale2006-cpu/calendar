@@ -47,7 +47,8 @@ final class Extra {
     private final Consumer<Regole.Evento> arriva;
     private final Handler io = new Handler(Looper.getMainLooper());
 
-    Extra(Context c, Consumer<Regole.Evento> arriva) { this.c = c; this.arriva = arriva; }
+    private final ServerLocale server;
+    Extra(Context c, Consumer<Regole.Evento> arriva) { this.c = c; this.arriva = arriva; server = new ServerLocale(c); }
 
     void aggiorna() {
         posizione(usa("ZONA_ENTRA", "ZONA_ESCI", "S_ZONA"));
@@ -55,6 +56,8 @@ final class Extra {
         sms(usa("SMS_ARRIVA"));
         calendario(usa("CAL_INIZIO", "CAL_FINE"));
         pulsanti();
+        server.imposta(usa("WEBHOOK"));
+        smsUsciti(usa("SMS_INVIATO"));
         nuoveFoto(usa("FOTO_SCATTATA"));
         Accesso.ascoltaVolume(usa("TASTO_VOLUME"));
     }
@@ -63,6 +66,8 @@ final class Extra {
         posizione(false); wifi(false); sms(false); calendario(false);
         Accesso.ascoltaVolume(false);
         nuoveFoto(false);
+        server.imposta(false);
+        smsUsciti(false);
         for (View v : mostrati.values()) c.getSystemService(WindowManager.class).removeView(v);
         mostrati.clear();
     }
@@ -184,6 +189,30 @@ final class Extra {
         IntentFilter f = new IntentFilter(Telephony.Sms.Intents.SMS_RECEIVED_ACTION);
         if (Build.VERSION.SDK_INT >= 33) c.registerReceiver(messaggi, f, "android.permission.BROADCAST_SMS", io, Context.RECEIVER_EXPORTED);
         else c.registerReceiver(messaggi, f, "android.permission.BROADCAST_SMS", io);
+    }
+
+    // ---- SMS inviati ----
+
+    private ContentObserver usciti;
+    private long ultimoSms;
+
+    private void smsUsciti(boolean serve) {
+        if (serve == (usciti != null)) return;
+        if (!serve) { c.getContentResolver().unregisterContentObserver(usciti); usciti = null; return; }
+        if (c.checkSelfPermission(android.Manifest.permission.READ_SMS) != 0) return;
+        ultimoSms = System.currentTimeMillis();
+        usciti = new ContentObserver(io) {
+            @Override public void onChange(boolean x, Uri u) {
+                try (Cursor q = c.getContentResolver().query(Telephony.Sms.Sent.CONTENT_URI, new String[]{"date", "address", "body"},
+                        "date>?", new String[]{String.valueOf(ultimoSms)}, "date DESC")) {
+                    if (q == null || !q.moveToFirst()) return;
+                    ultimoSms = q.getLong(0);
+                    String t = String.valueOf(q.getString(2));
+                    arriva.accept(new Regole.Evento("SMS_INVIATO", "da", String.valueOf(q.getString(1)), "testo", t.length() > 500 ? t.substring(0, 500) : t));
+                } catch (RuntimeException e) { /* permesso tolto */ }
+            }
+        };
+        c.getContentResolver().registerContentObserver(Uri.parse("content://sms"), true, usciti);
     }
 
     // ---- foto nuove ----

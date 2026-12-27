@@ -70,6 +70,8 @@ final class Regole {
                 return !a.id.equals(e.s("id")) && (b.s("quale").isEmpty() || b.s("quale").equals(e.s("id")) || b.s("quale_nome").equals(e.s("nome")));
             case "TAG_NFC":
                 return !b.s("tag").isEmpty() && b.s("tag").equals(e.s("tag"));
+            case "WEBHOOK": case "INTENT_RICEVUTO":
+                return !b.s("codice").isEmpty() && b.s("codice").equals(e.s("codice"));
             case "VAR_CAMBIATA":
                 return !b.s("nome").isEmpty() && b.s("nome").equals(e.s("nome"));
             case "WIDGET":
@@ -163,6 +165,7 @@ final class Regole {
                 if (v < 0 || soglia < 0) return false;
                 return "sotto".equals(b.s("verso")) || "meno di".equals(b.s("verso")) ? v < soglia : v > soglia;
             }
+            case "S_MIC_MUTO": return uguale(s, "micMuto", b.s("stato"));
             case "S_GPS": return uguale(s, "gps", b.s("stato"));
             case "S_VPN_ATTIVA": return uguale(s, "vpn", b.s("stato"));
             case "S_ZONA": {

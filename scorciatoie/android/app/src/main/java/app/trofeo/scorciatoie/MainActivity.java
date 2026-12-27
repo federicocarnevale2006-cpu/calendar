@@ -610,6 +610,22 @@ public final class MainActivity extends Activity {
                 | android.nfc.NfcAdapter.FLAG_READER_NFC_V, null);
     }
 
+    private void collegamento(Catalogo.Tipo t, Blocco b, Catalogo.Campo c, Fatto f) {
+        String codice = b.s(c.chiave).isEmpty() ? Catalogo.codice() : b.s(c.chiave);
+        boolean web = t.id.equals("WEBHOOK");
+        String testo = web ? "http://" + ServerLocale.mioIndirizzo() + ":" + ServerLocale.PORTA + "/" + codice + "?v=ciao"
+                : "Azione: app.trofeo.scorciatoie.ESTERNO\nPacchetto: app.trofeo.scorciatoie\nExtra codice: " + codice + "\nExtra testo: (facoltativo)";
+        new Foglio(st, "Il collegamento")
+                .testo((web ? "Funziona solo dalla rete di casa. Chi sulla stessa rete vede questo indirizzo può far partire l'automazione: non darlo in giro.\n\n"
+                        : "Chi ha questo codice può far partire l'automazione.\n\n") + testo)
+                .pulsante("Copia", true, 0, () -> {
+                    getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("Scorciatoie", testo));
+                    f.con(codice, null);
+                })
+                .pulsante("Crea un codice nuovo", false, Stile.ROSSO, () -> f.con(Catalogo.codice(), null))
+                .pulsante("Chiudi", false, Stile.TESTO, () -> f.con(codice, null)).mostra();
+    }
+
     private void icona(Automazione a) {
         android.content.pm.ShortcutManager m = getSystemService(android.content.pm.ShortcutManager.class);
         if (!m.isRequestPinShortcutSupported()) { Toast.makeText(this, "La tua schermata home non lo permette", Toast.LENGTH_LONG).show(); return; }
@@ -651,6 +667,7 @@ public final class MainActivity extends Activity {
                 break;
             }
             case TAG: preparaTag(avanti); break;
+            case CODICE: collegamento(t, b, c, avanti); break;
             case CONDIZIONE:
                 catalogo(Catalogo.SE, x -> {
                     Blocco cond = x.nuovo();
@@ -736,6 +753,8 @@ public final class MainActivity extends Activity {
             case "vpn": return VpnService.prepare(this) == null;
             case "fotocamera": return checkSelfPermission(Manifest.permission.CAMERA) == 0 && Settings.canDrawOverlays(this);
             case "microfono": return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == 0 && Settings.canDrawOverlays(this);
+            case "contatti": return checkSelfPermission(Manifest.permission.READ_CONTACTS) == 0;
+            case "sms_leggi": return checkSelfPermission(Manifest.permission.READ_SMS) == 0;
             case "foto": return checkSelfPermission(permessoFoto()) == 0;
             case "video": return checkSelfPermission(Manifest.permission.CAMERA) == 0 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == 0
                     && Settings.canDrawOverlays(this);
@@ -781,6 +800,8 @@ public final class MainActivity extends Activity {
                     else startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, mio));   // per il riquadro visibile
                     break;
                 }
+                case "contatti": requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 1); break;
+                case "sms_leggi": requestPermissions(new String[]{Manifest.permission.READ_SMS}, 1); break;
                 case "foto": requestPermissions(new String[]{permessoFoto()}, 1); break;
                 case "video":
                     if (checkSelfPermission(Manifest.permission.CAMERA) != 0 || checkSelfPermission(Manifest.permission.RECORD_AUDIO) != 0)
@@ -824,6 +845,8 @@ public final class MainActivity extends Activity {
                 case "posizione": n = new String[]{"Posizione, sempre", "Per i posti e il nome del Wi-Fi. Resta sul telefono"}; break;
                 case "fotocamera": n = new String[]{"Fotocamera e riquadro", "Per le foto. Vedi sempre quando scatta"}; break;
                 case "microfono": n = new String[]{"Microfono e riquadro", "Per registrare. Vedi sempre quando registra"}; break;
+                case "contatti": n = new String[]{"Rubrica", "Per cercare un nome o un numero"}; break;
+                case "sms_leggi": n = new String[]{"Leggere SMS", "Per sapere quando ne mandi uno"}; break;
                 case "foto": n = new String[]{"Foto", "Per l'ultima foto e le foto nuove"}; break;
                 case "video": n = new String[]{"Fotocamera, microfono e riquadro", "Per i video. Vedi sempre quando filma"}; break;
                 case "chiamare": n = new String[]{"Chiamare", "Per le chiamate che partono da sole"}; break;
@@ -914,7 +937,7 @@ public final class MainActivity extends Activity {
                 try (InputStream in = getContentResolver().openInputStream(dati.getData())) { b = App.leggi(in, 1_000_000); }
                 List<Automazione> nuove = Automazione.leggiTutte(new String(b, StandardCharsets.UTF_8));
                 new Foglio(st, "Aggiungere " + nuove.size() + " automazioni?")
-                        .testo("Arrivano spente: controllale e accendile." + (nuove.stream().anyMatch(x -> x.fai.stream().anyMatch(y -> y.tipo.equals("WEB") || y.tipo.equals("SMS_INVIA") || y.tipo.equals("WHATSAPP") || y.tipo.equals("CHIAMA_SUBITO") || y.tipo.equals("NOTIFICA_RISPONDI") || y.tipo.equals("VIDEO") || y.tipo.equals("METEO") || y.tipo.equals("AI_CHIEDI") || y.tipo.equals("FOTO") || y.tipo.equals("REGISTRA") || y.tipo.startsWith("TOCCA") || y.tipo.equals("SCRIVI_CAMPO")))
+                        .testo("Arrivano spente: controllale e accendile." + (nuove.stream().anyMatch(x -> x.quando.stream().anyMatch(y -> y.tipo.equals("WEBHOOK") || y.tipo.equals("INTENT_RICEVUTO"))) || nuove.stream().anyMatch(x -> x.fai.stream().anyMatch(y -> y.tipo.equals("WEB") || y.tipo.equals("SMS_INVIA") || y.tipo.equals("WHATSAPP") || y.tipo.equals("CHIAMA_SUBITO") || y.tipo.equals("NOTIFICA_RISPONDI") || y.tipo.equals("VIDEO") || y.tipo.equals("METEO") || y.tipo.equals("INTENT_INVIA") || y.tipo.equals("JAVASCRIPT") || y.tipo.equals("AI_CHIEDI") || y.tipo.equals("FOTO") || y.tipo.equals("REGISTRA") || y.tipo.startsWith("TOCCA") || y.tipo.equals("SCRIVI_CAMPO")))
                                 ? "\n\nAttenzione: alcune mandano dati o SMS, toccano lo schermo, scattano o registrano da sole. Controllale bene prima di accenderle." : ""))
                         .pulsante("Aggiungi", true, 0, () -> {
                             for (Automazione a : nuove) { a.id = ""; a.attiva = false; App.salva(this, a); }

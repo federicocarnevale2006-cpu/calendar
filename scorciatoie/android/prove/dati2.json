@@ -2,6 +2,59 @@
 "versione": 1,
 "automazioni": [
 {
+"id": "p11",
+"nome": "Prova codici",
+"attiva": true,
+"quando": [
+{
+"tipo": "ICONA",
+"p": {}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "QR_CREA",
+"p": {
+"testo": "abc-qr"
+}
+},
+{
+"tipo": "ATTENDI",
+"p": {
+"secondi": "2"
+}
+},
+{
+"tipo": "QR_LEGGI",
+"p": {
+"da": "ultima foto",
+"nome": "q"
+}
+},
+{
+"tipo": "JAVASCRIPT",
+"p": {
+"codice": "return v.q.toUpperCase()",
+"nome": "j"
+}
+},
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "codici {v:j}"
+}
+},
+{
+"tipo": "SMS_INVIA",
+"p": {
+"numero": "5554",
+"testo": "prova inviata"
+}
+}
+]
+},
+{
 "id": "p9",
 "nome": "Prova video",
 "attiva": true,
@@ -222,6 +275,70 @@
 "tipo": "REGISTRO",
 "p": {
 "testo": "gps spento visto"
+}
+}
+]
+},
+{
+"id": "p12",
+"nome": "Dalla rete",
+"attiva": true,
+"quando": [
+{
+"tipo": "WEBHOOK",
+"p": {
+"codice": "aaaaaaaaaaaaaaaaaaaaaaaa"
+}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "dalla rete {testo}"
+}
+}
+]
+},
+{
+"id": "p13",
+"nome": "Da un'app",
+"attiva": true,
+"quando": [
+{
+"tipo": "INTENT_RICEVUTO",
+"p": {
+"codice": "bbbbbbbbbbbbbbbbbbbbbbbb"
+}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "da un'app {testo}"
+}
+}
+]
+},
+{
+"id": "p14",
+"nome": "SMS uscito",
+"attiva": true,
+"quando": [
+{
+"tipo": "SMS_INVIATO",
+"p": {}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "uscito {testo}"
 }
 }
 ]
