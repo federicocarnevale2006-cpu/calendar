@@ -23,6 +23,20 @@ android {
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 
+// stampa e controlla l'impronta della libreria esterna: se cambia, la compilazione si ferma
+def IMPRONTE = ["core-3.5.3.jar": ""]
+tasks.register("controllaLibrerie") {
+    doLast {
+        configurations.releaseRuntimeClasspath.files.each { f ->
+            def h = java.security.MessageDigest.getInstance("SHA-256").digest(f.bytes).encodeHex().toString()
+            println "IMPRONTA ${f.name} ${h}"
+            if (!IMPRONTE.containsKey(f.name)) throw new GradleException("libreria non prevista: ${f.name}")
+            if (IMPRONTE[f.name] && IMPRONTE[f.name] != h) throw new GradleException("impronta diversa per ${f.name}")
+        }
+    }
+}
+preBuild.dependsOn "controllaLibrerie"
+
 dependencies {
     // codici QR, tutto sul telefono. Versione fissa e impronta controllata a ogni compilazione
     implementation "com.google.zxing:core:3.5.3"

@@ -940,7 +940,9 @@ public final class MainActivity extends Activity {
                         .testo("Arrivano spente: controllale e accendile." + (nuove.stream().anyMatch(x -> x.quando.stream().anyMatch(y -> y.tipo.equals("WEBHOOK") || y.tipo.equals("INTENT_RICEVUTO"))) || nuove.stream().anyMatch(x -> x.fai.stream().anyMatch(y -> y.tipo.equals("WEB") || y.tipo.equals("SMS_INVIA") || y.tipo.equals("WHATSAPP") || y.tipo.equals("CHIAMA_SUBITO") || y.tipo.equals("NOTIFICA_RISPONDI") || y.tipo.equals("VIDEO") || y.tipo.equals("METEO") || y.tipo.equals("INTENT_INVIA") || y.tipo.equals("JAVASCRIPT") || y.tipo.equals("AI_CHIEDI") || y.tipo.equals("FOTO") || y.tipo.equals("REGISTRA") || y.tipo.startsWith("TOCCA") || y.tipo.equals("SCRIVI_CAMPO")))
                                 ? "\n\nAttenzione: alcune mandano dati o SMS, toccano lo schermo, scattano o registrano da sole. Controllale bene prima di accenderle." : ""))
                         .pulsante("Aggiungi", true, 0, () -> {
-                            for (Automazione a : nuove) { a.id = ""; a.attiva = false; App.salva(this, a); }
+                            for (Automazione a : nuove) { a.id = ""; a.attiva = false;
+                                // i collegamenti segreti arrivati da fuori li conosce anche chi ha fatto il file: se ne creano di nuovi
+                                for (Blocco k : a.quando) if (k.tipo.equals("WEBHOOK") || k.tipo.equals("INTENT_RICEVUTO")) k.p.put("codice", Catalogo.codice()); App.salva(this, a); }
                             casa();
                         }).pulsante("Annulla", false, Stile.TESTO, null).mostra();
             }

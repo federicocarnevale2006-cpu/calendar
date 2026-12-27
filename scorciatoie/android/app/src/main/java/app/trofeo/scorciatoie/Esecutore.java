@@ -183,9 +183,10 @@ final class Esecutore {
         Intent i = new Intent(azione);
         if (!dati.isEmpty()) i.setData(Uri.parse(dati));
         if (!app.isEmpty()) i.setPackage(app);
-        for (String coppia : riempi(b.s("extra"), e).split(";")) {
+        // prima si divide, poi si riempie: un testo arrivato da fuori non può aggiungere altri extra
+        for (String coppia : b.s("extra").split(";")) {
             int k = coppia.indexOf('=');
-            if (k > 0) i.putExtra(coppia.substring(0, k).trim(), coppia.substring(k + 1));
+            if (k > 0) i.putExtra(coppia.substring(0, k).trim(), riempi(coppia.substring(k + 1), e));
         }
         if ("apri schermata".equals(b.s("tipo"))) mostra(i);
         else {
