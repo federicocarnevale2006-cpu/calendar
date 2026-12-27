@@ -620,7 +620,7 @@ final class Esecutore {
                 break;
             }
             case "INTENT_INVIA": comando(b, e); break;
-            case "PANNELLO": {
+            case "SCEGLI_MACRO": {
                 esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
                 String[] nomi = java.util.Arrays.stream(b.s("nomi").split(";")).map(String::trim).filter(x -> !x.isEmpty()).limit(20).toArray(String[]::new);
                 if (nomi.length == 0) throw new Exception("scrivi i nomi delle automazioni");
