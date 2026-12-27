@@ -12,7 +12,7 @@ final class Catalogo {
     static final int QUANDO = 0, SE = 1, FAI = 2;
 
     /** Come si sceglie un valore. */
-    enum Come { SCELTA, NUMERO, TESTO, ORA, GIORNI, BLUETOOTH, APP, APP_O_TUTTE, AUTOMAZIONE, VARIABILE, CONDIZIONE, ZONA, IMMAGINE }
+    enum Come { SCELTA, NUMERO, TESTO, ORA, GIORNI, BLUETOOTH, APP, APP_O_TUTTE, AUTOMAZIONE, VARIABILE, CONDIZIONE, ZONA, IMMAGINE, TAG }
 
     static final class Campo {
         final String chiave, nome, iniziale; final Come come; final String[] scelte; final int min, max;
@@ -283,6 +283,40 @@ final class Catalogo {
         f("POPUP_VOLUME", "Volume", "🎚️", "Mostra il pannello del volume", "");
         f("TIENI_ACCESO", "Schermo", "💡", "Tieni lo schermo acceso", "", scelta("stato", "Tienilo", "acceso", "normale"), numero("minuti", "Al massimo per minuti", 30, 1, 240));
         f("SFONDO", "Impostazioni del dispositivo", "🖼️", "Cambia sfondo", "", di("foto", "Immagine", Come.IMMAGINE, ""), scelta("dove", "Dove", "home e blocco", "solo home", "solo blocco"));
+
+        Campo finita = di("quale", "Quale automazione (vuoto = qualsiasi)", Come.AUTOMAZIONE, "");
+        q("AUTOMAZIONE_FINITA", "Specifiche di Scorciatoie", "🏁", "Un'automazione finisce", "", finita);
+        q("AUTOMAZIONE_ERRORE", "Specifiche di Scorciatoie", "⚠️", "Un'automazione va in errore", "", finita);
+        q("DOCK_ON", "Eventi del dispositivo", "🔌", "Metti il telefono nella base", "");
+        q("DOCK_OFF", "Eventi del dispositivo", "🔌", "Togli il telefono dalla base", "");
+        q("SALVASCHERMO_ON", "Eventi del dispositivo", "🌙", "Parte il salvaschermo", "");
+        q("SALVASCHERMO_OFF", "Eventi del dispositivo", "🌙", "Si ferma il salvaschermo", "");
+        q("ROAMING_ON", "Connettività", "🌍", "Vai in roaming", "");
+        q("ROAMING_OFF", "Connettività", "🌍", "Esci dal roaming", "");
+        q("CAMERA_ON", "Eventi del dispositivo", "📷", "Un'app usa la fotocamera", "");
+        q("CAMERA_OFF", "Eventi del dispositivo", "📷", "La fotocamera si libera", "");
+        q("MIC_ON", "Eventi del dispositivo", "🎙️", "Un'app usa il microfono", "");
+        q("MIC_OFF", "Eventi del dispositivo", "🎙️", "Il microfono si libera", "");
+        q("FOTO_SCATTATA", "Eventi del dispositivo", "🖼️", "Scatti una foto", "foto");
+        q("TAG_NFC", "Input utente", "💳", "Avvicini un tag NFC", "", di("tag", "Il tag", Come.TAG, ""));
+
+        s("S_SINCRONIA", "Connettività", "🔄", "Sincronizzazione automatica", "", scelta("stato", "Deve essere", "accesa", "spenta"));
+        s("S_DATI_USATI", "Connettività", "📊", "Dati mobili usati dall'accensione", "", scelta("verso", "Sono", "sopra", "sotto"), numero("mb", "Megabyte", 500, 1, 100000));
+        s("S_ACCESO_DA", "Stato del dispositivo", "⏱️", "Telefono acceso da", "", scelta("verso", "Da", "più di", "meno di"), numero("minuti", "Minuti", 60, 1, 100000));
+        s("S_CAMERA", "Stato del dispositivo", "📷", "Fotocamera", "", scelta("stato", "Deve essere", "in uso", "libera"));
+        s("S_MIC", "Stato del dispositivo", "🎙️", "Microfono", "", scelta("stato", "Deve essere", "in uso", "libero"));
+
+        Campo v3 = di("nome", "In quale variabile", Come.VARIABILE, "");
+        f("CRONOMETRO", "Data/Orario", "⏱️", "Cronometro", "", scelta("cosa", "Cosa fare", "avvia", "leggi i secondi", "ferma", "azzera"), testo("crono", "Nome del cronometro", "1"), di("nome", "Variabile (per leggere o fermare)", Come.VARIABILE, ""));
+        f("SCHEDA", "Lista Macro", "🗂️", "Accendi o spegni una scheda intera", "", testo("scheda", "Nome della scheda", ""), scelta("stato", "Cosa fare", "spegni", "accendi", "inverti"));
+        f("SINCRONIA", "Connettività", "🔄", "Sincronizzazione automatica", "", scelta("stato", "Cosa fare", "accendi", "spegni", "inverti"));
+        f("NOTIFICA_PREMI", "Notifiche", "👆", "Premi un pulsante di una notifica", "ascolto", di("app", "Di quale app", Come.APP, ""), testo("pulsante", "Scritta del pulsante", ""));
+        f("NOTIFICA_APRI", "Notifiche", "↗️", "Apri una notifica", "ascolto", di("app", "Di quale app", Come.APP, ""));
+        f("NOTIFICA_RISPONDI", "Messaggistica", "↩️", "Rispondi a una notifica (parte da solo)", "ascolto", di("app", "Di quale app", Come.APP, ""), testo("testo", "Risposta", ""));
+        f("ULTIMA_FOTO", "Camera/Cartella", "🖼️", "Ultima foto", "foto", scelta("cosa", "Cosa fare", "aprila", "condividila"));
+        f("VIDEO", "Camera/Cartella", "🎥", "Registra un video", "video", scelta("lato", "Fotocamera", "dietro", "davanti"), numero("secondi", "Per quanti secondi", 15, 1, 300));
+        f("METEO", "Interazioni web", "⛅", "Meteo di adesso (manda il posto fuori)", "", scelta("cosa", "Cosa", "descrizione", "temperatura", "sta piovendo", "vento (km/h)"), di("zona", "Di quale posto", Come.ZONA, ""), v3);
+        f("CRIPTA", "Variabili", "🔐", "Cifra o decifra un testo", "", scelta("cosa", "Cosa fare", "cifra", "decifra"), testo("testo", "Testo", "{testo}"), testo("password", "Password", ""), v3);
     }
 
     static Tipo tipo(int genere, String id) {
@@ -325,6 +359,7 @@ final class Catalogo {
                 v = tipo(SE, x.tipo) == null ? "scegli la condizione" : frase(SE, x);
             }
             else if (c.come == Come.ZONA) v = v.isEmpty() ? "scegli il posto" : "il posto scelto";
+            else if (c.come == Come.TAG) v = v.isEmpty() ? "prepara il tag" : "tag preparato";
             else if (c.come == Come.IMMAGINE) v = v.isEmpty() ? "scegli l'immagine" : "immagine scelta";
             else if (c.chiave.equals("raggio")) v = v + " m";
             else if (c.come == Come.VARIABILE) v = v.isEmpty() ? (b.tipo.equals("WEB") ? "" : "scegli la variabile") : v;

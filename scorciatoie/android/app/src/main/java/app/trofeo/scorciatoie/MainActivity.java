@@ -594,6 +594,22 @@ public final class MainActivity extends Activity {
         f.mostra();
     }
 
+    private void preparaTag(Fatto f) {
+        android.nfc.NfcAdapter n = android.nfc.NfcAdapter.getDefaultAdapter(this);
+        if (n == null || !n.isEnabled()) { Toast.makeText(this, n == null ? "Questo telefono non ha l'NFC" : "Accendi l'NFC e riprova", Toast.LENGTH_LONG).show(); return; }
+        String codice = java.util.UUID.randomUUID().toString();
+        Foglio g = new Foglio(st, "Avvicina il tag").testo("Tienilo dietro il telefono. Quello che c'è scritto sopra verrà sostituito.")
+                .pulsante("Annulla", false, Stile.TESTO, null).allaChiusura(() -> n.disableReaderMode(this));
+        g.mostra();
+        n.enableReaderMode(this, tag -> {
+            try {
+                TagNfc.scrivi(tag, codice);
+                runOnUiThread(() -> { g.chiudi(); f.con(codice, null); Toast.makeText(this, "Tag preparato", Toast.LENGTH_SHORT).show(); });
+            } catch (Exception x) { runOnUiThread(() -> Toast.makeText(this, x.getMessage() == null ? "Riprova" : x.getMessage(), Toast.LENGTH_LONG).show()); }
+        }, android.nfc.NfcAdapter.FLAG_READER_NFC_A | android.nfc.NfcAdapter.FLAG_READER_NFC_B | android.nfc.NfcAdapter.FLAG_READER_NFC_F
+                | android.nfc.NfcAdapter.FLAG_READER_NFC_V, null);
+    }
+
     private void icona(Automazione a) {
         android.content.pm.ShortcutManager m = getSystemService(android.content.pm.ShortcutManager.class);
         if (!m.isRequestPinShortcutSupported()) { Toast.makeText(this, "La tua schermata home non lo permette", Toast.LENGTH_LONG).show(); return; }
@@ -634,6 +650,7 @@ public final class MainActivity extends Activity {
                 startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), IMMAGINE);
                 break;
             }
+            case TAG: preparaTag(avanti); break;
             case CONDIZIONE:
                 catalogo(Catalogo.SE, x -> {
                     Blocco cond = x.nuovo();
@@ -704,6 +721,10 @@ public final class MainActivity extends Activity {
         return s;
     }
 
+    private static String permessoFoto() {
+        return android.os.Build.VERSION.SDK_INT >= 33 ? Manifest.permission.READ_MEDIA_IMAGES : Manifest.permission.READ_EXTERNAL_STORAGE;
+    }
+
     private boolean ha(String p) {
         switch (p) {
             case "bt": return Build.VERSION.SDK_INT < 31 || checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == 0;
@@ -715,6 +736,9 @@ public final class MainActivity extends Activity {
             case "vpn": return VpnService.prepare(this) == null;
             case "fotocamera": return checkSelfPermission(Manifest.permission.CAMERA) == 0 && Settings.canDrawOverlays(this);
             case "microfono": return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == 0 && Settings.canDrawOverlays(this);
+            case "foto": return checkSelfPermission(permessoFoto()) == 0;
+            case "video": return checkSelfPermission(Manifest.permission.CAMERA) == 0 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == 0
+                    && Settings.canDrawOverlays(this);
             case "chiamare": return checkSelfPermission(Manifest.permission.CALL_PHONE) == 0 && Settings.canDrawOverlays(this);
             case "posizione": return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == 0
                     && checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == 0;
@@ -757,6 +781,12 @@ public final class MainActivity extends Activity {
                     else startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, mio));   // per il riquadro visibile
                     break;
                 }
+                case "foto": requestPermissions(new String[]{permessoFoto()}, 1); break;
+                case "video":
+                    if (checkSelfPermission(Manifest.permission.CAMERA) != 0 || checkSelfPermission(Manifest.permission.RECORD_AUDIO) != 0)
+                        requestPermissions(new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, 1);
+                    else startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, mio));
+                    break;
                 case "chiamare":
                     if (checkSelfPermission(Manifest.permission.CALL_PHONE) != 0) requestPermissions(new String[]{Manifest.permission.CALL_PHONE}, 1);
                     else startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, mio));
@@ -794,6 +824,8 @@ public final class MainActivity extends Activity {
                 case "posizione": n = new String[]{"Posizione, sempre", "Per i posti e il nome del Wi-Fi. Resta sul telefono"}; break;
                 case "fotocamera": n = new String[]{"Fotocamera e riquadro", "Per le foto. Vedi sempre quando scatta"}; break;
                 case "microfono": n = new String[]{"Microfono e riquadro", "Per registrare. Vedi sempre quando registra"}; break;
+                case "foto": n = new String[]{"Foto", "Per l'ultima foto e le foto nuove"}; break;
+                case "video": n = new String[]{"Fotocamera, microfono e riquadro", "Per i video. Vedi sempre quando filma"}; break;
                 case "chiamare": n = new String[]{"Chiamare", "Per le chiamate che partono da sole"}; break;
                 case "calendario": n = new String[]{"Calendario", "Per reagire ai tuoi impegni"}; break;
                 case "sms_ricevi": n = new String[]{"Ricevere SMS", "Per reagire agli SMS"}; break;
@@ -882,7 +914,7 @@ public final class MainActivity extends Activity {
                 try (InputStream in = getContentResolver().openInputStream(dati.getData())) { b = App.leggi(in, 1_000_000); }
                 List<Automazione> nuove = Automazione.leggiTutte(new String(b, StandardCharsets.UTF_8));
                 new Foglio(st, "Aggiungere " + nuove.size() + " automazioni?")
-                        .testo("Arrivano spente: controllale e accendile." + (nuove.stream().anyMatch(x -> x.fai.stream().anyMatch(y -> y.tipo.equals("WEB") || y.tipo.equals("SMS_INVIA") || y.tipo.equals("WHATSAPP") || y.tipo.equals("CHIAMA_SUBITO") || y.tipo.equals("AI_CHIEDI") || y.tipo.equals("FOTO") || y.tipo.equals("REGISTRA") || y.tipo.startsWith("TOCCA") || y.tipo.equals("SCRIVI_CAMPO")))
+                        .testo("Arrivano spente: controllale e accendile." + (nuove.stream().anyMatch(x -> x.fai.stream().anyMatch(y -> y.tipo.equals("WEB") || y.tipo.equals("SMS_INVIA") || y.tipo.equals("WHATSAPP") || y.tipo.equals("CHIAMA_SUBITO") || y.tipo.equals("NOTIFICA_RISPONDI") || y.tipo.equals("VIDEO") || y.tipo.equals("METEO") || y.tipo.equals("AI_CHIEDI") || y.tipo.equals("FOTO") || y.tipo.equals("REGISTRA") || y.tipo.startsWith("TOCCA") || y.tipo.equals("SCRIVI_CAMPO")))
                                 ? "\n\nAttenzione: alcune mandano dati o SMS, toccano lo schermo, scattano o registrano da sole. Controllale bene prima di accenderle." : ""))
                         .pulsante("Aggiungi", true, 0, () -> {
                             for (Automazione a : nuove) { a.id = ""; a.attiva = false; App.salva(this, a); }

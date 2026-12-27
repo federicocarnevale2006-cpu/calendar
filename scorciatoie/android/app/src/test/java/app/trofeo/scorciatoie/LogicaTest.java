@@ -62,6 +62,22 @@ public class LogicaTest {
         assertTrue(Automazione.leggiTutte(Automazione.scriviTutte(java.util.Collections.singletonList(conId(a)))).get(0).unaBasta);
     }
 
+    @Test public void cifraEDecifra() throws Exception {
+        String c = Cripta.cifra("ciao perché", "segreta");
+        assertEquals("ciao perché", Cripta.decifra(c, "segreta"));
+        assertFalse(c.equals(Cripta.cifra("ciao perché", "segreta")));
+        assertThrows(Exception.class, () -> Cripta.decifra(c, "altra"));
+        assertThrows(Exception.class, () -> Cripta.decifra("non è base64", "segreta"));
+    }
+
+    @Test public void finitaNonSuSeStessa() {
+        Automazione a = new Automazione();
+        a.id = "uno";
+        Blocco b = new Blocco("AUTOMAZIONE_FINITA", "quale", "", "quale_nome", "");
+        assertFalse(Regole.scatta(a, b, new Regole.Evento("AUTOMAZIONE_FINITA", "id", "uno", "nome", "x")));
+        assertTrue(Regole.scatta(a, b, new Regole.Evento("AUTOMAZIONE_FINITA", "id", "due", "nome", "y")));
+    }
+
     private static Automazione conId(Automazione a) { a.id = "x1"; a.nome = "x"; return a; }
 
     private static final class StatoFinto implements Regole.Stato {

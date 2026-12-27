@@ -2,6 +2,90 @@
 "versione": 1,
 "automazioni": [
 {
+"id": "p9",
+"nome": "Prova video",
+"attiva": true,
+"quando": [
+{
+"tipo": "ICONA",
+"p": {}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "CRONOMETRO",
+"p": {
+"cosa": "avvia",
+"crono": "1",
+"nome": ""
+}
+},
+{
+"tipo": "CRIPTA",
+"p": {
+"cosa": "cifra",
+"testo": "segreto",
+"password": "x",
+"nome": "c"
+}
+},
+{
+"tipo": "CRIPTA",
+"p": {
+"cosa": "decifra",
+"testo": "{v:c}",
+"password": "x",
+"nome": "d"
+}
+},
+{
+"tipo": "VIDEO",
+"p": {
+"lato": "dietro",
+"secondi": "3"
+}
+},
+{
+"tipo": "CRONOMETRO",
+"p": {
+"cosa": "ferma",
+"crono": "1",
+"nome": "sec"
+}
+},
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "video fatto {v:d}"
+}
+}
+]
+},
+{
+"id": "p10",
+"nome": "Dopo il video",
+"attiva": true,
+"quando": [
+{
+"tipo": "AUTOMAZIONE_FINITA",
+"p": {
+"quale": "p9",
+"quale_nome": "Prova video"
+}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "fine vista"
+}
+}
+]
+},
+{
 "id": "p6",
 "nome": "Prova testi",
 "attiva": true,

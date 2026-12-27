@@ -101,6 +101,14 @@ vedo "gps spento visto"
 vedo "chiamata persa vista"
 tocca "Casa"; sleep 1
 
+# prova vera 8: video, cronometro, cifratura e «un'automazione finisce»
+tocca "Casa"; sleep 1; tocca "Prova video"; sleep 1
+adb shell input swipe 500 1900 500 300 300; sleep 1; adb shell input swipe 500 1900 500 300 300; sleep 2
+tocca "Prova adesso"; sleep 14
+adb shell ls /sdcard/Movies/Scorciatoie | grep -q mp4 || { echo "manca: il video"; exit 1; }
+indietro; sleep 1; tocca "Diario"; sleep 2; foto 12-video
+vedo "video fatto segreto"
+vedo "fine vista"
 if adb logcat -d -b crash | grep -q "$P"; then adb logcat -d -b crash; echo "::error::L'app si è chiusa per un errore"; exit 1; fi
 adb shell pidof $P >/dev/null || { echo "::error::L'app non è più aperta"; exit 1; }
 echo "Schermate fatte"

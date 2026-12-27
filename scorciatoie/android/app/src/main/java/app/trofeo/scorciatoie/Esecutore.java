@@ -449,6 +449,71 @@ final class Esecutore {
             case "POPUP_VOLUME": c.getSystemService(AudioManager.class).adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_SAME, AudioManager.FLAG_SHOW_UI); break;
             case "TIENI_ACCESO": tieniAcceso("acceso".equals(b.s("stato")) ? Math.max(1, Math.min(240, b.n("minuti", 30))) : 0); break;
             case "SFONDO": sfondo(b.s("foto"), b.s("dove")); break;
+            case "CRONOMETRO": {
+                android.content.SharedPreferences p = c.getSharedPreferences("cronometri", Context.MODE_PRIVATE);
+                String k = b.s("crono").trim(), cosa = b.s("cosa");
+                long ora = android.os.SystemClock.elapsedRealtime(), da = p.getLong(k, -1);
+                if (cosa.equals("avvia")) { p.edit().putLong(k, ora).apply(); break; }
+                if (cosa.equals("azzera")) { p.edit().remove(k).apply(); break; }
+                if (da < 0 || da > ora) throw new Exception("il cronometro non è partito");
+                if (!b.s("nome").trim().isEmpty()) Variabili.scrivi(c, b.s("nome"), String.valueOf((ora - da) / 1000));
+                if (cosa.equals("ferma")) p.edit().remove(k).apply();
+                break;
+            }
+            case "SCHEDA": {
+                String nome = b.s("scheda").trim(), cosa = b.s("stato");
+                Schede.Scheda scelta = null;
+                for (Schede.Scheda s : Schede.raggruppa(App.tutte(c))) if (s.titolo.equalsIgnoreCase(nome)) scelta = s;
+                if (scelta == null) throw new Exception("non c'è la scheda «" + nome + "»");
+                boolean tutte = true;
+                for (Automazione a : scelta.casi) tutte &= a.attiva;
+                boolean accendi = cosa.equals("accendi") || cosa.equals("inverti") && !tutte;
+                for (Automazione a : scelta.casi) { a.attiva = accendi; App.salva(c, a); }
+                Motore.programma(c);
+                Tasti.aggiorna(c);
+                Motore.avvia(c, null);
+                break;
+            }
+            case "SINCRONIA": {
+                boolean ora = android.content.ContentResolver.getMasterSyncAutomatically();
+                android.content.ContentResolver.setMasterSyncAutomatically("accendi".equals(b.s("stato")) || "inverti".equals(b.s("stato")) && !ora);
+                break;
+            }
+            case "NOTIFICA_APRI": Notifiche.apri(b.s("app")); break;
+            case "NOTIFICA_PREMI": Notifiche.premi(b.s("app"), b.s("pulsante")); break;
+            case "NOTIFICA_RISPONDI": {
+                String t = riempi(b.s("testo"), e);
+                if (t.isEmpty()) throw new Exception("scrivi la risposta");
+                if (!frenoSms()) throw new Exception("troppi messaggi: al massimo 5 in un'ora");
+                Notifiche.rispondi(c, b.s("app"), t);
+                break;
+            }
+            case "ULTIMA_FOTO": {
+                Uri foto = null;
+                try (android.database.Cursor q = c.getContentResolver().query(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                        new String[]{android.provider.MediaStore.Images.Media._ID}, null, null, android.provider.MediaStore.Images.Media.DATE_ADDED + " DESC")) {
+                    if (q != null && q.moveToFirst()) foto = android.content.ContentUris.withAppendedId(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, q.getLong(0));
+                } catch (SecurityException x) { throw new Exception("manca il permesso: foto"); }
+                if (foto == null) throw new Exception("non trovo foto");
+                if ("condividila".equals(b.s("cosa"))) mostra(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("image/*")
+                        .putExtra(Intent.EXTRA_STREAM, foto).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null));
+                else mostra(new Intent(Intent.ACTION_VIEW).setDataAndType(foto, "image/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+                break;
+            }
+            case "VIDEO": {
+                esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
+                String problema = Scatto.fai(c, "video", "davanti".equals(b.s("lato")), b.n("secondi", 15));
+                if (problema != null) throw new Exception(problema);
+                break;
+            }
+            case "METEO": Variabili.scrivi(c, b.s("nome"), Meteo.chiedi(b.s("zona"), b.s("cosa"))); break;
+            case "CRIPTA": {
+                String t = riempi(b.s("testo"), e);
+                String r = "cifra".equals(b.s("cosa")) ? Cripta.cifra(t, b.s("password")) : Cripta.decifra(t, b.s("password"));
+                if (r.length() > 500) throw new Exception("testo troppo lungo per una variabile");
+                Variabili.scrivi(c, b.s("nome"), r);
+                break;
+            }
             case "CHIEDI_CONFERMA": {
                 esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
                 if (Domanda.chiedi(c, riempi(b.s("testo"), e), new String[]{"Sì"}, "") == null) throw new InterruptedException();

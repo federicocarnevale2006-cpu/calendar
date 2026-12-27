@@ -112,6 +112,9 @@ public final class Motore extends Service implements Regole.Stato {
                     if (st == 13 || st == 11) cambia("HOTSPOT", st == 13);
                     break;
                 }
+                case Intent.ACTION_DOCK_EVENT: cambia("DOCK", i.getIntExtra(Intent.EXTRA_DOCK_STATE, 0) != Intent.EXTRA_DOCK_STATE_UNDOCKED); break;
+                case Intent.ACTION_DREAMING_STARTED: arriva(new Regole.Evento("SALVASCHERMO_ON")); break;
+                case Intent.ACTION_DREAMING_STOPPED: arriva(new Regole.Evento("SALVASCHERMO_OFF")); break;
                 case USB: cambia("USB", i.getBooleanExtra("connected", false)); break;
                 case Intent.ACTION_USER_PRESENT: arriva(new Regole.Evento("SBLOCCO")); break;
                 case Intent.ACTION_BATTERY_CHANGED: {
@@ -179,6 +182,19 @@ public final class Motore extends Service implements Regole.Stato {
         boolean nuovo = prima == null ? ora && pronto : prima != ora;
         if (nuovo) arriva(new Regole.Evento(cosa + (ora ? "_ON" : "_OFF")));
     }
+
+    private final java.util.Set<String> fotocamere = new java.util.HashSet<>();
+    private boolean microfono;
+    private final CameraManager.AvailabilityCallback usoCamera = new CameraManager.AvailabilityCallback() {
+        @Override public void onCameraAvailable(String id) { if (fotocamere.remove(id) && fotocamere.isEmpty()) cambia("CAMERA", false); }
+        @Override public void onCameraUnavailable(String id) { fotocamere.add(id); cambia("CAMERA", true); }
+    };
+    private final AudioManager.AudioRecordingCallback usoMicrofono = new AudioManager.AudioRecordingCallback() {
+        @Override public void onRecordingConfigChanged(java.util.List<android.media.AudioRecordingConfiguration> l) {
+            microfono = !l.isEmpty();
+            cambia("MIC", microfono);
+        }
+    };
 
     private final ConnectivityManager.NetworkCallback reteVpn = new ConnectivityManager.NetworkCallback() {
         @Override public void onAvailable(android.net.Network n) { vpn.add(n); cambia("VPN", true); }
@@ -276,6 +292,7 @@ public final class Motore extends Service implements Regole.Stato {
 
     private final ConnectivityManager.NetworkCallback principale = new ConnectivityManager.NetworkCallback() {
         @Override public void onCapabilitiesChanged(Network n, NetworkCapabilities k) {
+            if (k.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) cambia("ROAMING", !k.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING));
             usaDati(k.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) && !k.hasTransport(NetworkCapabilities.TRANSPORT_WIFI));
         }
         @Override public void onLost(Network n) { usaDati(false); }
@@ -309,6 +326,11 @@ public final class Motore extends Service implements Regole.Stato {
         }
         if (cosa.startsWith("schermo:")) return Accesso.vede(cosa.substring(8));
         switch (cosa) {
+            case "sincronia": return android.content.ContentResolver.getMasterSyncAutomatically() ? "accesa" : "spenta";
+            case "camera": return fotocamere.isEmpty() ? "libera" : "in uso";
+            case "microfono": return microfono ? "in uso" : "libero";
+            case "datiMB": return String.valueOf(android.net.TrafficStats.getMobileRxBytes() / 1_000_000 + android.net.TrafficStats.getMobileTxBytes() / 1_000_000);
+            case "accesoMinuti": return String.valueOf(android.os.SystemClock.elapsedRealtime() / 60_000);
             case "adesso": return String.valueOf(System.currentTimeMillis());
             case "gps": return getSystemService(LocationManager.class).isLocationEnabled() ? "accesa" : "spenta";
             case "vpn": return vpn.isEmpty() ? "staccata" : "collegata";
@@ -382,7 +404,8 @@ public final class Motore extends Service implements Regole.Stato {
                 Intent.ACTION_HEADSET_PLUG, Intent.ACTION_POWER_CONNECTED, Intent.ACTION_POWER_DISCONNECTED,
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF, Intent.ACTION_USER_PRESENT, Intent.ACTION_BATTERY_CHANGED, PowerManager.ACTION_POWER_SAVE_MODE_CHANGED,
                 Intent.ACTION_AIRPLANE_MODE_CHANGED, NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED,
-                AudioManager.RINGER_MODE_CHANGED_ACTION, LocationManager.MODE_CHANGED_ACTION, NFC, HOTSPOT, USB}) f.addAction(a);
+                AudioManager.RINGER_MODE_CHANGED_ACTION, LocationManager.MODE_CHANGED_ACTION, NFC, HOTSPOT, USB,
+                Intent.ACTION_DOCK_EVENT, Intent.ACTION_DREAMING_STARTED, Intent.ACTION_DREAMING_STOPPED}) f.addAction(a);
         modoSuono = audio.getRingerMode();
         scuro = temaScuro(getResources().getConfiguration());
         registerReceiver(ascolta, f);   // solo messaggi del sistema
@@ -406,6 +429,8 @@ public final class Motore extends Service implements Regole.Stato {
         registerReceiver(pacchetti, p);
         getSystemService(ConnectivityManager.class).registerNetworkCallback(new NetworkRequest.Builder()
                 .addTransportType(NetworkCapabilities.TRANSPORT_VPN).removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(), reteVpn, io);
+        getSystemService(CameraManager.class).registerAvailabilityCallback(usoCamera, io);
+        audio.registerAudioRecordingCallback(usoMicrofono, io);
         acceso.put("GPS", getSystemService(LocationManager.class).isLocationEnabled());
         getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(principale, io);
         getSystemService(CameraManager.class).registerTorchCallback(luce, io);
@@ -458,14 +483,22 @@ public final class Motore extends Service implements Regole.Stato {
     private void esegui(Automazione a, Regole.Evento e) {
         App.nota("▶ " + a.nome);
         coda.execute(() -> {
+            boolean[] errore = {false};
             try {
                 Flusso.esegui(a.fai, se -> Regole.vale(Regole.condizione(se), this), b -> {
                     try { new Esecutore(this).fai(b, e); }
                     catch (InterruptedException x) { throw x; }
-                    catch (Exception x) { App.nota("✖ " + a.nome + ": " + Catalogo.frase(Catalogo.FAI, b) + " (" + x.getMessage() + ")"); }
+                    catch (Exception x) { errore[0] = true; App.nota("✖ " + a.nome + ": " + Catalogo.frase(Catalogo.FAI, b) + " (" + x.getMessage() + ")"); }
                 });
+                annuncia(errore[0] ? "AUTOMAZIONE_ERRORE" : "AUTOMAZIONE_FINITA", a);
             } catch (InterruptedException x) { App.nota("Fermata: " + a.nome); }
         });
+    }
+
+    /** Lo dice solo se qualcuno lo aspetta (e il freno ferma le catene che si inseguono). */
+    private void annuncia(String tipo, Automazione a) {
+        for (Automazione x : App.tutte(this)) if (x.attiva) for (Blocco b : x.quando)
+            if (b.tipo.equals(tipo)) { manda(this, new Regole.Evento(tipo, "id", a.id, "nome", a.nome)); return; }
     }
 
     /** Mette la sveglia per il prossimo scatto di ogni orario. */
@@ -567,6 +600,8 @@ public final class Motore extends Service implements Regole.Stato {
         getSystemService(SensorManager.class).unregisterListener(luminosita);
         unregisterReceiver(ascolta);
         unregisterReceiver(pacchetti);
+        getSystemService(CameraManager.class).unregisterAvailabilityCallback(usoCamera);
+        audio.unregisterAudioRecordingCallback(usoMicrofono);
         getSystemService(ConnectivityManager.class).unregisterNetworkCallback(reteVpn);
         getSystemService(SensorManager.class).unregisterListener(sensore);
         getSystemService(CameraManager.class).unregisterTorchCallback(luce);

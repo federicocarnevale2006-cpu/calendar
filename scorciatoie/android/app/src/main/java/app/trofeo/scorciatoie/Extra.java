@@ -55,12 +55,14 @@ final class Extra {
         sms(usa("SMS_ARRIVA"));
         calendario(usa("CAL_INIZIO", "CAL_FINE"));
         pulsanti();
+        nuoveFoto(usa("FOTO_SCATTATA"));
         Accesso.ascoltaVolume(usa("TASTO_VOLUME"));
     }
 
     void ferma() {
         posizione(false); wifi(false); sms(false); calendario(false);
         Accesso.ascoltaVolume(false);
+        nuoveFoto(false);
         for (View v : mostrati.values()) c.getSystemService(WindowManager.class).removeView(v);
         mostrati.clear();
     }
@@ -182,6 +184,31 @@ final class Extra {
         IntentFilter f = new IntentFilter(Telephony.Sms.Intents.SMS_RECEIVED_ACTION);
         if (Build.VERSION.SDK_INT >= 33) c.registerReceiver(messaggi, f, "android.permission.BROADCAST_SMS", io, Context.RECEIVER_EXPORTED);
         else c.registerReceiver(messaggi, f, "android.permission.BROADCAST_SMS", io);
+    }
+
+    // ---- foto nuove ----
+
+    private ContentObserver galleria;
+    private long ultimaFoto;
+
+    private void nuoveFoto(boolean serve) {
+        if (serve == (galleria != null)) return;
+        if (!serve) { c.getContentResolver().unregisterContentObserver(galleria); galleria = null; return; }
+        ultimaFoto = System.currentTimeMillis() / 1000;
+        galleria = new ContentObserver(io) {
+            @Override public void onChange(boolean x, Uri u) {
+                // solo foto della fotocamera appena aggiunte
+                try (Cursor q = c.getContentResolver().query(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                        new String[]{android.provider.MediaStore.Images.Media.DATE_ADDED},
+                        android.provider.MediaStore.Images.Media.DATE_ADDED + ">? AND " + android.provider.MediaStore.MediaColumns.RELATIVE_PATH + " LIKE 'DCIM/%'",
+                        new String[]{String.valueOf(ultimaFoto)}, android.provider.MediaStore.Images.Media.DATE_ADDED + " DESC")) {
+                    if (q == null || !q.moveToFirst()) return;
+                    ultimaFoto = q.getLong(0);
+                    arriva.accept(new Regole.Evento("FOTO_SCATTATA"));
+                } catch (RuntimeException e) { /* permesso tolto */ }
+            }
+        };
+        c.getContentResolver().registerContentObserver(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true, galleria);
     }
 
     // ---- calendario ----

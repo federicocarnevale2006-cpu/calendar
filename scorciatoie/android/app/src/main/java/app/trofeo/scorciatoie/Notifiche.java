@@ -19,6 +19,45 @@ public final class Notifiche extends NotificationListenerService {
         return "no";
     }
 
+    private static StatusBarNotification ultima(String app) throws Exception {
+        Notifiche n = viva;
+        if (n == null) throw new Exception("manca il permesso: Accesso alle notifiche");
+        StatusBarNotification scelta = null;
+        for (StatusBarNotification x : n.getActiveNotifications())
+            if (x.getPackageName().equals(app) && (x.getNotification().flags & Notification.FLAG_GROUP_SUMMARY) == 0
+                    && (scelta == null || x.getPostTime() > scelta.getPostTime())) scelta = x;
+        if (scelta == null) throw new Exception("non c'è nessuna notifica di quell'app");
+        return scelta;
+    }
+
+    static void apri(String app) throws Exception {
+        android.app.PendingIntent p = ultima(app).getNotification().contentIntent;
+        if (p == null) throw new Exception("quella notifica non si apre");
+        p.send();
+    }
+
+    static void premi(String app, String pulsante) throws Exception {
+        Notification.Action[] a = ultima(app).getNotification().actions;
+        if (a != null) for (Notification.Action x : a)
+            if (x.title != null && x.title.toString().equalsIgnoreCase(pulsante.trim()) && x.actionIntent != null) { x.actionIntent.send(); return; }
+        throw new Exception("la notifica non ha il pulsante «" + pulsante + "»");
+    }
+
+    static void rispondi(android.content.Context c, String app, String testo) throws Exception {
+        Notification.Action[] a = ultima(app).getNotification().actions;
+        if (a != null) for (Notification.Action x : a) {
+            android.app.RemoteInput[] campi = x.getRemoteInputs();
+            if (campi == null || campi.length == 0 || x.actionIntent == null) continue;
+            android.content.Intent i = new android.content.Intent();
+            android.os.Bundle b = new android.os.Bundle();
+            for (android.app.RemoteInput r : campi) b.putCharSequence(r.getResultKey(), testo);
+            android.app.RemoteInput.addResultsToIntent(campi, i, b);
+            x.actionIntent.send(c, 0, i);
+            return;
+        }
+        throw new Exception("a quella notifica non si può rispondere");
+    }
+
     @Override public void onNotificationRemoved(StatusBarNotification n) {
         if (n.getPackageName().equals(getPackageName()) || n.isOngoing()) return;
         for (Automazione a : App.tutte(this)) if (a.attiva) for (Blocco b : a.quando)

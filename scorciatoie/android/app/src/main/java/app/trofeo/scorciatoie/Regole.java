@@ -65,6 +65,11 @@ final class Regole {
                 return b.s("quale").equals(e.s("quale")) && b.s("volte").equals(e.s("volte"));
             case "ALBA": case "TRAMONTO":
                 return a.id.equals(e.s("id"));
+            case "AUTOMAZIONE_FINITA": case "AUTOMAZIONE_ERRORE":
+                // mai su se stessa, altrimenti girerebbe da sola
+                return !a.id.equals(e.s("id")) && (b.s("quale").isEmpty() || b.s("quale").equals(e.s("id")) || b.s("quale_nome").equals(e.s("nome")));
+            case "TAG_NFC":
+                return !b.s("tag").isEmpty() && b.s("tag").equals(e.s("tag"));
             case "VAR_CAMBIATA":
                 return !b.s("nome").isEmpty() && b.s("nome").equals(e.s("nome"));
             case "WIDGET":
@@ -148,6 +153,15 @@ final class Regole {
                 String ora = s.info("adesso");
                 if (z == null || ora.isEmpty()) return false;
                 return Sole.giorno(Long.parseLong(ora), z[0], z[1]) == "giorno".equals(b.s("stato"));
+            }
+            case "S_SINCRONIA": return uguale(s, "sincronia", b.s("stato"));
+            case "S_CAMERA": return uguale(s, "camera", b.s("stato"));
+            case "S_MIC": return uguale(s, "microfono", b.s("stato"));
+            case "S_DATI_USATI": case "S_ACCESO_DA": {
+                boolean dati = b.tipo.equals("S_DATI_USATI");
+                int v = numero(s.info(dati ? "datiMB" : "accesoMinuti")), soglia = b.n(dati ? "mb" : "minuti", -1);
+                if (v < 0 || soglia < 0) return false;
+                return "sotto".equals(b.s("verso")) || "meno di".equals(b.s("verso")) ? v < soglia : v > soglia;
             }
             case "S_GPS": return uguale(s, "gps", b.s("stato"));
             case "S_VPN_ATTIVA": return uguale(s, "vpn", b.s("stato"));

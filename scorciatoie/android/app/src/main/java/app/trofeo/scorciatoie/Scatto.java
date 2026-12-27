@@ -107,9 +107,12 @@ public final class Scatto extends Activity {
 
     private void fotografa() throws Exception {
         if (checkSelfPermission(Manifest.permission.CAMERA) != 0) { chiudi("manca il permesso: fotocamera"); return; }
+        if (tipo.equals("video") && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != 0) { chiudi("manca il permesso: microfono"); return; }
         Stile s = new Stile(this);
         TextureView vista = new TextureView(this);
-        riquadro(s, "Scatto una foto…").addView(vista, new LinearLayout.LayoutParams(s.dp(180), s.dp(240)));
+        LinearLayout l = riquadro(s, tipo.equals("video") ? "Sto filmando" : "Scatto una foto…");
+        l.addView(vista, new LinearLayout.LayoutParams(s.dp(180), s.dp(240)));
+        if (tipo.equals("video")) l.addView(s.pulsante("Ferma", true, 0, x -> chiudi("")));
         vista.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
             @Override public void onSurfaceTextureAvailable(SurfaceTexture t, int w, int h) {
                 try { apri(t); } catch (Exception x) { chiudi("fotocamera non disponibile"); }
@@ -139,6 +142,9 @@ public final class Scatto extends Activity {
         Integer giro = k.get(CameraCharacteristics.SENSOR_ORIENTATION);
         lettore = ImageReader.newInstance(scelta.getWidth(), scelta.getHeight(), ImageFormat.JPEG, 2);
         lettore.setOnImageAvailableListener(r -> salvaFoto(r), qui);
+        boolean video = tipo.equals("video");
+        if (video) preparaVideo(giro == null ? 90 : giro);
+        Surface uscita = video ? registratore.getSurface() : lettore.getSurface();
         anteprima.setDefaultBufferSize(640, 480);
         Surface mostra = new Surface(anteprima);
         m.openCamera(id, new CameraDevice.StateCallback() {
@@ -147,12 +153,18 @@ public final class Scatto extends Activity {
                 camera = d;
                 if (finito) { d.close(); return; }
                 try {
-                    d.createCaptureSession(Arrays.asList(mostra, lettore.getSurface()), new CameraCaptureSession.StateCallback() {
+                    d.createCaptureSession(Arrays.asList(mostra, uscita), new CameraCaptureSession.StateCallback() {
                         @Override public void onConfigured(CameraCaptureSession sessione) {
                             try {
-                                CaptureRequest.Builder p = d.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
+                                CaptureRequest.Builder p = d.createCaptureRequest(video ? CameraDevice.TEMPLATE_RECORD : CameraDevice.TEMPLATE_PREVIEW);
                                 p.addTarget(mostra);
+                                if (video) p.addTarget(uscita);
                                 sessione.setRepeatingRequest(p.build(), null, qui);
+                                if (video) {
+                                    registratore.start();
+                                    qui.postDelayed(() -> chiudi(""), Math.max(1, Math.min(300, getIntent().getIntExtra("secondi", 15))) * 1000L);
+                                    return;
+                                }
                                 // un momento per luce e fuoco, poi lo scatto
                                 qui.postDelayed(() -> {
                                     if (finito) return;
@@ -191,6 +203,28 @@ public final class Scatto extends Activity {
         } catch (Exception x) { chiudi("la foto non si è salvata"); }
     }
 
+    @SuppressWarnings("deprecation")
+    private void preparaVideo(int giro) throws Exception {
+        ContentValues v = new ContentValues();
+        v.put(MediaStore.MediaColumns.DISPLAY_NAME, nome(".mp4"));
+        v.put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4");
+        v.put(MediaStore.MediaColumns.RELATIVE_PATH, "Movies/Scorciatoie");
+        registrato = getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, v);
+        file = getContentResolver().openFileDescriptor(registrato, "w");
+        registratore = new MediaRecorder();
+        registratore.setAudioSource(MediaRecorder.AudioSource.CAMCORDER);
+        registratore.setVideoSource(MediaRecorder.VideoSource.SURFACE);
+        registratore.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+        registratore.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+        registratore.setVideoEncoder(MediaRecorder.VideoEncoder.H264);
+        registratore.setVideoSize(1280, 720);
+        registratore.setVideoFrameRate(30);
+        registratore.setVideoEncodingBitRate(6_000_000);
+        registratore.setOrientationHint(giro);
+        registratore.setOutputFile(file.getFileDescriptor());
+        registratore.prepare();
+    }
+
     private void registra() throws Exception {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != 0) { chiudi("manca il permesso: microfono"); return; }
         int secondi = Math.max(1, Math.min(600, getIntent().getIntExtra("secondi", 30)));
@@ -220,12 +254,12 @@ public final class Scatto extends Activity {
         if (finito) return;
         finito = true;
         qui.removeCallbacksAndMessages(null);
-        if (camera != null) camera.close();
-        if (lettore != null) lettore.close();
         if (registratore != null) {
             try { registratore.stop(); } catch (RuntimeException x) { if (problema.isEmpty()) problema = "registrazione troppo breve"; }
             registratore.release();
         }
+        if (camera != null) camera.close();
+        if (lettore != null) lettore.close();
         try { if (file != null) file.close(); } catch (java.io.IOException ignorato) { }
         // un file a metà lo ha creato l'app un attimo fa: si toglie
         if (registrato != null && !problema.isEmpty()) getContentResolver().delete(registrato, null, null);
@@ -236,6 +270,6 @@ public final class Scatto extends Activity {
     /** Se esci dal riquadro si ferma tutto: niente registrazioni che continuano senza vederle. */
     @Override protected void onStop() {
         super.onStop();
-        if (partito) chiudi(tipo.equals("audio") ? "" : "interrotto");
+        if (partito) chiudi(tipo.equals("foto") ? "interrotto" : "");
     }
 }
