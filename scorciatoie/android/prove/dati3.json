@@ -1,0 +1,72 @@
+{
+"automazioni": [
+{
+"id": "s1",
+"nome": "Prova lettura",
+"attiva": true,
+"quando": [
+{
+"tipo": "ICONA",
+"p": {}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "OCR_LEGGI",
+"p": {
+"da": "ultima foto",
+"lingua": "italiano",
+"nome": "t"
+}
+},
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "letto {v:t}"
+}
+}
+]
+},
+{
+"id": "s2",
+"nome": "Prova shizuku",
+"attiva": true,
+"quando": [
+{
+"tipo": "ICONA",
+"p": {}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "SHELL",
+"p": {
+"comando": "echo uid=$(id -u)",
+"nome": "s"
+}
+},
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "shell {v:s}"
+}
+},
+{
+"tipo": "INTERRUTTORE_SHIZUKU",
+"p": {
+"cosa": "Wi-Fi",
+"stato": "spento"
+}
+},
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "wifi spento"
+}
+}
+]
+}
+]
+}

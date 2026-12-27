@@ -1,0 +1,38 @@
+package app.trofeo.scorciatoie;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/** I comandi per Shizuku. Senza parti di Android: si prova sul computer. */
+final class Comandi {
+    private Comandi() { }
+
+    /** Il comando pronto per un interruttore del telefono. */
+    static String interruttore(String cosa, boolean acceso) throws Exception {
+        String su = acceso ? "enable" : "disable";
+        switch (cosa) {
+            case "Wi-Fi": return "svc wifi " + su;
+            case "Bluetooth": return "svc bluetooth " + su;
+            case "dati mobili": return "svc data " + su;
+            case "modalità aereo": return "cmd connectivity airplane-mode " + su;
+            case "NFC": return "svc nfc " + su;
+            case "posizione": return "cmd location set-location-enabled " + acceso;
+            case "risparmio batteria": return "cmd power set-mode " + (acceso ? 1 : 0);
+            default: throw new Exception("interruttore sconosciuto");
+        }
+    }
+
+    /**
+     * I testi che arrivano da fuori (SMS, notifiche, rete) NON finiscono mai dentro il comando: il comando li legge
+     * come variabili ($TESTO, $V_nome), così non possono trasformarsi in altri comandi.
+     */
+    static String[] ambiente(String testo, Map<String, String> variabili) {
+        List<String> a = new ArrayList<>();
+        a.add("TESTO=" + pulito(testo));
+        for (Map.Entry<String, String> v : variabili.entrySet()) a.add("V_" + v.getKey().replaceAll("[^A-Za-z0-9_]", "_") + "=" + pulito(v.getValue()));
+        return a.toArray(new String[0]);
+    }
+
+    private static String pulito(String s) { return s.replace("\0", ""); }
+}

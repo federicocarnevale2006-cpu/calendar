@@ -128,6 +128,35 @@ vedo "uscito prova inviata"
 vedo "dalla rete ciao"
 vedo "da un'app salve"
 if adb shell uiautomator dump /sdcard/v.xml >/dev/null && adb exec-out cat /sdcard/v.xml | grep -q "ladro"; then echo "::error::un codice sbagliato è passato"; exit 1; fi
+# terza tornata: testo letto da un'immagine, e Shizuku vero (app ufficiale, impronta controllata; solo sul telefono finto)
+adb shell am force-stop $P
+adb shell "run-as $P sh -c 'cat > files/automazioni.json'" < prove/dati3.json
+adb push prove/testo.png /sdcard/Pictures/testo.png >/dev/null; sleep 5
+curl -sSfL --retry 3 -o /tmp/shizuku.apk https://github.com/RikkaApps/Shizuku/releases/download/v13.6.0/shizuku-v13.6.0.r1086.2650830c-release.apk
+echo "6e273ab0e991c4e79bc8b1bbb9b9dd739ccac1a8712a541a214078886b7b790f  /tmp/shizuku.apk" | sha256sum -c
+adb install /tmp/shizuku.apk
+adb shell am start -W -n moe.shizuku.privileged.api/moe.shizuku.manager.MainActivity >/dev/null || true; sleep 5
+S=$(adb shell pm path moe.shizuku.privileged.api | head -1 | sed 's/^package://' | tr -d '\r')
+timeout 60 adb shell "${S%/base.apk}/lib/x86_64/libshizuku.so"; sleep 5
+adb shell am force-stop $P
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 5
+tocca "Prova lettura"; sleep 1
+adb shell input swipe 500 1900 500 300 300; sleep 1; adb shell input swipe 500 1900 500 300 300; sleep 2
+tocca "Prova adesso"; sleep 15; indietro; sleep 1
+tocca "Diario"; sleep 2; foto 14-lettura
+vedo "telefono"
+vedo "12345"
+tocca "Casa"; sleep 1
+tocca "Tocca per sistemare"; sleep 2; foto 15-permessi
+tocca "Shizuku"; sleep 4; foto 16-consenso
+tocca "Allow all the time"; sleep 3; indietro; sleep 1
+tocca "Prova shizuku"; sleep 1
+adb shell input swipe 500 1900 500 300 300; sleep 1; adb shell input swipe 500 1900 500 300 300; sleep 2
+tocca "Prova adesso"; sleep 20; indietro; sleep 1
+tocca "Diario"; sleep 2; foto 17-shizuku
+vedo "shell uid=2000"
+vedo "wifi spento"
+[ "$(adb shell settings get global wifi_on | tr -d '\r')" = 0 ] || { echo "::error::il Wi-Fi non si è spento"; exit 1; }
 if adb logcat -d -b crash | grep -q "$P"; then adb logcat -d -b crash; echo "::error::L'app si è chiusa per un errore"; exit 1; fi
 adb shell pidof $P >/dev/null || { echo "::error::L'app non è più aperta"; exit 1; }
 echo "Schermate fatte"

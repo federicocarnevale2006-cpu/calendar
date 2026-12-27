@@ -2,4 +2,10 @@ buildscript {
     repositories { google(); mavenCentral() }
     dependencies { classpath 'com.android.tools.build:gradle:8.7.2' }
 }
-allprojects { repositories { google(); mavenCentral() } }
+allprojects {
+    repositories {
+        google(); mavenCentral()
+        // solo per Tesseract4Android, e solo quel gruppo
+        maven { url "https://jitpack.io"; content { includeGroup "cz.adaptech.tesseract4android" } }
+    }
+}

@@ -138,13 +138,17 @@ final class Esecutore {
         throw new Exception("non trovo foto");
     }
 
-    private String leggiQr(Uri foto) throws Exception {
+    private android.graphics.Bitmap immagine(Uri foto, int massimo) throws Exception {
         android.graphics.ImageDecoder.Source s = android.graphics.ImageDecoder.createSource(c.getContentResolver(), foto);
-        android.graphics.Bitmap bm = android.graphics.ImageDecoder.decodeBitmap(s, (d, info, src) -> {
+        return android.graphics.ImageDecoder.decodeBitmap(s, (d, info, src) -> {
             d.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE);
             int grande = Math.max(info.getSize().getWidth(), info.getSize().getHeight());
-            if (grande > 1600) d.setTargetSampleSize(Math.max(1, grande / 1200));
+            if (grande > massimo) d.setTargetSampleSize((grande + massimo - 1) / massimo);
         });
+    }
+
+    private String leggiQr(Uri foto) throws Exception {
+        android.graphics.Bitmap bm = immagine(foto, 1600);
         int[] p = new int[bm.getWidth() * bm.getHeight()];
         bm.getPixels(p, 0, bm.getWidth(), 0, 0, bm.getWidth(), bm.getHeight());
         return Qr.leggi(p, bm.getWidth(), bm.getHeight());
@@ -595,6 +599,34 @@ final class Esecutore {
                 String letto = leggiQr(ultimaFoto());
                 if (letto == null) throw new Exception("nella foto non vedo codici");
                 Variabili.scrivi(c, b.s("nome"), letto);
+                break;
+            }
+            case "OCR_LEGGI": {
+                if ("scatta una foto ora".equals(b.s("da"))) {
+                    esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
+                    String problema = Scatto.fai(c, "foto", false, 30);
+                    if (problema != null) throw new Exception(problema);
+                }
+                String letto = Tess.leggi(c, immagine(ultimaFoto(), 2400), "inglese".equals(b.s("lingua")) ? "eng" : "ita");
+                if (letto.isEmpty()) throw new Exception("nell'immagine non vedo testo");
+                Variabili.scrivi(c, b.s("nome"), letto.length() > 500 ? letto.substring(0, 500) : letto);
+                break;
+            }
+            case "INTERRUTTORE_SHIZUKU":
+                Shz.esegui(c, Comandi.interruttore(b.s("cosa"), "acceso".equals(b.s("stato"))), new String[0]);
+                break;
+            case "CHIUDI_APP": {
+                String app = b.s("app");
+                if (!app.matches("[A-Za-z0-9_.]+")) throw new Exception("scegli l'app");
+                if (app.equals(c.getPackageName()) || app.equals("moe.shizuku.privileged.api")) throw new Exception("questa app non si chiude così");
+                Shz.esegui(c, "am force-stop " + app, new String[0]);
+                break;
+            }
+            case "SHELL": {
+                if (b.s("comando").trim().isEmpty()) throw new Exception("scrivi il comando");
+                // niente riempi() qui: i testi da fuori arrivano solo come variabili, vedi Comandi.ambiente
+                String r = Shz.esegui(c, b.s("comando"), Comandi.ambiente(e.s("testo"), Variabili.tutte(c)));
+                if (!b.s("nome").trim().isEmpty()) Variabili.scrivi(c, b.s("nome"), r.length() > 500 ? r.substring(0, 500) : r);
                 break;
             }
             case "CONTATTO": {

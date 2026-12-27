@@ -26,6 +26,7 @@
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.NFC" />
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
@@ -143,6 +144,11 @@
         </activity>
 
         <!-- esposto per forza (comandi da altre app): senza il codice segreto dell'automazione non fa niente -->
+        <!-- collegamento con l'app Shizuku (solo il sistema/Shizuku possono usarlo) -->
+        <provider android:name="rikka.shizuku.ShizukuProvider" android:authorities="${applicationId}.shizuku"
+            android:multiprocess="false" android:enabled="true" android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
         <receiver android:name=".Esterno" android:exported="true">
             <intent-filter><action android:name="app.trofeo.scorciatoie.ESTERNO" /></intent-filter>
         </receiver>

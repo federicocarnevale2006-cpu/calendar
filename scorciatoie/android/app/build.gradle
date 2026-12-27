@@ -19,26 +19,40 @@ android {
             keyPassword System.getenv("CAL_KS_PASS")
         }
     }
-    buildTypes { release { signingConfig signingConfigs.release; minifyEnabled false } }
+    buildTypes {
+        // i telefoni veri sono arm64; il telefono finto delle prove è x86_64
+        release { signingConfig signingConfigs.release; minifyEnabled false; ndk { abiFilters "arm64-v8a" } }
+        debug { ndk { abiFilters "x86_64" } }
+    }
+    buildFeatures { aidl true }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 
-// stampa e controlla l'impronta della libreria esterna: se cambia, la compilazione si ferma
-def IMPRONTE = ["core-3.5.3.jar": "8d8064c1636fdaef7189dd9055c7d59950a8940a12f2293956446ec3c109fd82"]
+// stampa e controlla l'impronta di ogni libreria esterna: se ne cambia una, la compilazione si ferma
+def IMPRONTE = [:]
 tasks.register("controllaLibrerie") {
     doLast {
-        configurations.releaseRuntimeClasspath.files.each { f ->
+        def tutte = [] as Set
+        ["aar", "jar"].each { tipo ->
+            tutte += configurations.releaseRuntimeClasspath.incoming.artifactView {
+                lenient(true)
+                attributes { attribute(Attribute.of("artifactType", String), tipo) }
+            }.files.files
+        }
+        tutte.sort { it.name }.each { f ->
             def h = java.security.MessageDigest.getInstance("SHA-256").digest(f.bytes).encodeHex().toString()
             println "IMPRONTA ${f.name} ${h}"
-            if (!IMPRONTE.containsKey(f.name)) throw new GradleException("libreria non prevista: ${f.name}")
-            if (IMPRONTE[f.name] && IMPRONTE[f.name] != h) throw new GradleException("impronta diversa per ${f.name}")
+            if (IMPRONTE && IMPRONTE[f.name] != h) throw new GradleException("libreria non prevista o cambiata: ${f.name}")
         }
     }
 }
 preBuild.dependsOn "controllaLibrerie"
 
 dependencies {
-    // codici QR, tutto sul telefono. Versione fissa e impronta controllata a ogni compilazione
+    // versioni fisse. ZXing: codici QR. Tesseract: testo dalle immagini. Shizuku: comandi. Tutto resta sul telefono
     implementation "com.google.zxing:core:3.5.3"
+    implementation "cz.adaptech.tesseract4android:tesseract4android:4.9.0"
+    implementation "dev.rikka.shizuku:api:13.1.5"
+    implementation "dev.rikka.shizuku:provider:13.1.5"
     testImplementation "junit:junit:4.13.2"
 }

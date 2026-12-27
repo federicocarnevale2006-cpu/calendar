@@ -342,6 +342,11 @@ final class Catalogo {
         f("MICROFONO", "Telefono", "🔇", "Microfono in silenzio", "", scelta("stato", "Cosa fare", "muto", "attivo", "inverti"));
         f("JAVASCRIPT", "Variabili", "🧠", "Esegui un JavaScript", "", testo("codice", "Codice (usa testo e v.nome, chiudi con return)", "return testo.length"), v4);
         f("INTENT_INVIA", "Applicazioni", "📡", "Invia un comando a un'altra app", "sopra", scelta("tipo", "Come", "messaggio", "apri schermata"), testo("azione", "Azione", ""), testo("app", "Pacchetto dell'app", ""), testo("dati", "Indirizzo (facoltativo)", ""), testo("extra", "Extra chiave=valore separati da ;", ""));
+        Campo v5 = di("nome", "In quale variabile", Come.VARIABILE, "");
+        f("OCR_LEGGI", "Camera/Cartella", "📖", "Leggi il testo da un'immagine", "foto", scelta("da", "Da dove", "scatta una foto ora", "ultima foto"), scelta("lingua", "Lingua", "italiano", "inglese"), v5);
+        f("INTERRUTTORE_SHIZUKU", "Impostazioni del dispositivo", "🔌", "Interruttori del telefono (Shizuku)", "shizuku", scelta("cosa", "Cosa", "Wi-Fi", "Bluetooth", "dati mobili", "modalità aereo", "NFC", "posizione", "risparmio batteria"), scelta("stato", "Come", "acceso", "spento"));
+        f("CHIUDI_APP", "Applicazioni", "⛔", "Chiudi del tutto un'app (Shizuku)", "shizuku", di("app", "Quale app", Come.APP, ""));
+        f("SHELL", "Azioni del dispositivo", "⌨️", "Comando (Shizuku)", "shizuku", testo("comando", "Comando (il testo arrivato è \"$TESTO\")", ""), di("nome", "Risultato in quale variabile (facoltativo)", Come.VARIABILE, ""));
         f("SCEGLI_MACRO", "Lista Macro", "🎛️", "Pannello: scegli quale automazione eseguire", "sopra", testo("titolo", "Titolo", "Cosa faccio?"), testo("nomi", "Nomi delle automazioni separati da ;", ""));
     }
 

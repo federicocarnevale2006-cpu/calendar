@@ -753,6 +753,7 @@ public final class MainActivity extends Activity {
             case "vpn": return VpnService.prepare(this) == null;
             case "fotocamera": return checkSelfPermission(Manifest.permission.CAMERA) == 0 && Settings.canDrawOverlays(this);
             case "microfono": return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == 0 && Settings.canDrawOverlays(this);
+            case "shizuku": return Shz.permesso();
             case "contatti": return checkSelfPermission(Manifest.permission.READ_CONTACTS) == 0;
             case "sms_leggi": return checkSelfPermission(Manifest.permission.READ_SMS) == 0;
             case "foto": return checkSelfPermission(permessoFoto()) == 0;
@@ -800,6 +801,12 @@ public final class MainActivity extends Activity {
                     else startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, mio));   // per il riquadro visibile
                     break;
                 }
+                case "shizuku":
+                    if (Shz.acceso()) Shz.chiedi();
+                    else new Foglio(st, "Serve Shizuku")
+                            .testo("1. Installa l'app «Shizuku» dal Play Store.\n2. Aprila e scegli «Avvio tramite debug wireless», seguendo i suoi passi (serve il Wi-Fi, non il PC).\n3. Torna qui e tocca di nuovo il permesso.\n\nDopo ogni riavvio del telefono va riavviato. Dà poteri molto ampi: accendilo solo se ti serve.")
+                            .pulsante("Ho capito", true, 0, () -> { }).mostra();
+                    break;
                 case "contatti": requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 1); break;
                 case "sms_leggi": requestPermissions(new String[]{Manifest.permission.READ_SMS}, 1); break;
                 case "foto": requestPermissions(new String[]{permessoFoto()}, 1); break;
@@ -845,6 +852,7 @@ public final class MainActivity extends Activity {
                 case "posizione": n = new String[]{"Posizione, sempre", "Per i posti e il nome del Wi-Fi. Resta sul telefono"}; break;
                 case "fotocamera": n = new String[]{"Fotocamera e riquadro", "Per le foto. Vedi sempre quando scatta"}; break;
                 case "microfono": n = new String[]{"Microfono e riquadro", "Per registrare. Vedi sempre quando registra"}; break;
+                case "shizuku": n = new String[]{"Shizuku", "Per comandi e interruttori. Deve essere acceso"}; break;
                 case "contatti": n = new String[]{"Rubrica", "Per cercare un nome o un numero"}; break;
                 case "sms_leggi": n = new String[]{"Leggere SMS", "Per sapere quando ne mandi uno"}; break;
                 case "foto": n = new String[]{"Foto", "Per l'ultima foto e le foto nuove"}; break;
@@ -937,7 +945,7 @@ public final class MainActivity extends Activity {
                 try (InputStream in = getContentResolver().openInputStream(dati.getData())) { b = App.leggi(in, 1_000_000); }
                 List<Automazione> nuove = Automazione.leggiTutte(new String(b, StandardCharsets.UTF_8));
                 new Foglio(st, "Aggiungere " + nuove.size() + " automazioni?")
-                        .testo("Arrivano spente: controllale e accendile." + (nuove.stream().anyMatch(x -> x.quando.stream().anyMatch(y -> y.tipo.equals("WEBHOOK") || y.tipo.equals("INTENT_RICEVUTO"))) || nuove.stream().anyMatch(x -> x.fai.stream().anyMatch(y -> y.tipo.equals("WEB") || y.tipo.equals("SMS_INVIA") || y.tipo.equals("WHATSAPP") || y.tipo.equals("CHIAMA_SUBITO") || y.tipo.equals("NOTIFICA_RISPONDI") || y.tipo.equals("VIDEO") || y.tipo.equals("METEO") || y.tipo.equals("INTENT_INVIA") || y.tipo.equals("JAVASCRIPT") || y.tipo.equals("AI_CHIEDI") || y.tipo.equals("FOTO") || y.tipo.equals("REGISTRA") || y.tipo.startsWith("TOCCA") || y.tipo.equals("SCRIVI_CAMPO")))
+                        .testo("Arrivano spente: controllale e accendile." + (nuove.stream().anyMatch(x -> x.quando.stream().anyMatch(y -> y.tipo.equals("WEBHOOK") || y.tipo.equals("INTENT_RICEVUTO"))) || nuove.stream().anyMatch(x -> x.fai.stream().anyMatch(y -> y.tipo.equals("WEB") || y.tipo.equals("SMS_INVIA") || y.tipo.equals("WHATSAPP") || y.tipo.equals("CHIAMA_SUBITO") || y.tipo.equals("NOTIFICA_RISPONDI") || y.tipo.equals("VIDEO") || y.tipo.equals("METEO") || y.tipo.equals("INTENT_INVIA") || y.tipo.equals("SHELL") || y.tipo.equals("INTERRUTTORE_SHIZUKU") || y.tipo.equals("CHIUDI_APP") || y.tipo.equals("OCR_LEGGI") || y.tipo.equals("JAVASCRIPT") || y.tipo.equals("AI_CHIEDI") || y.tipo.equals("FOTO") || y.tipo.equals("REGISTRA") || y.tipo.startsWith("TOCCA") || y.tipo.equals("SCRIVI_CAMPO")))
                                 ? "\n\nAttenzione: alcune mandano dati o SMS, toccano lo schermo, scattano o registrano da sole. Controllale bene prima di accenderle." : ""))
                         .pulsante("Aggiungi", true, 0, () -> {
                             for (Automazione a : nuove) { a.id = ""; a.attiva = false;

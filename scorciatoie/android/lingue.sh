@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Scarica i dati per leggere il testo (Tesseract, ufficiali) e ne controlla l'impronta. Se non coincide, si ferma.
+set -euo pipefail
+d="$(dirname "$0")/app/src/main/assets/tessdata"
+mkdir -p "$d"
+for l in ita eng; do
+  curl -sSfL --retry 3 -o "$d/$l.traineddata" "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/$l.traineddata"
+done
+cd "$d" && sha256sum -c <<'IMPRONTE'
+b8f89e1e785118dac4d51ae042c029a64edb5c3ee42ef73027a6d412748d8827  ita.traineddata
+7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2  eng.traineddata
+IMPRONTE
