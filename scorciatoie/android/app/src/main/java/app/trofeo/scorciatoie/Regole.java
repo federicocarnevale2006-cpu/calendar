@@ -26,6 +26,10 @@ final class Regole {
         String s(String k) { String v = dati.get(k); return v == null ? "" : v; }
     }
 
+    private static boolean dentro(String testo, String cercato) {
+        return cercato.isEmpty() || testo.toLowerCase().contains(cercato.toLowerCase());
+    }
+
     static boolean scatta(Automazione a, Blocco b, Evento e) {
         if (!b.tipo.equals(e.tipo)) return false;
         switch (b.tipo) {
@@ -81,6 +85,19 @@ final class Regole {
             case "APP_APERTA": case "APP_CHIUSA": case "NOTIFICA_TOLTA":
             case "APP_INSTALLATA": case "APP_AGGIORNATA":
                 return b.s("app").isEmpty() || b.s("app").equals(e.s("app"));
+            case "APP_DISABILITATA": case "APP_ABILITATA":
+                return b.s("app").isEmpty() || b.s("app").equals(e.s("app"));
+            case "ATTIVITA_APERTA": case "ATTIVITA_CHIUSA":
+                return (b.s("app").isEmpty() || b.s("app").equals(e.s("app"))) && dentro(e.s("schermata"), b.s("contiene"));
+            case "TESTO_COMPARE":
+                // qui «contiene» è la cosa cercata: l'evento porta proprio quella
+                return (b.s("app").isEmpty() || b.s("app").equals(e.s("app"))) && b.s("contiene").equals(e.s("cercato"));
+            case "CLIC": case "POPUP":
+                return (b.s("app").isEmpty() || b.s("app").equals(e.s("app"))) && dentro(e.s("testo"), b.s("contiene"));
+            case "SCHERMATA": case "FILE_APERTO": case "FILE_CONDIVISO": case "LINK_CONDIVISO": case "SPOTIFY_BRANO":
+                return dentro(e.s("testo"), b.s("contiene"));
+            case "ICONA_LUNGA":
+                return a.id.equals(e.s("id"));
             case "ORA":
                 return a.id.equals(e.s("id")) && b.s("ora").equals(e.s("ora"));
             case "TASTO_ON": case "TASTO_OFF":

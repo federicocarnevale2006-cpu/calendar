@@ -162,6 +162,30 @@ tocca "Diario"; sleep 2; foto 17-shizuku
 vedo "shell uid=2000"
 vedo "wifi spento"
 [ "$(adb shell settings get global wifi_on | tr -d '\r')" = 0 ] || { echo "::error::il Wi-Fi non si è spento"; exit 1; }
+# quarta tornata: gli eventi della categoria «Applicazioni»
+adb shell am force-stop $P
+adb shell "run-as $P sh -c 'cat > files/automazioni.json'" < prove/dati4.json
+adb shell settings put secure enabled_accessibility_services $P/$P.Accesso
+adb shell settings put secure accessibility_enabled 1
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 6
+adb shell dumpsys shortcut | grep -q "lunga_q13" || { echo "::error::manca la scorciatoia sull'icona"; exit 1; }
+adb shell am start -W -a android.settings.SETTINGS >/dev/null; sleep 5
+tocca "Network & internet"; sleep 3; adb shell input keyevent HOME; sleep 2
+adb shell mkdir -p /sdcard/Pictures/Screenshots
+adb push prove/testo.png /sdcard/Pictures/Screenshots/cattura.png >/dev/null
+adb shell content call --uri content://media --method scan_file --arg /storage/emulated/0/Pictures/Screenshots/cattura.png >/dev/null; sleep 10
+ID=$(adb shell content query --uri content://media/external/images/media --projection _id:_display_name | grep "testo.png" | head -1 | sed 's/.*_id=\([0-9]*\),.*/\1/')
+adb shell "am start -a android.intent.action.SEND -t image/png --eu android.intent.extra.STREAM content://media/external/images/media/$ID -n $P/'.FileRicevuto\$Condividi'" >/dev/null; sleep 3
+adb shell "am start -a android.intent.action.VIEW -t image/png -d content://media/external/images/media/$ID -n $P/.FileRicevuto" >/dev/null; sleep 3
+adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT https://example.com/a -n $P/.TestoCondiviso >/dev/null; sleep 3
+adb shell am broadcast -a com.spotify.music.metadatachanged --es artist Prova --es track Brano >/dev/null; sleep 3
+adb shell pm disable-user --user 0 com.google.android.deskclock >/dev/null; sleep 3; adb shell pm enable com.google.android.deskclock >/dev/null; sleep 3
+adb shell pkill -f shizuku_server; sleep 4
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3
+adb shell settings put secure enabled_accessibility_services none; sleep 5
+tocca "Diario"; sleep 2; foto 19-applicazioni
+for v in v-schermata v-clic v-testo v-screenshot "v-condiviso testo.png" "v-aperto testo.png" v-link "v-brano Prova - Brano" v-disattivata v-riattivata v-shizukuoff v-accessooff; do vedo "$v"; done
+
 # popup dell'aggiornamento: app vecchia, senza rete all'apertura, e poi la rete torna mentre si è in un'altra schermata
 adb shell am force-stop $P
 adb install -r -d -g "$RUNNER_TEMP/vecchia.apk" >/dev/null

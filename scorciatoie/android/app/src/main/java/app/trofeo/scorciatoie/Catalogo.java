@@ -348,6 +348,29 @@ final class Catalogo {
         f("CHIUDI_APP", "Applicazioni", "⛔", "Chiudi del tutto un'app (Shizuku)", "shizuku", di("app", "Quale app", Come.APP, ""));
         f("SHELL", "Azioni del dispositivo", "⌨️", "Comando (Shizuku)", "shizuku", testo("comando", "Comando (il testo arrivato è \"$TESTO\")", ""), di("nome", "Risultato in quale variabile (facoltativo)", Come.VARIABILE, ""));
         f("SCEGLI_MACRO", "Lista Macro", "🎛️", "Pannello: scegli quale automazione eseguire", "sopra", testo("titolo", "Titolo", "Cosa faccio?"), testo("nomi", "Nomi delle automazioni separati da ;", ""));
+
+        Campo qualunque = di("app", "In quale app", Come.APP_O_TUTTE, "");
+        Campo filtro = testo("contiene", "Che contiene (vuoto = qualsiasi)", "");
+        String ap = "Applicazioni";
+        q("APP_DISABILITATA", ap, "🚫", "Un'app viene disattivata", "", qualunque);
+        q("APP_ABILITATA", ap, "✅", "Un'app viene riattivata", "", qualunque);
+        q("ATTIVITA_APERTA", ap, "🪟", "Si apre una schermata precisa di un'app", "accessibilita", qualunque, testo("contiene", "Nome della schermata (es. Settings)", ""));
+        q("ATTIVITA_CHIUSA", ap, "🗕", "Si chiude una schermata precisa di un'app", "accessibilita", qualunque, testo("contiene", "Nome della schermata (es. Settings)", ""));
+        q("CLIC", ap, "👆", "Tocchi un pulsante o una scritta", "accessibilita", qualunque, filtro);
+        q("TESTO_COMPARE", ap, "📃", "Compare un testo sullo schermo", "accessibilita", qualunque, testo("contiene", "Il testo da aspettare", ""));
+        q("POPUP", ap, "💬", "Compare un messaggio pop-up", "accessibilita", qualunque, filtro);
+        q("SCHERMATA", ap, "📸", "Fai uno screenshot", "foto", testo("contiene", "Con scritto (vuoto = sempre)", ""));
+        q("FILE_APERTO", ap, "📂", "Apri un file con Scorciatoie", "", testo("contiene", "Nel nome del file (vuoto = tutti)", ""));
+        q("FILE_CONDIVISO", ap, "📤", "Condividi un file con Scorciatoie", "", testo("contiene", "Nel nome del file (vuoto = tutti)", ""));
+        q("LINK_CONDIVISO", ap, "🔗", "Condividi un link con Scorciatoie", "", testo("contiene", "Nel link (es. youtube)", ""));
+        q("SHIZUKU_OFF", ap, "🔌", "Shizuku si ferma", "");
+        q("SHIZUKU_ON", ap, "🔌", "Shizuku si avvia", "");
+        q("ICONA_LUNGA", ap, "👇", "Tieni premuta l'icona di Scorciatoie e scegli", "");
+        q("SPOTIFY_BRANO", ap, "🎵", "Spotify: cambia brano", "", testo("contiene", "Artista o titolo (vuoto = tutti)", ""));
+        q("SPOTIFY_PARTE", ap, "▶️", "Spotify: parte", "");
+        q("SPOTIFY_FERMA", ap, "⏸️", "Spotify: si ferma", "");
+        q("ACCESSIBILITA_ON", ap, "♿", "L'accessibilità di Scorciatoie si accende", "");
+        q("ACCESSIBILITA_OFF", ap, "♿", "L'accessibilità di Scorciatoie si spegne", "");
     }
 
     static Tipo tipo(int genere, String id) {

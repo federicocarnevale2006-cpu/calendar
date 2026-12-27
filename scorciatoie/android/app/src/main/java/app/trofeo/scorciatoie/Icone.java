@@ -56,12 +56,16 @@ final class Icone {
         + "NOTIFICA_RISPONDI=e15e|ULTIMA_FOTO=e413|VIDEO=e02c|METEO=e2bd|CRIPTA=e63f|"
         + "QR_CREA=e00a|QR_LEGGI=f206|CONTATTO=e0ba|VIVAVOCE=e0d2|MICROFONO=e02b|"
         + "JAVASCRIPT=eb8e|INTENT_INVIA=e0b2|OCR_LEGGI=e5fa|INTERRUTTORE_SHIZUKU=e9f6|CHIUDI_APP=e888|"
-        + "SHELL=e1b0|SCEGLI_MACRO=e871|Applicazioni=e5c3|Batteria/Energia=e1a3|Chiamata/SMS=e0b0|"
-        + "Connettività=e63e|Data/Orario=e8b5|Eventi del dispositivo=e1b1|Input utente=e913|Località=e55f|"
-        + "Sensori=e51e|Specifiche di Scorciatoie=ea0b|Media=e038|Notifiche=e7f4|Schermo=e32c|"
-        + "Stato del dispositivo=e0de|Telefono=e0cd|Volume=e050|Azioni del dispositivo=e037|Camera/Cartella=e412|"
-        + "Condizioni/Loop=e028|File=e2c7|Impostazioni del dispositivo=e8b8|Interazioni web=e894|Lista Macro=e896|"
-        + "Messaggistica=e0c9|Registro=ef42|Variabili=ead3|";
+        + "SHELL=e1b0|SCEGLI_MACRO=e871|APP_DISABILITATA=e14b|APP_ABILITATA=e86c|ATTIVITA_APERTA=e069|"
+        + "ATTIVITA_CHIUSA=e0e9|CLIC=e762|TESTO_COMPARE=e880|POPUP=e0ca|SCHERMATA=f056|"
+        + "FILE_APERTO=e2c8|FILE_CONDIVISO=e9a3|LINK_CONDIVISO=e157|SHIZUKU_OFF=e16f|SHIZUKU_ON=e63c|"
+        + "ICONA_LUNGA=e913|SPOTIFY_BRANO=e03d|SPOTIFY_PARTE=e038|SPOTIFY_FERMA=e035|ACCESSIBILITA_ON=e92c|"
+        + "ACCESSIBILITA_OFF=e914|Applicazioni=e5c3|Batteria/Energia=e1a3|Chiamata/SMS=e0b0|Connettività=e63e|"
+        + "Data/Orario=e8b5|Eventi del dispositivo=e1b1|Input utente=e913|Località=e55f|Sensori=e51e|"
+        + "Specifiche di Scorciatoie=ea0b|Media=e038|Notifiche=e7f4|Schermo=e32c|Stato del dispositivo=e0de|"
+        + "Telefono=e0cd|Volume=e050|Azioni del dispositivo=e037|Camera/Cartella=e412|Condizioni/Loop=e028|"
+        + "File=e2c7|Impostazioni del dispositivo=e8b8|Interazioni web=e894|Lista Macro=e896|Messaggistica=e0c9|"
+        + "Registro=ef42|Variabili=ead3|";
 
     private static final Map<String, String> MAPPA = new HashMap<>();
     static {

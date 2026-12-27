@@ -60,11 +60,21 @@ final class Extra {
         smsUsciti(usa("SMS_INVIATO"));
         nuoveFoto(usa("FOTO_SCATTATA"));
         Accesso.ascoltaVolume(usa("TASTO_VOLUME"));
+        Accesso.ascoltaSchermo(usa("CLIC"), usa("TESTO_COMPARE"), usa("POPUP"));
+        schermate(usa("SCHERMATA"));
+        spotify(usa("SPOTIFY_BRANO", "SPOTIFY_PARTE", "SPOTIFY_FERMA"));
+        shizuku(usa("SHIZUKU_ON", "SHIZUKU_OFF"));
+        accessibilita(usa("ACCESSIBILITA_ON", "ACCESSIBILITA_OFF"));
+        componente(FileRicevuto.class, usa("FILE_APERTO"));
+        componente(FileRicevuto.Condividi.class, usa("FILE_CONDIVISO"));
+        scorciatoieIcona();
     }
 
     void ferma() {
         posizione(false); wifi(false); sms(false); calendario(false);
         Accesso.ascoltaVolume(false);
+        Accesso.ascoltaSchermo(false, false, false);
+        schermate(false); spotify(false); shizuku(false); accessibilita(false);
         nuoveFoto(false);
         server.imposta(false);
         smsUsciti(false);
@@ -238,6 +248,155 @@ final class Extra {
             }
         };
         c.getContentResolver().registerContentObserver(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true, galleria);
+    }
+
+    // ---- screenshot ----
+
+    private ContentObserver catture;
+    private long ultimaCattura;
+
+    private void schermate(boolean serve) {
+        if (serve == (catture != null)) return;
+        if (!serve) { c.getContentResolver().unregisterContentObserver(catture); catture = null; return; }
+        ultimaCattura = System.currentTimeMillis() / 1000 - 1;
+        catture = new ContentObserver(io) {
+            @Override public void onChange(boolean x, Uri u) {
+                try (Cursor q = c.getContentResolver().query(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                        new String[]{android.provider.MediaStore.Images.Media.DATE_ADDED, android.provider.MediaStore.Images.Media._ID},
+                        android.provider.MediaStore.Images.Media.DATE_ADDED + ">? AND " + android.provider.MediaStore.MediaColumns.RELATIVE_PATH + " LIKE '%Screenshots%'",
+                        new String[]{String.valueOf(ultimaCattura)}, android.provider.MediaStore.Images.Media.DATE_ADDED + " DESC")) {
+                    if (q == null || !q.moveToFirst()) return;
+                    ultimaCattura = q.getLong(0);
+                    leggiCattura(ContentUris.withAppendedId(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, q.getLong(1)));
+                } catch (RuntimeException e) { /* permesso tolto */ }
+            }
+        };
+        c.getContentResolver().registerContentObserver(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true, catture);
+    }
+
+    /** Il testo si legge (sul telefono) solo se un'automazione cerca una parola nello screenshot. */
+    private void leggiCattura(Uri u) {
+        boolean leggere = false;
+        for (Automazione a : App.tutte(c)) if (a.attiva) for (Blocco b : a.quando) leggere |= b.tipo.equals("SCHERMATA") && !b.s("contiene").isEmpty();
+        if (!leggere) { arriva.accept(new Regole.Evento("SCHERMATA")); return; }
+        new Thread(() -> {
+            String testo = "";
+            try {
+                Thread.sleep(800);      // il file può non essere ancora completo
+                android.graphics.Bitmap bm = android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(c.getContentResolver(), u),
+                        (d, i, s) -> d.setAllocator(android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE));
+                testo = Tess.leggi(c, bm, "ita");
+            } catch (Exception e) { App.nota("Non riesco a leggere lo screenshot"); }
+            String letto = testo.length() > 2000 ? testo.substring(0, 2000) : testo;
+            io.post(() -> arriva.accept(new Regole.Evento("SCHERMATA", "testo", letto)));
+        }).start();
+    }
+
+    // ---- Spotify ----
+
+    private BroadcastReceiver musica;
+    private Boolean suona;
+    private String brano = "";
+
+    private void spotify(boolean serve) {
+        if (serve == (musica != null)) return;
+        if (!serve) { c.unregisterReceiver(musica); musica = null; suona = null; brano = ""; return; }
+        musica = new BroadcastReceiver() {
+            @Override public void onReceive(Context x, Intent i) {
+                String nome;
+                boolean cambiaStato, ora;
+                try {
+                    String artista = i.getStringExtra("artist"), titolo = i.getStringExtra("track");
+                    nome = artista == null && titolo == null ? "" : artista + " - " + titolo;
+                    cambiaStato = i.hasExtra("playing");
+                    ora = i.getBooleanExtra("playing", false);
+                } catch (RuntimeException e) { return; }
+                if (nome.length() > 300) nome = nome.substring(0, 300);
+                if (!nome.isEmpty() && !nome.equals(brano)) { brano = nome; arriva.accept(new Regole.Evento("SPOTIFY_BRANO", "testo", nome)); }
+                if (cambiaStato && (suona == null || suona != ora)) {
+                    suona = ora;
+                    arriva.accept(new Regole.Evento(ora ? "SPOTIFY_PARTE" : "SPOTIFY_FERMA", "testo", brano));
+                }
+            }
+        };
+        IntentFilter f = new IntentFilter("com.spotify.music.metadatachanged");
+        f.addAction("com.spotify.music.playbackstatechanged");
+        if (Build.VERSION.SDK_INT >= 33) c.registerReceiver(musica, f, Context.RECEIVER_EXPORTED);
+        else c.registerReceiver(musica, f);
+    }
+
+    // ---- Shizuku ----
+
+    private boolean ascoltoShizuku;
+    private final rikka.shizuku.Shizuku.OnBinderReceivedListener avviato = () -> io.post(() -> shizukuE(true));
+    private final rikka.shizuku.Shizuku.OnBinderDeadListener fermato = () -> io.post(() -> shizukuE(false));
+    private boolean shizukuVivo;
+
+    private void shizukuE(boolean vivo) {
+        if (vivo == shizukuVivo) return;
+        shizukuVivo = vivo;
+        arriva.accept(new Regole.Evento(vivo ? "SHIZUKU_ON" : "SHIZUKU_OFF"));
+    }
+
+    private void shizuku(boolean serve) {
+        if (serve == ascoltoShizuku) return;
+        ascoltoShizuku = serve;
+        if (serve) {
+            shizukuVivo = Shz.acceso();
+            rikka.shizuku.Shizuku.addBinderReceivedListener(avviato);
+            rikka.shizuku.Shizuku.addBinderDeadListener(fermato);
+        } else {
+            rikka.shizuku.Shizuku.removeBinderReceivedListener(avviato);
+            rikka.shizuku.Shizuku.removeBinderDeadListener(fermato);
+        }
+    }
+
+    // ---- accessibilità accesa o spenta ----
+
+    private ContentObserver accessi;
+    private boolean accessoAcceso;
+
+    private boolean accessoOra() {
+        String s = Settings.Secure.getString(c.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        return s != null && s.contains(c.getPackageName() + "/");
+    }
+
+    private void accessibilita(boolean serve) {
+        if (serve == (accessi != null)) return;
+        if (!serve) { c.getContentResolver().unregisterContentObserver(accessi); accessi = null; return; }
+        accessoAcceso = accessoOra();
+        accessi = new ContentObserver(io) {
+            @Override public void onChange(boolean x, Uri u) {
+                boolean ora = accessoOra();
+                if (ora == accessoAcceso) return;
+                accessoAcceso = ora;
+                arriva.accept(new Regole.Evento(ora ? "ACCESSIBILITA_ON" : "ACCESSIBILITA_OFF"));
+            }
+        };
+        c.getContentResolver().registerContentObserver(Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES), false, accessi);
+    }
+
+    // ---- «apri con» / «condividi» e pressione lunga sull'icona ----
+
+    private void componente(Class<?> quale, boolean serve) {
+        android.content.pm.PackageManager pm = c.getPackageManager();
+        android.content.ComponentName n = new android.content.ComponentName(c, quale);
+        int voluto = serve ? android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED : android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT;
+        if (pm.getComponentEnabledSetting(n) != voluto) pm.setComponentEnabledSetting(n, voluto, android.content.pm.PackageManager.DONT_KILL_APP);
+    }
+
+    private void scorciatoieIcona() {
+        List<android.content.pm.ShortcutInfo> l = new ArrayList<>();
+        for (Automazione a : App.tutte(c)) if (a.attiva && l.size() < 4) for (Blocco b : a.quando) {
+            if (!b.tipo.equals("ICONA_LUNGA")) continue;
+            String nome = a.nome.trim().isEmpty() ? "Scorciatoia" : a.nome;
+            l.add(new android.content.pm.ShortcutInfo.Builder(c, "lunga_" + a.id).setShortLabel(nome)
+                    .setIcon(android.graphics.drawable.Icon.createWithResource(c, R.drawable.ic_tasto))
+                    .setIntent(new Intent(c, Scorciatoia.class).setAction(Intent.ACTION_VIEW).putExtra("id", a.id).putExtra("lunga", true)).build());
+            break;
+        }
+        try { c.getSystemService(android.content.pm.ShortcutManager.class).setDynamicShortcuts(l); }
+        catch (RuntimeException e) { App.nota("Non riesco ad aggiungere le scorciatoie all'icona"); }
     }
 
     // ---- calendario ----

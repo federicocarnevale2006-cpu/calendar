@@ -83,9 +83,22 @@ public final class Accesso extends AccessibilityService {
         if (a != null) a.applica();
     }
 
+    private static volatile boolean vuoleClic, vuoleTesto, vuolePopup;
+
+    /** Tocchi, testi e pop-up si ascoltano solo se un'automazione accesa li usa. */
+    static void ascoltaSchermo(boolean clic, boolean testo, boolean popup) {
+        vuoleClic = clic; vuoleTesto = testo; vuolePopup = popup;
+        Accesso a = vivo;
+        if (a != null) a.applica();
+    }
+
     private void applica() {
         android.accessibilityservice.AccessibilityServiceInfo i = getServiceInfo();
         if (i == null) return;
+        i.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                | (vuoleClic ? AccessibilityEvent.TYPE_VIEW_CLICKED : 0)
+                | (vuoleTesto ? AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED : 0)
+                | (vuolePopup ? AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED : 0);
         int f = android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
         i.flags = vuoleVolume ? i.flags | f : i.flags & ~f;
         setServiceInfo(i);
@@ -178,21 +191,81 @@ public final class Accesso extends AccessibilityService {
     @Override public void onDestroy() { vivo = null; super.onDestroy(); }
     @Override public void onInterrupt() { }
 
+    private String schermata = "", appSchermata = "";
+    private final java.util.Set<String> presenti = new java.util.HashSet<>();
+    private final Runnable cercaTesti = this::testiComparsi;
+    private boolean inAttesa;
+
+    private boolean serve(String... tipi) {
+        for (Automazione a : App.tutte(this)) if (a.attiva) for (Blocco b : a.quando)
+            for (String t : tipi) if (b.tipo.equals(t)) return true;
+        return false;
+    }
+
+    /** I testi aspettati: parte solo quando passano da «non c'è» a «c'è». */
+    private void testiComparsi() {
+        inAttesa = false;
+        AccessibilityNodeInfo radice = getRootInActiveWindow();
+        if (radice == null || radice.getPackageName() == null) return;
+        String app = radice.getPackageName().toString();
+        if (app.equals(getPackageName())) return;
+        java.util.Set<String> ora = new java.util.HashSet<>();
+        for (Automazione a : App.tutte(this)) if (a.attiva) for (Blocco b : a.quando) {
+            if (!b.tipo.equals("TESTO_COMPARE") || b.s("contiene").isEmpty()) continue;
+            if (!b.s("app").isEmpty() && !b.s("app").equals(app)) continue;
+            String k = app + "|" + b.s("contiene");
+            if (!ora.contains(k) && trova(b.s("contiene")) != null) {
+                ora.add(k);
+                if (!presenti.contains(k)) Motore.manda(this, new Regole.Evento("TESTO_COMPARE", "app", app, "cercato", b.s("contiene"), "testo", b.s("contiene")));
+            }
+        }
+        presenti.clear();
+        presenti.addAll(ora);
+    }
+
+    private static String scritte(AccessibilityEvent e) {
+        StringBuilder b = new StringBuilder();
+        for (CharSequence x : e.getText()) if (x != null) b.append(x).append(' ');
+        if (e.getContentDescription() != null) b.append(e.getContentDescription());
+        String s = b.toString().trim();
+        return s.length() > 500 ? s.substring(0, 500) : s;
+    }
+
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
-        if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
         CharSequence p = e.getPackageName(), k = e.getClassName();
-        if (p == null || k == null) return;
+        if (p == null) return;
         String app = p.toString();
-        if (app.equals(davanti)) return;
+        int tipo = e.getEventType();
+        if (vuoleTesto && !inAttesa && (tipo == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED || tipo == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)) {
+            inAttesa = true;
+            dopo.postDelayed(cercaTesti, 700);
+        }
+        if (tipo == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+            if (vuoleClic && !e.isPassword() && !app.equals(getPackageName())) Motore.manda(this, new Regole.Evento("CLIC", "app", app, "testo", scritte(e)));
+            return;
+        }
+        if (tipo == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) {
+            if (vuolePopup && k != null && k.toString().contains("Toast") && !app.equals(getPackageName()))
+                Motore.manda(this, new Regole.Evento("POPUP", "app", app, "testo", scritte(e)));
+            return;
+        }
+        if (tipo != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || k == null) return;
         // conta solo le schermate vere: non tastiera, avvisi o finestrelle
         try { getPackageManager().getActivityInfo(new ComponentName(app, k.toString()), 0); }
         catch (Exception x) { return; }
+        String nome = k.toString();
+        if (!nome.equals(schermata) || !app.equals(appSchermata)) {
+            if (serve("ATTIVITA_APERTA", "ATTIVITA_CHIUSA")) {
+                if (!schermata.isEmpty()) Motore.manda(this, new Regole.Evento("ATTIVITA_CHIUSA", "app", appSchermata, "schermata", schermata));
+                Motore.manda(this, new Regole.Evento("ATTIVITA_APERTA", "app", app, "schermata", nome));
+            }
+            schermata = nome;
+            appSchermata = app;
+        }
+        if (app.equals(davanti)) return;
         String prima = davanti;
         davanti = app;
-        boolean serve = false;
-        for (Automazione a : App.tutte(this)) if (a.attiva) for (Blocco b : a.quando)
-            serve |= b.tipo.equals("APP_APERTA") || b.tipo.equals("APP_CHIUSA");
-        if (!serve) return;
+        if (!serve("APP_APERTA", "APP_CHIUSA")) return;
         if (!prima.isEmpty()) Motore.manda(this, new Regole.Evento("APP_CHIUSA", "app", prima));
         Motore.manda(this, new Regole.Evento("APP_APERTA", "app", app));
     }

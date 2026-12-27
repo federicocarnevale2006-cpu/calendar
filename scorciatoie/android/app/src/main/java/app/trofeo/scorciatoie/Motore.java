@@ -9,6 +9,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.database.ContentObserver;
 import android.app.KeyguardManager;
@@ -284,6 +285,18 @@ public final class Motore extends Service implements Regole.Stato {
         @Override public void onReceive(Context c, Intent i) {
             String app = i.getData() == null ? "" : i.getData().getSchemeSpecificPart();
             if (app.equals(getPackageName())) return;
+            if (Intent.ACTION_PACKAGE_CHANGED.equals(i.getAction())) {
+                // conta solo l'app intera, non un suo pezzo
+                String[] pezzi = i.getStringArrayExtra(Intent.EXTRA_CHANGED_COMPONENT_NAME_LIST);
+                if (pezzi == null || !java.util.Arrays.asList(pezzi).contains(app) || app.equals(getPackageName())) return;
+                boolean accesa;
+                try {
+                    int st = getPackageManager().getApplicationEnabledSetting(app);
+                    accesa = st == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT || st == PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
+                } catch (IllegalArgumentException nascosta) { accesa = false; }
+                arriva(new Regole.Evento(accesa ? "APP_ABILITATA" : "APP_DISABILITATA", "app", app));
+                return;
+            }
             boolean cambio = i.getBooleanExtra(Intent.EXTRA_REPLACING, false);
             if (Intent.ACTION_PACKAGE_ADDED.equals(i.getAction())) arriva(new Regole.Evento(cambio ? "APP_AGGIORNATA" : "APP_INSTALLATA", "app", app));
             else if (!cambio) arriva(new Regole.Evento("APP_RIMOSSA", "app", app));
@@ -426,6 +439,7 @@ public final class Motore extends Service implements Regole.Stato {
         IntentFilter p = new IntentFilter();
         p.addAction(Intent.ACTION_PACKAGE_ADDED);
         p.addAction(Intent.ACTION_PACKAGE_REMOVED);
+        p.addAction(Intent.ACTION_PACKAGE_CHANGED);
         p.addDataScheme("package");
         registerReceiver(pacchetti, p);
         getSystemService(ConnectivityManager.class).registerNetworkCallback(new NetworkRequest.Builder()

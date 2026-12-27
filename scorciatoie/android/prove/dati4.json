@@ -1,0 +1,287 @@
+{
+"automazioni": [
+{
+"id": "q1",
+"nome": "A",
+"attiva": true,
+"quando": [
+{
+"tipo": "ATTIVITA_APERTA",
+"p": {
+"app": "",
+"contiene": "Settings"
+}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "v-schermata"
+}
+}
+]
+},
+{
+"id": "q2",
+"nome": "B",
+"attiva": true,
+"quando": [
+{
+"tipo": "CLIC",
+"p": {
+"app": "com.android.settings",
+"contiene": "Network"
+}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "v-clic"
+}
+}
+]
+},
+{
+"id": "q3",
+"nome": "C",
+"attiva": true,
+"quando": [
+{
+"tipo": "TESTO_COMPARE",
+"p": {
+"app": "com.android.settings",
+"contiene": "Battery"
+}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "v-testo"
+}
+}
+]
+},
+{
+"id": "q4",
+"nome": "D",
+"attiva": true,
+"quando": [
+{
+"tipo": "SCHERMATA",
+"p": {
+"contiene": "12345"
+}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "v-screenshot"
+}
+}
+]
+},
+{
+"id": "q5",
+"nome": "E",
+"attiva": true,
+"quando": [
+{
+"tipo": "FILE_CONDIVISO",
+"p": {
+"contiene": "testo"
+}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "v-condiviso {testo}"
+}
+}
+]
+},
+{
+"id": "q6",
+"nome": "F",
+"attiva": true,
+"quando": [
+{
+"tipo": "FILE_APERTO",
+"p": {
+"contiene": "testo"
+}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "v-aperto {testo}"
+}
+}
+]
+},
+{
+"id": "q7",
+"nome": "G",
+"attiva": true,
+"quando": [
+{
+"tipo": "LINK_CONDIVISO",
+"p": {
+"contiene": "example"
+}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "v-link"
+}
+}
+]
+},
+{
+"id": "q8",
+"nome": "H",
+"attiva": true,
+"quando": [
+{
+"tipo": "SPOTIFY_BRANO",
+"p": {
+"contiene": ""
+}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "v-brano {testo}"
+}
+}
+]
+},
+{
+"id": "q9",
+"nome": "I",
+"attiva": true,
+"quando": [
+{
+"tipo": "APP_DISABILITATA",
+"p": {
+"app": ""
+}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "v-disattivata"
+}
+}
+]
+},
+{
+"id": "q10",
+"nome": "L",
+"attiva": true,
+"quando": [
+{
+"tipo": "APP_ABILITATA",
+"p": {
+"app": ""
+}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "v-riattivata"
+}
+}
+]
+},
+{
+"id": "q11",
+"nome": "M",
+"attiva": true,
+"quando": [
+{
+"tipo": "SHIZUKU_OFF",
+"p": {}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "v-shizukuoff"
+}
+}
+]
+},
+{
+"id": "q12",
+"nome": "N",
+"attiva": true,
+"quando": [
+{
+"tipo": "ACCESSIBILITA_OFF",
+"p": {}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "v-accessooff"
+}
+}
+]
+},
+{
+"id": "q13",
+"nome": "Lunga",
+"attiva": true,
+"quando": [
+{
+"tipo": "ICONA_LUNGA",
+"p": {}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "v-lunga"
+}
+}
+]
+}
+]
+}
