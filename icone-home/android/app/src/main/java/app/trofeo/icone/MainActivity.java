@@ -6,7 +6,10 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -39,7 +42,8 @@ public class MainActivity extends Activity {
         String nome;
         ComponentName dove;
         UserHandle utente;
-        Bitmap icona;
+        Drawable originale;
+        Bitmap icona;      // ridisegnata quando serve, col colore di adesso
     }
 
     private final ExecutorService dietro = Executors.newSingleThreadExecutor();
@@ -60,11 +64,11 @@ public class MainActivity extends Activity {
     private boolean inCorso;
 
     private final LauncherApps.Callback cambi = new LauncherApps.Callback() {
-        @Override public void onPackageAdded(String p, UserHandle u) { carica(); }
-        @Override public void onPackageRemoved(String p, UserHandle u) { carica(); }
-        @Override public void onPackageChanged(String p, UserHandle u) { carica(); }
-        @Override public void onPackagesAvailable(String[] p, UserHandle u, boolean r) { carica(); }
-        @Override public void onPackagesUnavailable(String[] p, UserHandle u, boolean r) { carica(); }
+        @Override public void onPackageAdded(String p, UserHandle u) { ricarica(); }
+        @Override public void onPackageRemoved(String p, UserHandle u) { ricarica(); }
+        @Override public void onPackageChanged(String p, UserHandle u) { ricarica(); }
+        @Override public void onPackagesAvailable(String[] p, UserHandle u, boolean r) { ricarica(); }
+        @Override public void onPackagesUnavailable(String[] p, UserHandle u, boolean r) { ricarica(); }
     };
 
     @Override protected void onCreate(Bundle stato) {
@@ -106,6 +110,7 @@ public class MainActivity extends Activity {
         });
         setContentView(pagina);
         app.registerCallback(cambi, davanti);
+        pagina.setBackgroundColor(colore.sfondo);
         carica();
     }
 
@@ -165,20 +170,34 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        // la home e' il fondo: «indietro» non deve chiuderla
+        // come home predefinita e' il fondo; aperta come una normale app, «indietro» la chiude
+        if (!predefinita()) super.onBackPressed();
     }
+
+    private boolean predefinita() {
+        ResolveInfo r = getPackageManager().resolveActivity(
+                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY);
+        return r != null && r.activityInfo != null && getPackageName().equals(r.activityInfo.packageName);
+    }
+
+    /** Android puo' segnalare tanti cambi di fila: si rilegge l'elenco una volta sola, alla fine. */
+    private void ricarica() {
+        davanti.removeCallbacks(leggiApp);
+        davanti.postDelayed(leggiApp, 500);
+    }
+
+    private final Runnable leggiApp = this::carica;
 
     @Override protected void onDestroy() {
         app.unregisterCallback(cambi);
+        davanti.removeCallbacks(leggiApp);
         dietro.shutdownNow();
         super.onDestroy();
     }
 
-    /** Legge le app e disegna le icone in disparte, per non bloccare lo schermo. */
+    /** Legge l'elenco delle app in disparte, per non bloccare lo schermo. */
     private void carica() {
         final int mio = ++giro;
-        final Colore c = colore;
-        pagina.setBackgroundColor(c.sfondo);
         dietro.execute(() -> {
             List<Voce> nuove = new ArrayList<>();
             // anche le app del profilo di lavoro o dello spazio privato/clonato, se ci sono
@@ -190,12 +209,7 @@ public class MainActivity extends Activity {
                     v.dove = a.getComponentName();
                     v.utente = u;
                     if (!u.equals(Process.myUserHandle())) v.nome += " (2)";
-                    try {
-                        v.icona = Disegno.icona(a.getIcon(0), c, dp(56));
-                    } catch (RuntimeException e) {
-                        // un'icona rotta non deve far cadere la home
-                        v.icona = Disegno.icona(getPackageManager().getDefaultActivityIcon(), c, dp(56));
-                    }
+                    v.originale = a.getIcon(0);
                     nuove.add(v);
                 }
             }
@@ -208,6 +222,22 @@ public class MainActivity extends Activity {
                 adattatore.notifyDataSetChanged();
             });
         });
+    }
+
+    /** Il colore cambia subito: si buttano le icone gia' disegnate e la griglia le rifa'. */
+    private void applicaColore() {
+        pagina.setBackgroundColor(colore.sfondo);
+        for (Voce v : voci) v.icona = null;
+        griglia.setAdapter(adattatore);
+    }
+
+    private Bitmap disegna(Voce v) {
+        try {
+            return Disegno.icona(v.originale, colore, dp(56));
+        } catch (RuntimeException e) {
+            // un'icona rotta non deve far cadere la home
+            return Disegno.icona(getPackageManager().getDefaultActivityIcon(), colore, dp(56));
+        }
     }
 
     private void apri(Voce v) {
@@ -230,15 +260,24 @@ public class MainActivity extends Activity {
         String[] nomi = new String[Colore.TUTTI.length + 1];
         nomi[Colore.TUTTI.length] = "Cerca aggiornamenti";
         for (int i = 0; i < Colore.TUTTI.length; i++) nomi[i] = Colore.TUTTI[i].nome;
-        new AlertDialog.Builder(this).setTitle("Colore delle icone").setItems(nomi, (d, i) -> {
+        new AlertDialog.Builder(this).setTitle("Colore delle icone · versione " + versione()).setItems(nomi, (d, i) -> {
             if (i == Colore.TUTTI.length) {
                 controlla(true);
                 return;
             }
             colore = Colore.TUTTI[i];
             getSharedPreferences("home", MODE_PRIVATE).edit().putInt("colore", i).apply();
-            carica();
+            applicaColore();
+            dillo("Colore: " + colore.nome);
         }).show();
+    }
+
+    private String versione() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (PackageManager.NameNotFoundException e) {
+            return "?";
+        }
     }
 
     /** La scelta della home la fa sempre Android: da qui si attiva e da qui si torna a quella di prima. */
@@ -286,6 +325,7 @@ public class MainActivity extends Activity {
                 cella.addView(t, new LinearLayout.LayoutParams(-1, -2));
             }
             Voce v = voci.get(i);
+            if (v.icona == null) v.icona = disegna(v);
             ((ImageView) cella.getChildAt(0)).setImageBitmap(v.icona);
             ((TextView) cella.getChildAt(1)).setText(v.nome);
             return cella;

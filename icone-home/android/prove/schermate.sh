@@ -26,6 +26,7 @@ vedo() { leggi; grep -qF "$1" /tmp/u.xml || { echo "::error::non vedo «$1»"; f
 sleep 8
 vedo "Cambia home"; vedo "Settings"; foto 1-blu
 tocca "Colore"; tocca "Verde bosco"; foto 2-verde
+cmp -s "$OUT/1-blu.png" "$OUT/2-verde.png" && { echo "::error::il colore non cambia"; exit 1; }
 tocca "Colore"; tocca "Originali"; foto 3-originali
 tocca "Colore"; tocca "Blu notte"
 tocca "Settings"; sleep 3
@@ -33,6 +34,13 @@ adb shell dumpsys activity activities | grep -m1 -i resumed | grep -q com.androi
 adb shell input keyevent HOME; sleep 2; vedo "Cambia home"
 adb shell input keyevent BACK; sleep 1; vedo "Cambia home"
 if adb logcat -d | grep -A8 "FATAL EXCEPTION" | grep -q $P; then adb logcat -d | grep -A20 "FATAL EXCEPTION"; exit 1; fi
+# non predefinita: si apre come una normale app, «indietro» e il tasto Home devono portare fuori
+altra=$(adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tr -d '\r' | grep / | grep -v $P | grep -vi fallback | head -1 | xargs)
+adb shell cmd package set-home-activity "$altra"
+adb shell input keyevent HOME; sleep 3
+adb shell am start -n $P/.MainActivity; sleep 4; vedo "Cambia home"
+adb shell input keyevent BACK; sleep 3; leggi
+grep -qF "Cambia home" /tmp/u.xml && { echo "::error::«indietro» non chiude l'app"; exit 1; }
 # aggiornamento: con una versione gia' pubblicata, una copia «vecchia» deve proporla
 if curl -sfL https://github.com/federicocarnevale2006-cpu/calendar/releases/download/icone-home-aggiornamento/icone-home.json >/dev/null; then
   adb uninstall $P >/dev/null
