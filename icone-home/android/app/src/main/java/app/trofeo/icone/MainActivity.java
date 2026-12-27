@@ -1,0 +1,225 @@
+package app.trofeo.icone;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.content.pm.LauncherActivityInfo;
+import android.content.pm.LauncherApps;
+import android.graphics.Bitmap;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Process;
+import android.os.UserHandle;
+import android.os.UserManager;
+import android.provider.Settings;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.widget.BaseAdapter;
+import android.widget.GridView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.text.Collator;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** Home di prova: tutte le app in griglia, con le icone di un solo colore. */
+public class MainActivity extends Activity {
+    private static final class Voce {
+        String nome;
+        ComponentName dove;
+        UserHandle utente;
+        Bitmap icona;
+    }
+
+    private final ExecutorService dietro = Executors.newSingleThreadExecutor();
+    private final Handler davanti = new Handler(Looper.getMainLooper());
+    private final List<Voce> voci = new ArrayList<>();
+    private LauncherApps app;
+    private Colore colore;
+    private GridView griglia;
+    private LinearLayout pagina;
+    private int giro;
+
+    private final LauncherApps.Callback cambi = new LauncherApps.Callback() {
+        @Override public void onPackageAdded(String p, UserHandle u) { carica(); }
+        @Override public void onPackageRemoved(String p, UserHandle u) { carica(); }
+        @Override public void onPackageChanged(String p, UserHandle u) { carica(); }
+        @Override public void onPackagesAvailable(String[] p, UserHandle u, boolean r) { carica(); }
+        @Override public void onPackagesUnavailable(String[] p, UserHandle u, boolean r) { carica(); }
+    };
+
+    @Override protected void onCreate(Bundle stato) {
+        super.onCreate(stato);
+        app = getSystemService(LauncherApps.class);
+        int scelto = getSharedPreferences("home", MODE_PRIVATE).getInt("colore", 0);
+        colore = Colore.TUTTI[scelto >= 0 && scelto < Colore.TUTTI.length ? scelto : 0];
+
+        pagina = new LinearLayout(this);
+        pagina.setOrientation(LinearLayout.VERTICAL);
+
+        LinearLayout barra = new LinearLayout(this);
+        barra.addView(tasto("Colore", v -> scegliColore()), new LinearLayout.LayoutParams(0, dp(48), 1));
+        barra.addView(tasto("Cambia home", v -> cambiaHome()), new LinearLayout.LayoutParams(0, dp(48), 1));
+
+        griglia = new GridView(this);
+        griglia.setNumColumns(4);
+        griglia.setVerticalSpacing(dp(18));
+        griglia.setPadding(dp(8), dp(12), dp(8), dp(12));
+        griglia.setClipToPadding(false);
+        griglia.setAdapter(adattatore);
+        griglia.setOnItemClickListener((g, v, i, id) -> apri(voci.get(i)));
+        griglia.setOnItemLongClickListener((g, v, i, id) -> {
+            scheda(voci.get(i));
+            return true;
+        });
+
+        pagina.addView(griglia, new LinearLayout.LayoutParams(-1, 0, 1));
+        pagina.addView(barra);
+        pagina.setOnApplyWindowInsetsListener((v, i) -> {
+            android.graphics.Insets s = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            v.setPadding(s.left, s.top, s.right, s.bottom);
+            return WindowInsets.CONSUMED;
+        });
+        setContentView(pagina);
+        app.registerCallback(cambi, davanti);
+        carica();
+    }
+
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        griglia.smoothScrollToPosition(0);   // tasto Home: si torna in cima
+    }
+
+    @Override public void onBackPressed() {
+        // la home e' il fondo: «indietro» non deve chiuderla
+    }
+
+    @Override protected void onDestroy() {
+        app.unregisterCallback(cambi);
+        dietro.shutdownNow();
+        super.onDestroy();
+    }
+
+    /** Legge le app e disegna le icone in disparte, per non bloccare lo schermo. */
+    private void carica() {
+        final int mio = ++giro;
+        final Colore c = colore;
+        pagina.setBackgroundColor(c.sfondo);
+        dietro.execute(() -> {
+            List<Voce> nuove = new ArrayList<>();
+            // anche le app del profilo di lavoro o dello spazio privato/clonato, se ci sono
+            for (UserHandle u : getSystemService(UserManager.class).getUserProfiles()) {
+                for (LauncherActivityInfo a : app.getActivityList(null, u)) {
+                    if (a.getComponentName().getPackageName().equals(getPackageName())) continue;
+                    Voce v = new Voce();
+                    v.nome = a.getLabel().toString();
+                    v.dove = a.getComponentName();
+                    v.utente = u;
+                    if (!u.equals(Process.myUserHandle())) v.nome += " (2)";
+                    try {
+                        v.icona = Disegno.icona(a.getIcon(0), c, dp(56));
+                    } catch (RuntimeException e) {
+                        // un'icona rotta non deve far cadere la home
+                        v.icona = Disegno.icona(getPackageManager().getDefaultActivityIcon(), c, dp(56));
+                    }
+                    nuove.add(v);
+                }
+            }
+            Collator ordine = Collator.getInstance();
+            nuove.sort((x, y) -> ordine.compare(x.nome, y.nome));
+            davanti.post(() -> {
+                if (mio != giro) return;
+                voci.clear();
+                voci.addAll(nuove);
+                adattatore.notifyDataSetChanged();
+            });
+        });
+    }
+
+    private void apri(Voce v) {
+        try {
+            app.startMainActivity(v.dove, v.utente, null, null);
+        } catch (RuntimeException e) {
+            Toast.makeText(this, "Non riesco ad aprire " + v.nome, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void scheda(Voce v) {
+        try {
+            app.startAppDetailsActivity(v.dove, v.utente, null, null);
+        } catch (RuntimeException e) {
+            Toast.makeText(this, "Non riesco ad aprire la scheda", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void scegliColore() {
+        String[] nomi = new String[Colore.TUTTI.length];
+        for (int i = 0; i < nomi.length; i++) nomi[i] = Colore.TUTTI[i].nome;
+        new AlertDialog.Builder(this).setTitle("Colore delle icone").setItems(nomi, (d, i) -> {
+            colore = Colore.TUTTI[i];
+            getSharedPreferences("home", MODE_PRIVATE).edit().putInt("colore", i).apply();
+            carica();
+        }).show();
+    }
+
+    /** La scelta della home la fa sempre Android: da qui si attiva e da qui si torna a quella di prima. */
+    private void cambiaHome() {
+        try {
+            startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
+        } catch (RuntimeException e) {
+            startActivity(new Intent(Settings.ACTION_SETTINGS));
+        }
+    }
+
+    private TextView tasto(String testo, View.OnClickListener azione) {
+        TextView t = new TextView(this);
+        t.setText(testo);
+        t.setTextColor(0xFFE8EAF2);
+        t.setTextSize(15);
+        t.setGravity(Gravity.CENTER);
+        t.setOnClickListener(azione);
+        return t;
+    }
+
+    private int dp(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    private final BaseAdapter adattatore = new BaseAdapter() {
+        @Override public int getCount() { return voci.size(); }
+        @Override public Object getItem(int i) { return voci.get(i); }
+        @Override public long getItemId(int i) { return i; }
+
+        @Override public View getView(int i, View vecchia, ViewGroup dentro) {
+            LinearLayout cella = (LinearLayout) vecchia;
+            if (cella == null) {
+                cella = new LinearLayout(MainActivity.this);
+                cella.setOrientation(LinearLayout.VERTICAL);
+                cella.setGravity(Gravity.CENTER_HORIZONTAL);
+                cella.addView(new ImageView(MainActivity.this), new LinearLayout.LayoutParams(dp(56), dp(56)));
+                TextView t = new TextView(MainActivity.this);
+                t.setTextColor(0xFFE8EAF2);
+                t.setTextSize(12);
+                t.setSingleLine(true);
+                t.setEllipsize(TextUtils.TruncateAt.END);
+                t.setGravity(Gravity.CENTER);
+                t.setPadding(dp(2), dp(6), dp(2), 0);
+                cella.addView(t, new LinearLayout.LayoutParams(-1, -2));
+            }
+            Voce v = voci.get(i);
+            ((ImageView) cella.getChildAt(0)).setImageBitmap(v.icona);
+            ((TextView) cella.getChildAt(1)).setText(v.nome);
+            return cella;
+        }
+    };
+}

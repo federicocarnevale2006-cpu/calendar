@@ -28,3 +28,8 @@ lavoro/android/.gradle/
 note/android/app/build/
 note/android/build/
 note/android/.gradle/
+
+# build Android del launcher
+icone-home/android/app/build/
+icone-home/android/build/
+icone-home/android/.gradle/

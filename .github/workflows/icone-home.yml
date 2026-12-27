@@ -1,0 +1,105 @@
+# Launcher «Icone Home» (prova): solo compila e prova. NESSUNA Release: l'APK resta tra i file della compilazione.
+name: Icone Home
+on:
+  push:
+    branches: [launcher]
+    paths: ["icone-home/**", ".github/workflows/icone-home.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: icone-home-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BUILD_NUMBER: ${{ github.run_number }}
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - name: Prove Android
+        working-directory: icone-home/android
+        run: |
+          chmod +x ../../android/gradlew
+          ../../android/gradlew testReleaseUnitTest --no-daemon --stacktrace
+      - name: APK firmato (chiave dai Secrets)
+        working-directory: icone-home/android
+        env:
+          CAL_KS_B64: ${{ secrets.CAL_KS_B64 }}
+          CAL_KS_PASS: ${{ secrets.CAL_KS_PASS }}
+        run: |
+          if [ -z "$CAL_KS_B64" ] || [ -z "$CAL_KS_PASS" ]; then echo "::error::Mancano i Secrets di firma"; exit 1; fi
+          echo "$CAL_KS_B64" | base64 -d > calendario.keystore
+          chmod +x ../../android/gradlew
+          ../../android/gradlew assembleRelease --no-daemon --stacktrace
+          rm -f calendario.keystore
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/IconeHome.apk"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: icone-home-apk, path: IconeHome.apk }
+
+  # Telefono finto: l'app si installa, si apre e si fotografa. Nessun segreto qui (APK di prova).
+  schermate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ANDROID_AVD_HOME: /home/runner/avd
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - name: APK di prova
+        working-directory: icone-home/android
+        run: |
+          chmod +x ../../android/gradlew
+          ../../android/gradlew assembleDebug --no-daemon --stacktrace
+      - name: Emulatore
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          SDK="$ANDROID_HOME"
+          IMG="system-images;android-34;google_apis;x86_64"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "$IMG" emulator platform-tools >/dev/null
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n prova -k "$IMG" -d pixel_6 --force
+          "$SDK/emulator/emulator" -avd prova -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect >/tmp/emu.log 2>&1 &
+          timeout 180 "$SDK/platform-tools/adb" wait-for-device || { cat /tmp/emu.log; exit 1; }
+          timeout 420 bash -c 'until [ "$('"$SDK"'/platform-tools/adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 5; done' || { cat /tmp/emu.log; exit 1; }
+          sleep 30
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+      - name: Schermate
+        working-directory: icone-home/android
+        run: ./prove/schermate.sh "$GITHUB_WORKSPACE/schermate"
+      # Le foto (solo dati inventati) anche nel registro della prova, per guardarle senza scaricare l'archivio.
+      - name: Foto in piccolo
+        if: always()
+        working-directory: schermate
+        run: |
+          pip install -q pillow
+          python3 - <<'PY'
+          import base64, glob, io
+          from PIL import Image
+          f = sorted(glob.glob('*.png'))
+          ims = [Image.open(x).convert('RGB') for x in f]
+          w = 360; h = ims[0].height * w // ims[0].width
+          tutto = Image.new('RGB', (w * 4 + 30, h * ((len(ims) + 3) // 4) + 10 * ((len(ims) - 1) // 4)), '#888')
+          for i, im in enumerate(ims):
+              tutto.paste(im.resize((w, h)), ((i % 4) * (w + 10), (i // 4) * (h + 10)))
+          b = io.BytesIO(); tutto.save(b, 'JPEG', quality=72, optimize=True)
+          t = base64.b64encode(b.getvalue()).decode()
+          for n in range(0, len(t), 4000):
+              print('FOTO:' + t[n:n + 4000])
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with: { name: icone-home-schermate, path: schermate, if-no-files-found: ignore }
