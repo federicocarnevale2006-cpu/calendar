@@ -695,15 +695,15 @@ final class Esecutore {
                 break;
             }
             case "TRASCRIVI": {
-                Uri audio;
-                if (b.s("da").startsWith("l'ultima")) audio = ultimaRegistrazione();
-                else if (b.s("da").equals("il file scelto")) audio = scelto(b.s("file"), "il file");
+                Uri voce;
+                if (b.s("da").startsWith("l'ultima")) voce = ultimaRegistrazione();
+                else if (b.s("da").equals("il file scelto")) voce = scelto(b.s("file"), "il file");
                 else {
                     if (!FileRicevuto.copiato(c).exists()) throw new Exception("prima condividi un audio con Scorciatoie");
-                    audio = Uri.fromFile(FileRicevuto.copiato(c));
+                    voce = Uri.fromFile(FileRicevuto.copiato(c));
                 }
                 String lingua = "inglese".equals(b.s("lingua")) ? "en" : b.s("lingua").startsWith("riconosci") ? "auto" : "it";
-                String testo = Trascrivi.esegui(c, audio, Lingue.di(b.s("modello")), lingua, "tradotto in inglese".equals(b.s("uscita")));
+                String testo = Trascrivi.esegui(c, voce, Lingue.di(b.s("modello")), lingua, "tradotto in inglese".equals(b.s("uscita")));
                 if (testo.isEmpty()) throw new Exception("non ho sentito parole");
                 Variabili.scrivi(c, b.s("nome").trim().isEmpty() ? "trascrizione" : b.s("nome"), testo);   // la variabile tiene l'inizio
                 if (b.s("anche").startsWith("copialo"))
