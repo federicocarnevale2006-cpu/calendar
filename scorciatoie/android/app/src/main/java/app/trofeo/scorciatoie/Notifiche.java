@@ -30,6 +30,23 @@ public final class Notifiche extends NotificationListenerService {
         return scelta;
     }
 
+    /** «App: titolo» di ogni notifica non fissa, al massimo 500 caratteri. */
+    static String elenco() throws Exception {
+        Notifiche n = viva;
+        if (n == null) throw new Exception("manca il permesso: Accesso alle notifiche");
+        StringBuilder b = new StringBuilder();
+        for (StatusBarNotification x : n.getActiveNotifications()) {
+            if (x.getPackageName().equals(n.getPackageName()) || x.isOngoing() || (x.getNotification().flags & Notification.FLAG_GROUP_SUMMARY) != 0) continue;
+            CharSequence titolo = x.getNotification().extras.getCharSequence(Notification.EXTRA_TITLE);
+            String app = x.getPackageName();
+            try { app = n.getPackageManager().getApplicationLabel(n.getPackageManager().getApplicationInfo(app, 0)).toString(); }
+            catch (android.content.pm.PackageManager.NameNotFoundException ignorato) { }
+            b.append(app).append(titolo == null ? "" : ": " + titolo).append('\n');
+        }
+        String s = b.toString().trim();
+        return s.length() > 500 ? s.substring(0, 500) : s;
+    }
+
     static void apri(String app) throws Exception {
         android.app.PendingIntent p = ultima(app).getNotification().contentIntent;
         if (p == null) throw new Exception("quella notifica non si apre");

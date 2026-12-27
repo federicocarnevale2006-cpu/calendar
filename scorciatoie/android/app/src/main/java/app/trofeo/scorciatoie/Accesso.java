@@ -92,15 +92,60 @@ public final class Accesso extends AccessibilityService {
         if (a != null) a.applica();
     }
 
+    private static volatile boolean vuoleTastiera;
+    private boolean tastieraAperta;
+
+    static void ascoltaTastiera(boolean si) {
+        vuoleTastiera = si;
+        Accesso a = vivo;
+        if (a != null) a.applica();
+    }
+
+    /** «visibile» / «nascosta»; "" se l'accesso non è attivo. */
+    static String tastiera() {
+        Accesso a = vivo;
+        return a == null || !vuoleTastiera ? "" : a.tastieraVisibile() ? "visibile" : "nascosta";
+    }
+
+    private boolean tastieraVisibile() {
+        for (android.view.accessibility.AccessibilityWindowInfo w : getWindows())
+            if (w.getType() == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD) return true;
+        return false;
+    }
+
+    /** Il testo che si vede (mai i campi password), al massimo 500 caratteri. */
+    static String leggiSchermo() throws Exception {
+        AccessibilityNodeInfo radice = attivo().getRootInActiveWindow();
+        if (radice == null) throw new Exception("non riesco a leggere lo schermo");
+        StringBuilder b = new StringBuilder();
+        java.util.ArrayDeque<AccessibilityNodeInfo> coda = new java.util.ArrayDeque<>();
+        coda.add(radice);
+        for (int visti = 0; !coda.isEmpty() && visti < 2000 && b.length() < 500; visti++) {
+            AccessibilityNodeInfo n = coda.removeFirst();
+            if (n.isPassword()) continue;
+            CharSequence t = n.getText() != null ? n.getText() : n.getContentDescription();
+            if (t != null && t.length() > 0 && n.isVisibleToUser()) b.append(t).append('\n');
+            for (int i = 0; i < n.getChildCount(); i++) {
+                AccessibilityNodeInfo x = n.getChild(i);
+                if (x != null) coda.add(x);
+            }
+        }
+        String s = b.toString().trim();
+        return s.length() > 500 ? s.substring(0, 500) : s;
+    }
+
     private void applica() {
         android.accessibilityservice.AccessibilityServiceInfo i = getServiceInfo();
         if (i == null) return;
         i.eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
                 | (vuoleClic ? AccessibilityEvent.TYPE_VIEW_CLICKED : 0)
                 | (vuoleTesto ? AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED : 0)
-                | (vuolePopup ? AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED : 0);
+                | (vuolePopup ? AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED : 0)
+                | (vuoleTastiera ? AccessibilityEvent.TYPE_WINDOWS_CHANGED : 0);
         int f = android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
         i.flags = vuoleVolume ? i.flags | f : i.flags & ~f;
+        int w = android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+        i.flags = vuoleTastiera ? i.flags | w : i.flags & ~w;
         setServiceInfo(i);
     }
 
@@ -232,6 +277,14 @@ public final class Accesso extends AccessibilityService {
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
+        if (vuoleTastiera) {
+            boolean ora = tastieraVisibile();
+            if (ora != tastieraAperta) {
+                tastieraAperta = ora;
+                Motore.manda(this, new Regole.Evento(ora ? "TASTIERA_ON" : "TASTIERA_OFF"));
+            }
+            if (e.getEventType() == AccessibilityEvent.TYPE_WINDOWS_CHANGED) return;
+        }
         CharSequence p = e.getPackageName(), k = e.getClassName();
         if (p == null) return;
         String app = p.toString();

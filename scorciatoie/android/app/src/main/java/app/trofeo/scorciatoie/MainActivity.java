@@ -50,7 +50,7 @@ public final class MainActivity extends Activity {
     private final List<String> daUnire = new ArrayList<>();  // chi entra nella stessa scheda al salvataggio
     private Aggiornamento aggiornamento;
     private int nuovaBuild, proposta;
-    private static final int IMMAGINE = 9;
+    private static final int IMMAGINE = 9, SCEGLI_FILE = 41, SCEGLI_CARTELLA = 42;
     private Fatto sceltaImmagine;
     private long ultimoControllo, lasciata;
     private final android.os.Handler giroControllo = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -663,6 +663,12 @@ public final class MainActivity extends Activity {
                 startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), IMMAGINE);
                 break;
             }
+            case FILE: case CARTELLA: {
+                sceltaImmagine = avanti;
+                if (c.come == Come.FILE) startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE), SCEGLI_FILE);
+                else startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), SCEGLI_CARTELLA);
+                break;
+            }
             case TAG: preparaTag(avanti); break;
             case CODICE: collegamento(t, b, c, avanti); break;
             case CONDIZIONE:
@@ -944,6 +950,11 @@ public final class MainActivity extends Activity {
             if (che == IMMAGINE) {
                 getContentResolver().takePersistableUriPermission(dati.getData(), Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 if (sceltaImmagine != null) sceltaImmagine.con(dati.getData().toString(), null);
+            } else if (che == SCEGLI_FILE || che == SCEGLI_CARTELLA) {
+                Uri u = dati.getData();
+                getContentResolver().takePersistableUriPermission(u, che == SCEGLI_FILE ? Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        : Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                if (sceltaImmagine != null) sceltaImmagine.con(u.toString(), nomeDocumento(u, che == SCEGLI_CARTELLA));
             } else if (che == ESPORTA) {
                 try (OutputStream out = getContentResolver().openOutputStream(dati.getData(), "wt")) {
                     out.write(Automazione.scriviTutte(App.tutte(this)).getBytes(StandardCharsets.UTF_8));
@@ -954,7 +965,7 @@ public final class MainActivity extends Activity {
                 try (InputStream in = getContentResolver().openInputStream(dati.getData())) { b = App.leggi(in, 1_000_000); }
                 List<Automazione> nuove = Automazione.leggiTutte(new String(b, StandardCharsets.UTF_8));
                 new Foglio(st, "Aggiungere " + nuove.size() + " automazioni?")
-                        .testo("Arrivano spente: controllale e accendile." + (nuove.stream().anyMatch(x -> x.quando.stream().anyMatch(y -> y.tipo.equals("WEBHOOK") || y.tipo.equals("INTENT_RICEVUTO"))) || nuove.stream().anyMatch(x -> x.fai.stream().anyMatch(y -> y.tipo.equals("WEB") || y.tipo.equals("SMS_INVIA") || y.tipo.equals("WHATSAPP") || y.tipo.equals("CHIAMA_SUBITO") || y.tipo.equals("NOTIFICA_RISPONDI") || y.tipo.equals("VIDEO") || y.tipo.equals("METEO") || y.tipo.equals("INTENT_INVIA") || y.tipo.equals("SHELL") || y.tipo.equals("INTERRUTTORE_SHIZUKU") || y.tipo.equals("CHIUDI_APP") || y.tipo.equals("OCR_LEGGI") || y.tipo.equals("JAVASCRIPT") || y.tipo.equals("AI_CHIEDI") || y.tipo.equals("FOTO") || y.tipo.equals("REGISTRA") || y.tipo.startsWith("TOCCA") || y.tipo.equals("SCRIVI_CAMPO")))
+                        .testo("Arrivano spente: controllale e accendile." + (nuove.stream().anyMatch(x -> x.quando.stream().anyMatch(y -> y.tipo.equals("WEBHOOK") || y.tipo.equals("INTENT_RICEVUTO"))) || nuove.stream().anyMatch(x -> x.fai.stream().anyMatch(y -> y.tipo.equals("WEB") || y.tipo.equals("SMS_INVIA") || y.tipo.equals("WHATSAPP") || y.tipo.equals("CHIAMA_SUBITO") || y.tipo.equals("NOTIFICA_RISPONDI") || y.tipo.equals("VIDEO") || y.tipo.equals("METEO") || y.tipo.equals("INTENT_INVIA") || y.tipo.equals("SHELL") || y.tipo.equals("INTERRUTTORE_SHIZUKU") || y.tipo.equals("CHIUDI_APP") || y.tipo.equals("OCR_LEGGI") || y.tipo.equals("JAVASCRIPT") || y.tipo.equals("AI_CHIEDI") || y.tipo.equals("SCHERMO_LEGGI") || y.tipo.equals("NOTIFICHE_ELENCO") || y.tipo.equals("FOTO") || y.tipo.equals("REGISTRA") || y.tipo.startsWith("TOCCA") || y.tipo.equals("SCRIVI_CAMPO")))
                                 ? "\n\nAttenzione: alcune mandano dati o SMS, toccano lo schermo, scattano o registrano da sole. Controllale bene prima di accenderle." : ""))
                         .pulsante("Aggiungi", true, 0, () -> {
                             for (Automazione a : nuove) { a.id = ""; a.attiva = false;
@@ -964,6 +975,14 @@ public final class MainActivity extends Activity {
                         }).pulsante("Annulla", false, Stile.TESTO, null).mostra();
             }
         } catch (Exception e) { Toast.makeText(this, "File non valido", Toast.LENGTH_LONG).show(); }
+    }
+
+    private String nomeDocumento(Uri u, boolean cartella) {
+        Uri d = cartella ? android.provider.DocumentsContract.buildDocumentUriUsingTree(u, android.provider.DocumentsContract.getTreeDocumentId(u)) : u;
+        try (android.database.Cursor q = getContentResolver().query(d, new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (q != null && q.moveToFirst() && q.getString(0) != null) return q.getString(0);
+        }
+        return cartella ? "cartella" : "file";
     }
 
     // ---------------------------------------------------------------- pezzi grafici

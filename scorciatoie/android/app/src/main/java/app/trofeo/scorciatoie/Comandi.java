@@ -19,6 +19,7 @@ final class Comandi {
             case "NFC": return "svc nfc " + su;
             case "posizione": return "cmd location set-location-enabled " + acceso;
             case "risparmio batteria": return "cmd power set-mode " + (acceso ? 1 : 0);
+            case "tema scuro": return "cmd uimode night " + (acceso ? "yes" : "no");
             default: throw new Exception("interruttore sconosciuto");
         }
     }

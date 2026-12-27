@@ -50,6 +50,13 @@ public final class Motore extends Service implements Regole.Stato {
     private static final Set<String> btCollegati = new HashSet<>();
     static volatile boolean pausataDaNoi;
 
+    private static final java.util.Map<String, Integer> inCorso = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.Map<String, Boolean> accese = new java.util.HashMap<>();
+    private final java.util.Set<String> torce = new java.util.HashSet<>();
+    private float asseZ;
+    private int verso;
+    private Object sincronia;
+
     private final Handler io = new Handler(Looper.getMainLooper());
     private final ExecutorService coda = Executors.newFixedThreadPool(4);
     private final Regole.Freno freno = new Regole.Freno();
@@ -113,6 +120,19 @@ public final class Motore extends Service implements Regole.Stato {
                     if (st == 13 || st == 11) cambia("HOTSPOT", st == 13);
                     break;
                 }
+                case android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED: {
+                    int st = i.getIntExtra(android.bluetooth.BluetoothAdapter.EXTRA_STATE, 0);
+                    if (st == android.bluetooth.BluetoothAdapter.STATE_ON || st == android.bluetooth.BluetoothAdapter.STATE_OFF)
+                        cambia("BLUETOOTH", st == android.bluetooth.BluetoothAdapter.STATE_ON);
+                    break;
+                }
+                case android.net.wifi.WifiManager.WIFI_STATE_CHANGED_ACTION: {
+                    int st = i.getIntExtra(android.net.wifi.WifiManager.EXTRA_WIFI_STATE, 4);
+                    if (st == android.net.wifi.WifiManager.WIFI_STATE_ENABLED || st == android.net.wifi.WifiManager.WIFI_STATE_DISABLED)
+                        cambia("WIFIRADIO", st == android.net.wifi.WifiManager.WIFI_STATE_ENABLED);
+                    break;
+                }
+                case SIM: cambia("SIM", simPresente()); break;
                 case Intent.ACTION_DOCK_EVENT: cambia("DOCK", i.getIntExtra(Intent.EXTRA_DOCK_STATE, 0) != Intent.EXTRA_DOCK_STATE_UNDOCKED); break;
                 case Intent.ACTION_DREAMING_STARTED: arriva(new Regole.Evento("SALVASCHERMO_ON")); break;
                 case Intent.ACTION_DREAMING_STOPPED: arriva(new Regole.Evento("SALVASCHERMO_OFF")); break;
@@ -162,6 +182,7 @@ public final class Motore extends Service implements Regole.Stato {
     private final Regole.Movimento movimento = new Regole.Movimento();
     private final SensorEventListener sensore = new SensorEventListener() {
         @Override public void onSensorChanged(SensorEvent s) {
+            asseZ = s.values[2];
             String tipo = movimento.leggi(s.values[0], s.values[1], s.values[2], s.timestamp / 1_000_000);
             if (tipo != null) arriva(new Regole.Evento(tipo));
         }
@@ -173,7 +194,7 @@ public final class Motore extends Service implements Regole.Stato {
     private boolean prossimitaAccesa, luceAccesa;
     private Extra extra;
     private static final String NFC = "android.nfc.action.ADAPTER_STATE_CHANGED", HOTSPOT = "android.net.wifi.WIFI_AP_STATE_CHANGED",
-            USB = "android.hardware.usb.action.USB_STATE";
+            USB = "android.hardware.usb.action.USB_STATE", SIM = "android.intent.action.SIM_STATE_CHANGED";
     private final java.util.Map<String, Boolean> acceso = new java.util.HashMap<>();
     private final java.util.Set<android.net.Network> vpn = new java.util.HashSet<>();
 
@@ -271,13 +292,14 @@ public final class Motore extends Service implements Regole.Stato {
         boolean serve = false;
         if (schermo()) for (Automazione a : App.tutte(this)) if (a.attiva) for (Blocco b : a.quando)
             serve |= b.tipo.equals("SCUOTI") || b.tipo.equals("CAPOVOLTO") || b.tipo.equals("DRITTO");
+        if (schermo()) serve |= usa("S_FACCIA");
         if (serve == sensoreAcceso) return;
         SensorManager sm = getSystemService(SensorManager.class);
         if (serve) {
             Sensor acc = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
             if (acc == null) return;
             sm.registerListener(sensore, acc, SensorManager.SENSOR_DELAY_UI, io);
-        } else sm.unregisterListener(sensore);
+        } else { sm.unregisterListener(sensore); asseZ = 0; }
         sensoreAcceso = serve;
     }
 
@@ -317,13 +339,21 @@ public final class Motore extends Service implements Regole.Stato {
     }
 
     private final CameraManager.TorchCallback luce = new CameraManager.TorchCallback() {
-        @Override public void onTorchModeChanged(String id, boolean accesa) { Esecutore.torcia = accesa; }
+        @Override public void onTorchModeChanged(String id, boolean accesa) {
+            if (accesa) torce.add(id); else torce.remove(id);
+            Esecutore.torcia = !torce.isEmpty();
+            cambia("TORCIA", !torce.isEmpty());
+        }
     };
 
     private boolean temaScuro(Configuration c) { return (c.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES; }
 
     @Override public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
+        if (c.orientation != verso) {
+            verso = c.orientation;
+            arriva(new Regole.Evento(verso == Configuration.ORIENTATION_LANDSCAPE ? "VERSO_ORIZZONTALE" : "VERSO_VERTICALE"));
+        }
         boolean ora = temaScuro(c);
         if (ora == scuro) return;
         scuro = ora;
@@ -338,7 +368,33 @@ public final class Motore extends Service implements Regole.Stato {
             return max <= 0 ? "" : String.valueOf(Math.round(audio.getStreamVolume(k) * 100f / max));
         }
         if (cosa.startsWith("schermo:")) return Accesso.vede(cosa.substring(8));
+        if (cosa.startsWith("installata:")) {
+            try { getPackageManager().getPackageInfo(cosa.substring(11), 0); return "esserci"; }
+            catch (PackageManager.NameNotFoundException x) { return "non esserci"; }
+        }
+        if (cosa.startsWith("automazione:") || cosa.startsWith("corso:")) {
+            String[] p = cosa.substring(cosa.indexOf(':') + 1).split("\\|", 2);
+            Automazione x = App.trova(this, p[0], p.length > 1 ? p[1] : "");
+            if (x == null) return "";
+            if (cosa.startsWith("corso:")) return inCorso.containsKey(x.id) ? "in corso" : "ferma";
+            return x.attiva ? "accesa" : "spenta";
+        }
         switch (cosa) {
+            case "hotspot": return acceso.get("HOTSPOT") == null ? "" : acceso.get("HOTSPOT") ? "acceso" : "spento";
+            case "nfc": {
+                android.nfc.NfcAdapter n = android.nfc.NfcAdapter.getDefaultAdapter(this);
+                return n == null ? "" : n.isEnabled() ? "acceso" : "spento";
+            }
+            case "roaming": return getSystemService(android.telephony.TelephonyManager.class).isNetworkRoaming() ? "in roaming" : "non in roaming";
+            case "rotazione": return rotazione() ? "accesa" : "spenta";
+            case "luminosita": {
+                int v = Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, -1);
+                return v < 0 ? "" : String.valueOf(Math.min(100, Math.round(v * 100f / 255)));
+            }
+            case "tastiera": return Accesso.tastiera();
+            case "faccia": return asseZ > 7 ? "a faccia in su" : asseZ < -7 ? "a faccia in giù" : "";
+            case "squillo": return audio.getMode() == AudioManager.MODE_RINGTONE ? "squillare" : "non squillare";
+            case "vivavoce": return audio.isSpeakerphoneOn() ? "acceso" : "spento";
             case "micMuto": return audio.isMicrophoneMute() ? "muto" : "attivo";
             case "sincronia": return android.content.ContentResolver.getMasterSyncAutomatically() ? "accesa" : "spenta";
             case "camera": return fotocamere.isEmpty() ? "libera" : "in uso";
@@ -392,6 +448,22 @@ public final class Motore extends Service implements Regole.Stato {
         }
     }
 
+    private boolean rotazione() { return Settings.System.getInt(getContentResolver(), Settings.System.ACCELEROMETER_ROTATION, 0) == 1; }
+
+    private boolean simPresente() {
+        int st = getSystemService(android.telephony.TelephonyManager.class).getSimState();
+        return st != android.telephony.TelephonyManager.SIM_STATE_ABSENT && st != android.telephony.TelephonyManager.SIM_STATE_UNKNOWN;
+    }
+
+    /** Dice quali automazioni sono appena state accese o spente. */
+    private void controllaAccese() {
+        for (Automazione a : new java.util.ArrayList<>(App.tutte(this))) {
+            Boolean prima = accese.put(a.id, a.attiva);
+            if (prima != null && prima != a.attiva)
+                arriva(new Regole.Evento(a.attiva ? "AUTOM_ACCESA" : "AUTOM_SPENTA", "id", a.id, "nome", a.nome));
+        }
+    }
+
     private boolean nonDisturbare() {
         int f = getSystemService(NotificationManager.class).getCurrentInterruptionFilter();
         return f != NotificationManager.INTERRUPTION_FILTER_ALL && f != NotificationManager.INTERRUPTION_FILTER_UNKNOWN;
@@ -419,7 +491,18 @@ public final class Motore extends Service implements Regole.Stato {
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF, Intent.ACTION_USER_PRESENT, Intent.ACTION_BATTERY_CHANGED, PowerManager.ACTION_POWER_SAVE_MODE_CHANGED,
                 Intent.ACTION_AIRPLANE_MODE_CHANGED, NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED,
                 AudioManager.RINGER_MODE_CHANGED_ACTION, LocationManager.MODE_CHANGED_ACTION, NFC, HOTSPOT, USB,
-                Intent.ACTION_DOCK_EVENT, Intent.ACTION_DREAMING_STARTED, Intent.ACTION_DREAMING_STOPPED}) f.addAction(a);
+                Intent.ACTION_DOCK_EVENT, Intent.ACTION_DREAMING_STARTED, Intent.ACTION_DREAMING_STOPPED, SIM,
+                android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED, android.net.wifi.WifiManager.WIFI_STATE_CHANGED_ACTION}) f.addAction(a);
+        android.bluetooth.BluetoothAdapter bt = android.bluetooth.BluetoothAdapter.getDefaultAdapter();
+        acceso.put("BLUETOOTH", bt != null && bt.isEnabled());
+        acceso.put("WIFIRADIO", getSystemService(android.net.wifi.WifiManager.class).isWifiEnabled());
+        acceso.put("SIM", simPresente());
+        acceso.put("ROTAZIONE", rotazione());
+        acceso.put("SINCRONIA", android.content.ContentResolver.getMasterSyncAutomatically());
+        verso = getResources().getConfiguration().orientation;
+        for (Automazione a : App.tutte(this)) accese.put(a.id, a.attiva);
+        sincronia = android.content.ContentResolver.addStatusChangeListener(android.content.ContentResolver.SYNC_OBSERVER_TYPE_SETTINGS,
+                which -> io.post(() -> cambia("SINCRONIA", android.content.ContentResolver.getMasterSyncAutomatically())));
         modoSuono = audio.getRingerMode();
         scuro = temaScuro(getResources().getConfiguration());
         registerReceiver(ascolta, f);   // solo messaggi del sistema
@@ -428,6 +511,7 @@ public final class Motore extends Service implements Regole.Stato {
             @Override public void onChange(boolean io, Uri uri) {
                 int v = audio.getStreamVolume(AudioManager.STREAM_MUSIC), prima = volume;
                 volume = v;
+                cambia("ROTAZIONE", rotazione());
                 if (prima > 0 && v == 0) arriva(new Regole.Evento("VOL_ZERO"));
                 else if (prima == 0 && v > 0) arriva(new Regole.Evento("VOL_SU"));
             }
@@ -484,6 +568,7 @@ public final class Motore extends Service implements Regole.Stato {
                 App.nota("Fermata (partiva troppe volte): " + a.nome);
             else esegui(a, new Regole.Evento("MANUALE"));
         }
+        controllaAccese();
         aggiornaSensori();
         return START_STICKY;
     }
@@ -498,6 +583,7 @@ public final class Motore extends Service implements Regole.Stato {
     private void esegui(Automazione a, Regole.Evento e) {
         App.nota("▶ " + a.nome);
         coda.execute(() -> {
+            inCorso.merge(a.id, 1, Integer::sum);
             boolean[] errore = {false};
             try {
                 Flusso.esegui(a.fai, se -> Regole.vale(Regole.condizione(se), this), b -> {
@@ -507,6 +593,7 @@ public final class Motore extends Service implements Regole.Stato {
                 });
                 annuncia(errore[0] ? "AUTOMAZIONE_ERRORE" : "AUTOMAZIONE_FINITA", a);
             } catch (InterruptedException x) { App.nota("Fermata: " + a.nome); }
+            finally { inCorso.computeIfPresent(a.id, (k, n) -> n > 1 ? n - 1 : null); }
         });
     }
 
@@ -609,6 +696,7 @@ public final class Motore extends Service implements Regole.Stato {
 
     @Override public void onDestroy() {
         io.removeCallbacks(novita);
+        if (sincronia != null) android.content.ContentResolver.removeStatusChangeListener(sincronia);
         if (extra != null) extra.ferma();
         if (Build.VERSION.SDK_INT >= 31 && ascoltaChiamate != null) audio.removeOnModeChangedListener((AudioManager.OnModeChangedListener) ascoltaChiamate);
         getSystemService(SensorManager.class).unregisterListener(prossimita);

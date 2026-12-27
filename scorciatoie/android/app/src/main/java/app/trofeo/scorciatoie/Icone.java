@@ -60,12 +60,19 @@ final class Icone {
         + "ATTIVITA_CHIUSA=e0e9|CLIC=e762|TESTO_COMPARE=e880|POPUP=e0ca|SCHERMATA=f056|"
         + "FILE_APERTO=e2c8|FILE_CONDIVISO=e9a3|LINK_CONDIVISO=e157|SHIZUKU_OFF=e16f|SHIZUKU_ON=e63c|"
         + "ICONA_LUNGA=e913|SPOTIFY_BRANO=e03d|SPOTIFY_PARTE=e038|SPOTIFY_FERMA=e035|ACCESSIBILITA_ON=e92c|"
-        + "ACCESSIBILITA_OFF=e914|Applicazioni=e5c3|Batteria/Energia=e1a3|Chiamata/SMS=e0b0|Connettività=e63e|"
-        + "Data/Orario=e8b5|Eventi del dispositivo=e1b1|Input utente=e913|Località=e55f|Sensori=e51e|"
-        + "Specifiche di Scorciatoie=ea0b|Media=e038|Notifiche=e7f4|Schermo=e32c|Stato del dispositivo=e0de|"
-        + "Telefono=e0cd|Volume=e050|Azioni del dispositivo=e037|Camera/Cartella=e412|Condizioni/Loop=e028|"
-        + "File=e2c7|Impostazioni del dispositivo=e8b8|Interazioni web=e894|Lista Macro=e896|Messaggistica=e0c9|"
-        + "Registro=ef42|Variabili=ead3|";
+        + "ACCESSIBILITA_OFF=e914|BLUETOOTH_ON=e1aa|BLUETOOTH_OFF=e0e9|WIFIRADIO_ON=e0ec|WIFIRADIO_OFF=eb6b|"
+        + "SIM_ON=e32b|SIM_OFF=e0cc|TORCIA_ON=f00b|TORCIA_OFF=f00a|ROTAZIONE_ON=e1c1|"
+        + "ROTAZIONE_OFF=e1c0|VERSO_ORIZZONTALE=e0d3|VERSO_VERTICALE=e0d4|TASTIERA_ON=e312|TASTIERA_OFF=e31a|"
+        + "SINCRONIA_ON=e627|SINCRONIA_OFF=e628|AUTOM_ACCESA=e86c|AUTOM_SPENTA=e5c9|S_HOTSPOT=e1e2|"
+        + "S_NFC=e1bb|S_ROAMING=e80b|S_ROTAZIONE=eb31|S_LUMINOSITA=e1ae|S_TASTIERA=e312|"
+        + "S_FACCIA=ea37|S_INSTALLATA=e8a9|S_AUTOMAZIONE=e86c|S_IN_CORSO=e566|S_SQUILLA=e0d1|"
+        + "S_VIVAVOCE=e0d2|FILE_LEGGI=ea19|FILE_APRI=e2c8|FILE_COPIA=e173|CALENDARIO_PREPARA=e878|"
+        + "CALENDARIO_PROSSIMO=e616|SCHERMO_LEGGI=e8f4|APP_ELENCO=e8ef|NOTIFICHE_ELENCO=e0ee|Applicazioni=e5c3|"
+        + "Batteria/Energia=e1a3|Chiamata/SMS=e0b0|Connettività=e63e|Data/Orario=e8b5|Eventi del dispositivo=e1b1|"
+        + "Input utente=e913|Località=e55f|Sensori=e51e|Specifiche di Scorciatoie=ea0b|Media=e038|"
+        + "Notifiche=e7f4|Schermo=e32c|Stato del dispositivo=e0de|Telefono=e0cd|Volume=e050|"
+        + "Azioni del dispositivo=e037|Camera/Cartella=e412|Condizioni/Loop=e028|File=e2c7|Impostazioni del dispositivo=e8b8|"
+        + "Interazioni web=e894|Lista Macro=e896|Messaggistica=e0c9|Registro=ef42|Variabili=ead3|";
 
     private static final Map<String, String> MAPPA = new HashMap<>();
     static {

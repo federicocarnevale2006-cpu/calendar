@@ -69,7 +69,7 @@ final class Regole {
                 return b.s("quale").equals(e.s("quale")) && b.s("volte").equals(e.s("volte"));
             case "ALBA": case "TRAMONTO":
                 return a.id.equals(e.s("id"));
-            case "AUTOMAZIONE_FINITA": case "AUTOMAZIONE_ERRORE":
+            case "AUTOMAZIONE_FINITA": case "AUTOMAZIONE_ERRORE": case "AUTOM_ACCESA": case "AUTOM_SPENTA":
                 // mai su se stessa, altrimenti girerebbe da sola
                 return !a.id.equals(e.s("id")) && (b.s("quale").isEmpty() || b.s("quale").equals(e.s("id")) || b.s("quale_nome").equals(e.s("nome")));
             case "TAG_NFC":
@@ -183,6 +183,24 @@ final class Regole {
                 return "sotto".equals(b.s("verso")) || "meno di".equals(b.s("verso")) ? v < soglia : v > soglia;
             }
             case "S_MIC_MUTO": return uguale(s, "micMuto", b.s("stato"));
+            case "S_HOTSPOT": return uguale(s, "hotspot", b.s("stato"));
+            case "S_NFC": return uguale(s, "nfc", b.s("stato"));
+            case "S_ROAMING": return uguale(s, "roaming", b.s("stato"));
+            case "S_ROTAZIONE": return uguale(s, "rotazione", b.s("stato"));
+            case "S_TASTIERA": return uguale(s, "tastiera", b.s("stato"));
+            case "S_FACCIA": return uguale(s, "faccia", b.s("stato"));
+            case "S_SQUILLA": return uguale(s, "squillo", b.s("stato"));
+            case "S_VIVAVOCE": return uguale(s, "vivavoce", b.s("stato"));
+            case "S_LUMINOSITA": {
+                int v = numero(s.info("luminosita")), soglia = b.n("percento", -1);
+                if (v < 0 || soglia < 0) return false;
+                return "sotto".equals(b.s("verso")) ? v < soglia : v > soglia;
+            }
+            case "S_INSTALLATA":
+                return !b.s("app").isEmpty() && uguale(s, "installata:" + b.s("app"), b.s("stato"));
+            case "S_AUTOMAZIONE": case "S_IN_CORSO":
+                return !b.s("quale").isEmpty() && uguale(s, (b.tipo.equals("S_AUTOMAZIONE") ? "automazione:" : "corso:")
+                        + b.s("quale") + "|" + b.s("quale_nome"), b.s("stato"));
             case "S_GPS": return uguale(s, "gps", b.s("stato"));
             case "S_VPN_ATTIVA": return uguale(s, "vpn", b.s("stato"));
             case "S_ZONA": {

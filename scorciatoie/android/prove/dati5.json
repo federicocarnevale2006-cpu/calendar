@@ -1,0 +1,150 @@
+{
+ "automazioni": [
+  {
+   "id": "r1",
+   "nome": "R1",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "WIFIRADIO_OFF",
+     "p": {}
+    }
+   ],
+   "se": [
+    {
+     "tipo": "S_INSTALLATA",
+     "p": {
+      "app": "com.android.settings",
+      "stato": "esserci"
+     }
+    },
+    {
+     "tipo": "S_AUTOMAZIONE",
+     "p": {
+      "quale": "r9",
+      "quale_nome": "R9",
+      "stato": "accesa"
+     }
+    }
+   ],
+   "fai": [
+    {
+     "tipo": "AUTOMAZIONE",
+     "p": {
+      "quale": "r9",
+      "quale_nome": "R9",
+      "stato": "spegni"
+     }
+    },
+    {
+     "tipo": "CALENDARIO_PROSSIMO",
+     "p": {
+      "nome": "cal"
+     }
+    },
+    {
+     "tipo": "REGISTRO",
+     "p": {
+      "testo": "g-wifioff {v:cal}"
+     }
+    }
+   ]
+  },
+  {
+   "id": "r2",
+   "nome": "R2",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "AUTOM_SPENTA",
+     "p": {
+      "quale": ""
+     }
+    }
+   ],
+   "se": [],
+   "fai": [
+    {
+     "tipo": "REGISTRO",
+     "p": {
+      "testo": "g-spenta"
+     }
+    }
+   ]
+  },
+  {
+   "id": "r3",
+   "nome": "R3",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "WIFIRADIO_ON",
+     "p": {}
+    }
+   ],
+   "se": [],
+   "fai": [
+    {
+     "tipo": "REGISTRO",
+     "p": {
+      "testo": "g-wifion"
+     }
+    }
+   ]
+  },
+  {
+   "id": "r4",
+   "nome": "R4",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "ROTAZIONE_ON",
+     "p": {}
+    }
+   ],
+   "se": [],
+   "fai": [
+    {
+     "tipo": "REGISTRO",
+     "p": {
+      "testo": "g-rotazione"
+     }
+    }
+   ]
+  },
+  {
+   "id": "r5",
+   "nome": "R5",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "TASTIERA_ON",
+     "p": {}
+    }
+   ],
+   "se": [],
+   "fai": [
+    {
+     "tipo": "SCHERMO_LEGGI",
+     "p": {
+      "nome": "letto"
+     }
+    },
+    {
+     "tipo": "REGISTRO",
+     "p": {
+      "testo": "g-tastiera {v:letto}"
+     }
+    }
+   ]
+  },
+  {
+   "id": "r9",
+   "nome": "R9",
+   "attiva": true,
+   "quando": [],
+   "se": [],
+   "fai": []
+  }
+ ]
+}

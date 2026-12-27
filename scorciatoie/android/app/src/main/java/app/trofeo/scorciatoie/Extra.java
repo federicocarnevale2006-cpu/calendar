@@ -61,6 +61,7 @@ final class Extra {
         nuoveFoto(usa("FOTO_SCATTATA"));
         Accesso.ascoltaVolume(usa("TASTO_VOLUME"));
         Accesso.ascoltaSchermo(usa("CLIC"), usa("TESTO_COMPARE"), usa("POPUP"));
+        Accesso.ascoltaTastiera(usa("TASTIERA_ON") || usa("TASTIERA_OFF") || usa("S_TASTIERA"));
         schermate(usa("SCHERMATA"));
         spotify(usa("SPOTIFY_BRANO", "SPOTIFY_PARTE", "SPOTIFY_FERMA"));
         shizuku(usa("SHIZUKU_ON", "SHIZUKU_OFF"));
@@ -74,6 +75,7 @@ final class Extra {
         posizione(false); wifi(false); sms(false); calendario(false);
         Accesso.ascoltaVolume(false);
         Accesso.ascoltaSchermo(false, false, false);
+        Accesso.ascoltaTastiera(false);
         schermate(false); spotify(false); shizuku(false); accessibilita(false);
         nuoveFoto(false);
         server.imposta(false);

@@ -12,7 +12,7 @@ final class Catalogo {
     static final int QUANDO = 0, SE = 1, FAI = 2;
 
     /** Come si sceglie un valore. */
-    enum Come { SCELTA, NUMERO, TESTO, ORA, GIORNI, BLUETOOTH, APP, APP_O_TUTTE, AUTOMAZIONE, VARIABILE, CONDIZIONE, ZONA, IMMAGINE, TAG, CODICE }
+    enum Come { SCELTA, NUMERO, TESTO, ORA, GIORNI, BLUETOOTH, APP, APP_O_TUTTE, AUTOMAZIONE, VARIABILE, CONDIZIONE, ZONA, IMMAGINE, TAG, CODICE, FILE, CARTELLA }
 
     static final class Campo {
         final String chiave, nome, iniziale; final Come come; final String[] scelte; final int min, max;
@@ -344,7 +344,7 @@ final class Catalogo {
         f("INTENT_INVIA", "Applicazioni", "📡", "Invia un comando a un'altra app", "sopra", scelta("tipo", "Come", "messaggio", "apri schermata"), testo("azione", "Azione", ""), testo("app", "Pacchetto dell'app", ""), testo("dati", "Indirizzo (facoltativo)", ""), testo("extra", "Extra chiave=valore separati da ;", ""));
         Campo v5 = di("nome", "In quale variabile", Come.VARIABILE, "");
         f("OCR_LEGGI", "Camera/Cartella", "📖", "Leggi il testo da un'immagine", "foto", scelta("da", "Da dove", "scatta una foto ora", "ultima foto"), scelta("lingua", "Lingua", "italiano", "inglese"), v5);
-        f("INTERRUTTORE_SHIZUKU", "Impostazioni del dispositivo", "🔌", "Interruttori del telefono (Shizuku)", "shizuku", scelta("cosa", "Cosa", "Wi-Fi", "Bluetooth", "dati mobili", "modalità aereo", "NFC", "posizione", "risparmio batteria"), scelta("stato", "Come", "acceso", "spento"));
+        f("INTERRUTTORE_SHIZUKU", "Impostazioni del dispositivo", "🔌", "Interruttori del telefono (Shizuku)", "shizuku", scelta("cosa", "Cosa", "Wi-Fi", "Bluetooth", "dati mobili", "modalità aereo", "NFC", "posizione", "risparmio batteria", "tema scuro"), scelta("stato", "Come", "acceso", "spento"));
         f("CHIUDI_APP", "Applicazioni", "⛔", "Chiudi del tutto un'app (Shizuku)", "shizuku", di("app", "Quale app", Come.APP, ""));
         f("SHELL", "Azioni del dispositivo", "⌨️", "Comando (Shizuku)", "shizuku", testo("comando", "Comando (il testo arrivato è \"$TESTO\")", ""), di("nome", "Risultato in quale variabile (facoltativo)", Come.VARIABILE, ""));
         f("SCEGLI_MACRO", "Lista Macro", "🎛️", "Pannello: scegli quale automazione eseguire", "sopra", testo("titolo", "Titolo", "Cosa faccio?"), testo("nomi", "Nomi delle automazioni separati da ;", ""));
@@ -371,6 +371,50 @@ final class Catalogo {
         q("SPOTIFY_FERMA", ap, "⏸️", "Spotify: si ferma", "");
         q("ACCESSIBILITA_ON", ap, "♿", "L'accessibilità di Scorciatoie si accende", "");
         q("ACCESSIBILITA_OFF", ap, "♿", "L'accessibilità di Scorciatoie si spegne", "");
+
+        // ---- primo gruppo di mancanti ----
+        q("BLUETOOTH_ON", "Connettività", "🔵", "Bluetooth acceso", "");
+        q("BLUETOOTH_OFF", "Connettività", "⚪", "Bluetooth spento", "");
+        q("WIFIRADIO_ON", "Connettività", "📶", "Wi-Fi acceso", "");
+        q("WIFIRADIO_OFF", "Connettività", "📴", "Wi-Fi spento", "");
+        q("SIM_ON", "Eventi del dispositivo", "💳", "SIM inserita", "");
+        q("SIM_OFF", "Eventi del dispositivo", "🚫", "SIM tolta", "");
+        q("TORCIA_ON", "Eventi del dispositivo", "🔦", "Torcia accesa", "");
+        q("TORCIA_OFF", "Eventi del dispositivo", "🌑", "Torcia spenta", "");
+        q("ROTAZIONE_ON", "Eventi del dispositivo", "🔄", "Rotazione automatica accesa", "");
+        q("ROTAZIONE_OFF", "Eventi del dispositivo", "🔒", "Rotazione automatica spenta", "");
+        q("VERSO_ORIZZONTALE", "Sensori", "↔️", "Schermo girato in orizzontale", "");
+        q("VERSO_VERTICALE", "Sensori", "↕️", "Schermo girato in verticale", "");
+        q("TASTIERA_ON", "Eventi del dispositivo", "⌨️", "Si apre la tastiera", "accessibilita");
+        q("TASTIERA_OFF", "Eventi del dispositivo", "⌨️", "Si chiude la tastiera", "accessibilita");
+        q("SINCRONIA_ON", "Connettività", "🔁", "Sincronizzazione automatica accesa", "");
+        q("SINCRONIA_OFF", "Connettività", "⏸️", "Sincronizzazione automatica spenta", "");
+        Campo quella = di("quale", "Quale automazione", Come.AUTOMAZIONE, "");
+        q("AUTOM_ACCESA", "Specifiche di Scorciatoie", "✅", "Un'automazione viene accesa", "", quella);
+        q("AUTOM_SPENTA", "Specifiche di Scorciatoie", "⛔", "Un'automazione viene spenta", "", quella);
+
+        s("S_HOTSPOT", "Connettività", "📡", "Hotspot", "", scelta("stato", "Deve essere", "acceso", "spento"));
+        s("S_NFC", "Connettività", "💳", "NFC", "", scelta("stato", "Deve essere", "acceso", "spento"));
+        s("S_ROAMING", "Connettività", "🌍", "Roaming", "", scelta("stato", "Deve essere", "in roaming", "non in roaming"));
+        s("S_ROTAZIONE", "Schermo", "🔄", "Rotazione automatica", "", scelta("stato", "Deve essere", "accesa", "spenta"));
+        s("S_LUMINOSITA", "Schermo", "🔆", "Luminosità", "", scelta("verso", "Deve essere", "sotto", "sopra"), numero("percento", "Percentuale", 50, 0, 100));
+        s("S_TASTIERA", "Schermo", "⌨️", "Tastiera", "accessibilita", scelta("stato", "Deve essere", "visibile", "nascosta"));
+        s("S_FACCIA", "Sensori", "🙃", "Telefono girato (a schermo acceso)", "", scelta("stato", "Deve essere", "a faccia in su", "a faccia in giù"));
+        s("S_INSTALLATA", "Stato del dispositivo", "📦", "App installata", "", di("app", "Quale app", Come.APP, ""), scelta("stato", "Deve", "esserci", "non esserci"));
+        s("S_AUTOMAZIONE", "Specifiche di Scorciatoie", "✅", "Automazione accesa o spenta", "", quella, scelta("stato", "Deve essere", "accesa", "spenta"));
+        s("S_IN_CORSO", "Specifiche di Scorciatoie", "🏃", "Automazione in esecuzione", "", quella, scelta("stato", "Deve essere", "in corso", "ferma"));
+        s("S_SQUILLA", "Telefono", "📳", "Il telefono sta squillando", "", scelta("stato", "Deve", "squillare", "non squillare"));
+        s("S_VIVAVOCE", "Telefono", "📢", "Vivavoce", "", scelta("stato", "Deve essere", "acceso", "spento"));
+
+        Campo file = di("file", "Quale file", Come.FILE, "");
+        f("FILE_LEGGI", "File", "📖", "Leggi un file di testo", "", file, di("nome", "Salva nella variabile", Come.VARIABILE, ""));
+        f("FILE_APRI", "File", "📂", "Apri un file", "sopra", file);
+        f("FILE_COPIA", "File", "📋", "Copia un file in una cartella", "", file, di("cartella", "In quale cartella", Come.CARTELLA, ""));
+        f("CALENDARIO_PREPARA", "Data/Orario", "📅", "Prepara un evento del calendario (salvi tu)", "sopra", testo("titolo", "Titolo", "Impegno"), numero("ore", "Tra quante ore", 1, 0, 720));
+        f("CALENDARIO_PROSSIMO", "Data/Orario", "🗓️", "Leggi il prossimo impegno", "calendario", di("nome", "Salva nella variabile", Come.VARIABILE, ""));
+        f("SCHERMO_LEGGI", "Schermo", "👀", "Leggi il testo sullo schermo", "accessibilita", di("nome", "Salva nella variabile", Come.VARIABILE, ""));
+        f("APP_ELENCO", "Applicazioni", "📱", "Elenco delle app installate", "", di("nome", "Salva nella variabile", Come.VARIABILE, ""));
+        f("NOTIFICHE_ELENCO", "Notifiche", "🗒️", "Elenco delle notifiche", "ascolto", di("nome", "Salva nella variabile", Come.VARIABILE, ""));
     }
 
     static Tipo tipo(int genere, String id) {
@@ -416,6 +460,8 @@ final class Catalogo {
             else if (c.come == Come.CODICE) v = "codice " + (v.length() < 4 ? "?" : v.substring(0, 4) + "…");
             else if (c.come == Come.TAG) v = v.isEmpty() ? "prepara il tag" : "tag preparato";
             else if (c.come == Come.IMMAGINE) v = v.isEmpty() ? "scegli l'immagine" : "immagine scelta";
+            else if (c.come == Come.FILE) v = v.isEmpty() ? "scegli il file" : b.s(c.chiave + "_nome");
+            else if (c.come == Come.CARTELLA) v = v.isEmpty() ? "scegli la cartella" : "in " + b.s(c.chiave + "_nome");
             else if (c.chiave.equals("raggio")) v = v + " m";
             else if (c.come == Come.VARIABILE) v = v.isEmpty() ? (b.tipo.equals("WEB") ? "" : "scegli la variabile") : v;
             else if (c.come == Come.BLUETOOTH) v = v.isEmpty() ? "qualsiasi" : b.s(c.chiave + "_nome");

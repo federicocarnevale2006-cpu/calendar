@@ -186,6 +186,25 @@ adb shell settings put secure enabled_accessibility_services none; sleep 5
 tocca "Diario"; sleep 2; foto 19-applicazioni
 for v in v-schermata v-clic v-testo v-screenshot "v-condiviso testo.png" "v-aperto testo.png" v-link "v-brano Prova - Brano" v-disattivata v-riattivata v-shizukuoff v-accessooff; do vedo "$v"; done
 
+# quinta tornata: Wi-Fi, rotazione, tastiera, lettura dello schermo, automazione spenta da un'altra
+adb shell am force-stop $P
+adb shell svc wifi enable; sleep 5
+adb shell settings put system accelerometer_rotation 0
+adb shell "run-as $P sh -c 'cat > files/automazioni.json'" < prove/dati5.json
+adb shell settings put secure enabled_accessibility_services $P/$P.Accesso
+adb shell settings put secure accessibility_enabled 1
+adb shell settings put secure show_ime_with_hard_keyboard 1
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 6
+adb shell svc wifi disable; sleep 6
+adb shell svc wifi enable; sleep 6
+adb shell settings put system accelerometer_rotation 1; sleep 4
+adb shell am start -W -a android.settings.SETTINGS >/dev/null; sleep 4
+tocca "Search settings"; sleep 6; indietro; indietro; adb shell input keyevent HOME; sleep 2
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3
+tocca "Diario"; sleep 2; foto 20-primo-gruppo
+for v in "g-wifioff Nessun impegno" g-spenta g-wifion g-rotazione g-tastiera; do vedo "$v"; done
+adb shell settings put secure enabled_accessibility_services none; sleep 2
+
 # popup dell'aggiornamento: app vecchia, senza rete all'apertura, e poi la rete torna mentre si è in un'altra schermata
 adb shell am force-stop $P
 adb install -r -d -g "$RUNNER_TEMP/vecchia.apk" >/dev/null

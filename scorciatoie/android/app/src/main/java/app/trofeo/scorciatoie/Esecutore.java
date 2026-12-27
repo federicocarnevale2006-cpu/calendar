@@ -678,9 +678,77 @@ final class Esecutore {
                 break;
             }
             case "POSIZIONE_VAR": Variabili.scrivi(c, b.s("nome"), Posto.adesso(c)); break;
+            case "FILE_LEGGI": Variabili.scrivi(c, b.s("nome"), leggiFile(scelto(b.s("file"), "il file"))); break;
+            case "FILE_APRI": {
+                Uri u = scelto(b.s("file"), "il file");
+                mostra(new Intent(Intent.ACTION_VIEW).setDataAndType(u, c.getContentResolver().getType(u)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+                break;
+            }
+            case "FILE_COPIA": copiaFile(scelto(b.s("file"), "il file"), scelto(b.s("cartella"), "la cartella"), b.s("file_nome")); break;
+            case "CALENDARIO_PREPARA": {
+                long inizio = System.currentTimeMillis() + b.n("ore", 1) * 3600_000L;
+                mostra(new Intent(Intent.ACTION_INSERT, android.provider.CalendarContract.Events.CONTENT_URI)
+                        .putExtra(android.provider.CalendarContract.Events.TITLE, riempi(b.s("titolo"), e))
+                        .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, inizio)
+                        .putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, inizio + 3600_000L));
+                break;
+            }
+            case "CALENDARIO_PROSSIMO": {
+                esigi(c.checkSelfPermission(android.Manifest.permission.READ_CALENDAR) == 0, "Calendario");
+                long ora = System.currentTimeMillis();
+                String r = "Nessun impegno nei prossimi 7 giorni";
+                for (Extra.Impegno i : Extra.impegni(c, ora, ora + 7 * 86400_000L)) if (i.fine > ora) {
+                    r = new SimpleDateFormat("EEEE d MMMM, HH:mm", Locale.ITALY).format(new Date(i.inizio)) + " · " + i.titolo;
+                    break;
+                }
+                Variabili.scrivi(c, b.s("nome"), r.length() > 500 ? r.substring(0, 500) : r);
+                break;
+            }
+            case "SCHERMO_LEGGI": Variabili.scrivi(c, b.s("nome"), Accesso.leggiSchermo()); break;
+            case "NOTIFICHE_ELENCO": Variabili.scrivi(c, b.s("nome"), Notifiche.elenco()); break;
+            case "APP_ELENCO": {
+                java.util.TreeSet<String> nomi = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+                for (android.content.pm.ResolveInfo x : c.getPackageManager().queryIntentActivities(
+                        new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0))
+                    nomi.add(x.loadLabel(c.getPackageManager()).toString());
+                String r = String.join(", ", nomi);
+                Variabili.scrivi(c, b.s("nome"), r.length() > 500 ? r.substring(0, 500) : r);
+                break;
+            }
             case "REGISTRO": App.nota("✎ " + riempi(b.s("testo"), e)); break;
             default: throw new Exception("azione sconosciuta");
         }
+    }
+
+    private static Uri scelto(String u, String cosa) throws Exception {
+        if (!u.startsWith("content://")) throw new Exception("scegli " + cosa);
+        return Uri.parse(u);
+    }
+
+    /** I primi 500 caratteri di un file di testo. */
+    private String leggiFile(Uri u) throws Exception {
+        try (java.io.Reader in = new java.io.InputStreamReader(c.getContentResolver().openInputStream(u), StandardCharsets.UTF_8)) {
+            char[] buf = new char[500];
+            int n = 0, k;
+            while (n < buf.length && (k = in.read(buf, n, buf.length - n)) > 0) n += k;
+            return new String(buf, 0, n);
+        } catch (SecurityException | java.io.FileNotFoundException x) { throw new Exception("il file non c'è più: sceglilo di nuovo"); }
+    }
+
+    /** Copia senza mai sovrascrivere: se il nome c'è già, Android ne dà uno nuovo. */
+    private void copiaFile(Uri file, Uri cartella, String nome) throws Exception {
+        ContentResolver r = c.getContentResolver();
+        try (java.io.InputStream in = r.openInputStream(file)) {
+            Uri dentro = android.provider.DocumentsContract.buildDocumentUriUsingTree(cartella, android.provider.DocumentsContract.getTreeDocumentId(cartella));
+            String tipo = r.getType(file);
+            Uri nuovo = android.provider.DocumentsContract.createDocument(r, dentro, tipo == null ? "application/octet-stream" : tipo,
+                    nome.isEmpty() ? "copia" : nome);
+            if (nuovo == null) throw new Exception("in quella cartella non riesco a scrivere");
+            try (OutputStream out = r.openOutputStream(nuovo, "w")) {
+                byte[] buf = new byte[65536];
+                for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+            }
+        } catch (SecurityException | java.io.FileNotFoundException x) { throw new Exception("file o cartella non più disponibili: sceglili di nuovo"); }
     }
 
     private synchronized void parla(String testo) {
