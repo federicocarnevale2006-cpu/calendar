@@ -171,7 +171,7 @@ public class MainActivity extends Activity {
 
     @Override public void onBackPressed() {
         // come home predefinita e' il fondo; aperta come una normale app, «indietro» la chiude
-        if (!predefinita()) super.onBackPressed();
+        if (!predefinita()) finishAndRemoveTask();
     }
 
     private boolean predefinita() {
