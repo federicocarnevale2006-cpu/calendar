@@ -33,4 +33,14 @@ adb shell dumpsys activity activities | grep -m1 -i resumed | grep -q com.androi
 adb shell input keyevent HOME; sleep 2; vedo "Cambia home"
 adb shell input keyevent BACK; sleep 1; vedo "Cambia home"
 if adb logcat -d | grep -A8 "FATAL EXCEPTION" | grep -q $P; then adb logcat -d | grep -A20 "FATAL EXCEPTION"; exit 1; fi
+# aggiornamento: con una versione gia' pubblicata, una copia «vecchia» deve proporla
+if curl -sfL https://github.com/federicocarnevale2006-cpu/calendar/releases/download/icone-home-aggiornamento/icone-home.json >/dev/null; then
+  adb uninstall $P >/dev/null
+  adb install "$RUNNER_TEMP/vecchia.apk"
+  adb shell cmd package set-home-activity $P/.MainActivity
+  adb shell input keyevent HOME; sleep 10
+  vedo "Nuova versione 0.1."; foto 4-aggiornamento
+else
+  echo "Nessuna versione pubblicata: popup non provato"
+fi
 echo "Tutto ok"

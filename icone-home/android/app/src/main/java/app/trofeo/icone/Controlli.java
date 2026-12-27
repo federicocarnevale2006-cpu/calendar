@@ -1,0 +1,41 @@
+package app.trofeo.icone;
+
+import java.net.URL;
+import java.security.MessageDigest;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** Le regole dell'aggiornamento (come nelle altre app), senza parti di Android. */
+final class Controlli {
+    private Controlli() { }
+    static final String BASE = "https://github.com/federicocarnevale2006-cpu/calendar/releases/download/";
+    static final String VERSIONE_URL = BASE + "icone-home-aggiornamento/icone-home.json";
+
+    static String apkUrl(int build) { return BASE + "icone-home-0.1." + build + "/IconeHome.apk"; }
+
+    static final class Versione {
+        final int build; final String sha;
+        Versione(int b, String s) { build = b; sha = s; }
+    }
+
+    static Versione leggi(String json) {
+        if (json == null || json.length() > 1000) return null;
+        Matcher m = Pattern.compile("^\\s*\\{\\s*\"build\"\\s*:\\s*([1-9][0-9]{0,8})\\s*,\\s*\"apk_sha256\"\\s*:\\s*\"([0-9a-f]{64})\"\\s*\\}\\s*$").matcher(json);
+        return m.matches() ? new Versione(Integer.parseInt(m.group(1)), m.group(2)) : null;
+    }
+
+    static boolean consentito(String u) {
+        try {
+            URL x = new URL(u);
+            String h = x.getHost().toLowerCase(Locale.ROOT);
+            return x.getProtocol().equals("https") && x.getUserInfo() == null && (h.equals("github.com") || h.endsWith(".githubusercontent.com"));
+        } catch (Exception e) { return false; }
+    }
+
+    static String hex(MessageDigest md) {
+        StringBuilder sb = new StringBuilder();
+        for (byte b : md.digest()) sb.append(String.format("%02x", b));
+        return sb.toString();
+    }
+}

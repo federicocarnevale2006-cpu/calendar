@@ -11,6 +11,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
+import android.os.SystemClock;
 import android.os.UserHandle;
 import android.os.UserManager;
 import android.provider.Settings;
@@ -49,6 +50,14 @@ public class MainActivity extends Activity {
     private GridView griglia;
     private LinearLayout pagina;
     private int giro;
+    private static final long OGNI = 60 * 60_000L;          // un controllo all'ora al massimo
+    private static final long RIPROPONI = 6 * 60 * 60_000L; // dopo «Più tardi»
+    private Aggiornamento aggiornamento;
+    private TextView tastoNuova;
+    private AlertDialog avviso;
+    private int nuova;
+    private long controllato, proposto;
+    private boolean inCorso;
 
     private final LauncherApps.Callback cambi = new LauncherApps.Callback() {
         @Override public void onPackageAdded(String p, UserHandle u) { carica(); }
@@ -61,6 +70,7 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle stato) {
         super.onCreate(stato);
         app = getSystemService(LauncherApps.class);
+        aggiornamento = new Aggiornamento(this);
         int scelto = getSharedPreferences("home", MODE_PRIVATE).getInt("colore", 0);
         colore = Colore.TUTTI[scelto >= 0 && scelto < Colore.TUTTI.length ? scelto : 0];
 
@@ -84,6 +94,10 @@ public class MainActivity extends Activity {
         });
 
         pagina.addView(griglia, new LinearLayout.LayoutParams(-1, 0, 1));
+        tastoNuova = tasto("", v -> installa());
+        tastoNuova.setTextColor(0xFFFFD166);
+        tastoNuova.setVisibility(View.GONE);
+        pagina.addView(tastoNuova, new LinearLayout.LayoutParams(-1, dp(44)));
         pagina.addView(barra);
         pagina.setOnApplyWindowInsetsListener((v, i) -> {
             android.graphics.Insets s = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
@@ -98,6 +112,56 @@ public class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         griglia.smoothScrollToPosition(0);   // tasto Home: si torna in cima
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        long ora = SystemClock.elapsedRealtime();
+        if (nuova > 0) proponi();
+        else if (controllato == 0 || ora - controllato > OGNI) controlla(false);
+    }
+
+    /** Cerca una versione nuova. Senza rete non dice niente, a meno che lo abbia chiesto l'utente. */
+    private void controlla(boolean aMano) {
+        controllato = SystemClock.elapsedRealtime();
+        aggiornamento.controlla(false, (esito, build) -> {
+            if (isDestroyed()) return;
+            if (esito.equals("nuova")) {
+                nuova = build;
+                tastoNuova.setText("Installa la versione 0.1." + build);
+                tastoNuova.setVisibility(View.VISIBLE);
+                if (aMano) proposto = 0;
+                proponi();
+            } else if (esito.equals("errore")) {
+                controllato = 0;   // si riprova alla prossima occasione
+                if (aMano) dillo("Controllo non riuscito");
+            } else if (aMano) dillo("Hai l'ultima versione");
+        });
+    }
+
+    private void proponi() {
+        long ora = SystemClock.elapsedRealtime();
+        if (isFinishing() || (avviso != null && avviso.isShowing()) || (proposto != 0 && ora - proposto < RIPROPONI)) return;
+        proposto = ora;
+        avviso = new AlertDialog.Builder(this).setTitle("Nuova versione 0.1." + nuova)
+                .setMessage("Vuoi installarla adesso?")
+                .setPositiveButton("Installa", (d, i) -> installa())
+                .setNegativeButton("Più tardi", null).show();
+    }
+
+    private void installa() {
+        if (inCorso) return;
+        inCorso = true;
+        dillo("Scarico l'aggiornamento…");
+        aggiornamento.controlla(true, (esito, build) -> {
+            inCorso = false;
+            if (esito.equals("errore")) dillo("Aggiornamento non riuscito, riprova");
+            else if (esito.equals("permesso")) dillo("Consenti l'installazione, poi torna qui e tocca Installa");
+        });
+    }
+
+    private void dillo(String testo) {
+        Toast.makeText(this, testo, Toast.LENGTH_LONG).show();
     }
 
     @Override public void onBackPressed() {
@@ -163,9 +227,14 @@ public class MainActivity extends Activity {
     }
 
     private void scegliColore() {
-        String[] nomi = new String[Colore.TUTTI.length];
-        for (int i = 0; i < nomi.length; i++) nomi[i] = Colore.TUTTI[i].nome;
+        String[] nomi = new String[Colore.TUTTI.length + 1];
+        nomi[Colore.TUTTI.length] = "Cerca aggiornamenti";
+        for (int i = 0; i < Colore.TUTTI.length; i++) nomi[i] = Colore.TUTTI[i].nome;
         new AlertDialog.Builder(this).setTitle("Colore delle icone").setItems(nomi, (d, i) -> {
+            if (i == Colore.TUTTI.length) {
+                controlla(true);
+                return;
+            }
             colore = Colore.TUTTI[i];
             getSharedPreferences("home", MODE_PRIVATE).edit().putInt("colore", i).apply();
             carica();
