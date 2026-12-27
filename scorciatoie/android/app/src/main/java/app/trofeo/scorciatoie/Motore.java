@@ -586,7 +586,7 @@ public final class Motore extends Service implements Regole.Stato {
             inCorso.merge(a.id, 1, Integer::sum);
             boolean[] errore = {false};
             try {
-                Flusso.esegui(a.fai, se -> Regole.vale(Regole.condizione(se), this), b -> {
+                Flusso.esegui(a.fai, se -> Regole.vale(a, Regole.condizione(se), this, e), b -> {
                     try { new Esecutore(this).fai(b, e); }
                     catch (InterruptedException x) { throw x; }
                     catch (Exception x) { errore[0] = true; App.nota("✖ " + a.nome + ": " + Catalogo.frase(Catalogo.FAI, b) + " (" + x.getMessage() + ")"); }

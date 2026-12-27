@@ -69,6 +69,7 @@ final class Extra {
         componente(FileRicevuto.class, usa("FILE_APERTO"));
         componente(FileRicevuto.Condividi.class, usa("FILE_CONDIVISO"));
         scorciatoieIcona();
+        cartelle(usa("FILE_NUOVO"));
     }
 
     void ferma() {
@@ -78,6 +79,7 @@ final class Extra {
         Accesso.ascoltaTastiera(false);
         schermate(false); spotify(false); shizuku(false); accessibilita(false);
         nuoveFoto(false);
+        cartelle(false);
         server.imposta(false);
         smsUsciti(false);
         for (View v : mostrati.values()) c.getSystemService(WindowManager.class).removeView(v);
@@ -94,6 +96,52 @@ final class Extra {
             }
         }
         return false;
+    }
+
+    // ---- cartelle: si guardano una volta al minuto, solo quelle scelte ----
+
+    private final Map<String, Cartelle> controllate = new HashMap<>();
+    private java.util.concurrent.ScheduledExecutorService giro;
+
+    private synchronized void cartelle(boolean serve) {
+        if (serve == (giro != null)) return;
+        if (!serve) { giro.shutdownNow(); giro = null; controllate.clear(); return; }
+        giro = java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
+        giro.scheduleWithFixedDelay(this::guardaCartelle, 2, 30, java.util.concurrent.TimeUnit.SECONDS);
+    }
+
+    private synchronized void guardaCartelle() {
+        java.util.Set<String> volute = new java.util.HashSet<>();
+        for (Automazione a : App.tutte(c)) if (a.attiva) for (Blocco b : a.quando)
+            if (b.tipo.equals("FILE_NUOVO") && !b.s("cartella").isEmpty()) volute.add(b.s("cartella"));
+        controllate.keySet().retainAll(volute);
+        for (String cartella : volute) {
+            try {
+                Uri albero = Uri.parse(cartella);
+                Uri figli = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(albero, android.provider.DocumentsContract.getTreeDocumentId(albero));
+                Map<String, String> firme = new HashMap<>(), nomi = new HashMap<>();
+                try (android.database.Cursor q = c.getContentResolver().query(figli, new String[]{
+                        android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID, android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                        android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED, android.provider.DocumentsContract.Document.COLUMN_SIZE,
+                        android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE}, null, null, null)) {
+                    if (q == null) continue;
+                    while (q.moveToNext() && firme.size() < 2000) {
+                        if (android.provider.DocumentsContract.Document.MIME_TYPE_DIR.equals(q.getString(4))) continue;
+                        firme.put(q.getString(0), q.getLong(2) + "/" + q.getLong(3));
+                        nomi.put(q.getString(0), q.getString(1));
+                    }
+                }
+                Cartelle k = controllate.get(cartella);
+                if (k == null) controllate.put(cartella, k = new Cartelle());
+                int quanti = 0;
+                for (String id : k.controlla(firme)) {
+                    if (++quanti > 5) break;
+                    Regole.Evento e = new Regole.Evento("FILE_NUOVO", "cartella", cartella, "testo", String.valueOf(nomi.get(id)),
+                            "documento", android.provider.DocumentsContract.buildDocumentUriUsingTree(albero, id).toString());
+                    io.post(() -> arriva.accept(e));
+                }
+            } catch (RuntimeException x) { controllate.remove(cartella); }   // cartella sparita o permesso tolto
+        }
     }
 
     // ---- posizione ----

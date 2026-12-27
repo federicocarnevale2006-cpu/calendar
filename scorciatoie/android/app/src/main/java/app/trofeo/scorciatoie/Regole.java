@@ -54,6 +54,8 @@ final class Regole {
                 if (soglia < 0 || prima < 0 || ora < 0) return false;
                 return b.tipo.equals("BUIO") ? prima >= soglia && ora < soglia : prima <= soglia && ora > soglia;
             }
+            case "FILE_NUOVO":
+                return !b.s("cartella").isEmpty() && b.s("cartella").equals(e.s("cartella")) && dentro(e.s("testo"), b.s("contiene"));
             case "ZONA_ENTRA": case "ZONA_ESCI":
                 return !b.s("zona").isEmpty() && b.s("zona").equals(e.s("zona")) && b.s("raggio").equals(e.s("raggio"));
             case "WIFI_NOME_ON": case "WIFI_NOME_OFF":
@@ -120,10 +122,20 @@ final class Regole {
 
     /** Una condizione che non si capisce vale «no»: meglio non fare niente. */
     /** Tutte vere, oppure almeno una se l'automazione lo chiede. Senza condizioni: sempre. */
-    static boolean condizioni(Automazione a, Stato s) {
+    static boolean condizioni(Automazione a, Stato s) { return condizioni(a, s, null); }
+
+    static boolean condizioni(Automazione a, Stato s, Evento e) {
         if (a.se.isEmpty()) return true;
-        for (Blocco b : a.se) if (vale(b, s) == a.unaBasta) return a.unaBasta;
+        for (Blocco b : a.se) if (vale(a, b, s, e) == a.unaBasta) return a.unaBasta;
         return !a.unaBasta;
+    }
+
+    /** Come sotto, ma sa anche da quale «Quando» è partita l'automazione. */
+    static boolean vale(Automazione a, Blocco b, Stato s, Evento e) {
+        if (!b.tipo.equals("S_EVENTO")) return vale(b, s);
+        int n = b.n("n", 0) - 1;
+        boolean si = e != null && n >= 0 && n < a.quando.size() && scatta(a, a.quando.get(n), e);
+        return "1".equals(b.s("non")) != si;
     }
 
     /** Con «non» la condizione vale al contrario. */
@@ -378,7 +390,7 @@ final class Regole {
             boolean si = false;
             for (Blocco b : a.quando) if (scatta(a, b, e)) { si = true; break; }
             if (!si) continue;
-            si = condizioni(a, s);
+            si = condizioni(a, s, e);
             if (si) esito.add(a);
         }
         return esito;
