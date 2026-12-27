@@ -199,7 +199,7 @@ adb shell svc wifi disable; sleep 6
 adb shell svc wifi enable; sleep 6
 adb shell settings put system accelerometer_rotation 1; sleep 4
 tocca "Nuova scorciatoia"; sleep 1; tocca "Da zero"; sleep 2; tocca "Nome"; sleep 6
-indietro; indietro; indietro
+indietro; indietro; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3
 tocca "Diario"; sleep 2; foto 20-primo-gruppo
 for v in "g-wifioff Nessun impegno" g-spenta g-wifion g-rotazione g-tastiera; do vedo "$v"; done
 adb shell settings put secure enabled_accessibility_services none; sleep 2
