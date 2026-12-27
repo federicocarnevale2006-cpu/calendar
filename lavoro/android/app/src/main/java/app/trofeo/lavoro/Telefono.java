@@ -127,9 +127,9 @@ public final class Telefono {
     public void tema(boolean scuro) {
         app.runOnUiThread(() -> {
             Window w = app.getWindow();
-            int sfondo = scuro ? 0xFF0B1020 : 0xFFF2F5FB;
+            int sfondo = scuro ? 0xFF0B0D1A : 0xFFF2F5FB;
             w.setBackgroundDrawable(new ColorDrawable(sfondo));
-            w.setStatusBarColor(sfondo);
+            w.setStatusBarColor(scuro ? 0xFF2B3150 : sfondo);
             w.setNavigationBarColor(sfondo);
             WindowInsetsControllerCompat barre = WindowCompat.getInsetsController(w, w.getDecorView());
             barre.setAppearanceLightStatusBars(!scuro);

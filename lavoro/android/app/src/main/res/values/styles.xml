@@ -1,11 +1,12 @@
 <resources>
     <style name="Lavoro" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/sfondo</item>
-        <item name="android:statusBarColor">@color/sfondo</item>
+        <item name="android:statusBarColor">@color/alto</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:navigationBarColor">@color/sfondo</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="27" xmlns:tools="http://schemas.android.com/tools">false</item>
     </style>
-    <color name="sfondo">#0B1020</color>
+    <color name="sfondo">#0B0D1A</color>
+    <color name="alto">#2B3150</color>
     <color name="icona">#141E45</color>
 </resources>

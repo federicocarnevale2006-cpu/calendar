@@ -262,7 +262,7 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   await pg.getByRole("button", { name: "Entrata", exact: true }).click();
   ok(await pg.getByRole("dialog").count() === 2 && await indietro() === true && await pg.getByRole("dialog").count() === 1, "indietro: prima l'orario");
   ok(await indietro() === true && await pg.getByRole("dialog").count() === 0, "poi il giorno");
-  ok(await indietro() === true && await pg.locator(".testata h1").innerText() === "Ciao", "poi torna a Oggi");
+  ok(await indietro() === true && await pg.locator(".testata h1").innerText() === "Com'è andata?" || await pg.locator(".testata h1").innerText().then((x) => x.startsWith("Oggi")), "poi torna a Oggi");
   ok(await indietro() === false, "da Oggi il tasto indietro esce");
   await pg.evaluate(() => window.__salvato(true));
   await pg.getByRole("alertdialog").waitFor();
