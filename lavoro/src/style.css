@@ -164,3 +164,4 @@ nav button{min-height:48px;border-radius:22px;font-size:14px}nav button.on{backg
 .grande-orario span{white-space:nowrap}.grande-orario:has(span+span){font-size:32px;line-height:1.3}
 .mese-ore .misura{display:flex}.riquadri.basse .riquadro{min-height:92px}.chiedere>.riquadro{padding:12px 14px}
 .oggi-carta .orario-ore>b{text-transform:none;font-size:17px}
+main{touch-action:pan-y;min-height:100vh}

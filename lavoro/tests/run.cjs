@@ -24,7 +24,7 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
     if (!p.startsWith(DIST + path.sep) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(DIST, "index.html");
     r.writeHead(200, { "Content-Type": TIPI[path.extname(p)] || "application/octet-stream" }); r.end(fs.readFileSync(p));
   }).listen(8796);
-  const browser = await chromium.launch(), ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const browser = await chromium.launch(), ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
   const d0 = new Date("2026-03-20T12:00:00"); await ctx.clock.setFixedTime(d0);
   const chiave = "tl_" + "b".repeat(48), richieste = [], fuori = [], errori = [];
   const online = { copie: [], chiavi: [], rotta: false };
@@ -264,6 +264,32 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   ok(await indietro() === true && await pg.getByRole("dialog").count() === 0, "poi il giorno");
   ok(await indietro() === true && await pg.locator(".testata h1").innerText() === "Com'è andata?" || await pg.locator(".testata h1").innerText().then((x) => x.startsWith("Oggi")), "poi torna a Oggi");
   ok(await indietro() === false, "da Oggi il tasto indietro esce");
+
+  // scorrere col dito cambia mese (e anno nel riepilogo); in verticale, corto o con una finestra aperta no
+  const scorri = (dx, dy = 0) => pg.evaluate(([dx, dy]) => {
+    const el = document.querySelector("main"), dito = (x, y) => new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
+    el.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: [dito(200, 300)] }));
+    el.dispatchEvent(new TouchEvent("touchend", { bubbles: true, touches: [], changedTouches: [dito(200 + dx, 300 + dy)] }));
+  }, [dx, dy]);
+  const titolo = () => pg.locator(".mese b").first().innerText().then((x) => x.toLowerCase());
+  const diventa = async (t, nome) => { await pg.waitForTimeout(150); ok(await titolo() === t, nome + " (" + await titolo() + ")"); };
+  for (const p of ["Turni", "Foglio", "Soldi"]) {
+    await tab(p); if (p === "Soldi") await soldi();
+    await diventa("marzo 2026", p + ": mese di oggi");
+    await scorri(-120); await diventa("aprile 2026", p + ": verso sinistra va avanti");
+    await scorri(120); await diventa("marzo 2026", p + ": verso destra torna");
+    await scorri(120); await diventa("febbraio 2026", p + ": verso destra va indietro");
+    await scorri(-120); await diventa("marzo 2026", p + ": e di nuovo avanti");
+  }
+  await tab("Turni");
+  await scorri(-30); await scorri(-90, 200); await diventa("marzo 2026", "tocco corto o in verticale non cambia");
+  await pg.locator(".riga").first().click(); await scorri(-150);
+  await diventa("marzo 2026", "con la finestra aperta non cambia");
+  await chiudi();
+  await soldi("Anno"); await diventa("2026", "anno di oggi");
+  await scorri(120); await diventa("2025", "anno: scorrendo si torna indietro");
+  await scorri(-120); await diventa("2026", "anno: e avanti");
+  await tab("Oggi");
   await pg.evaluate(() => window.__salvato(true));
   await pg.getByRole("alertdialog").waitFor();
   ok(await indietro() === true && (await pg.getByRole("alertdialog").count()) === 0, "indietro chiude l'avviso di salvataggio");

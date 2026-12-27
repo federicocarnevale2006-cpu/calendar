@@ -1,6 +1,7 @@
 // Riepilogo dell'anno: totali in alto, poi un mese per riga con le ore a barre. Toccando un mese si aprono i suoi giorni.
 import { Mese } from "./anno";
 import { nomeMese } from "./rapportino";
+import { useScorri } from "./ui";
 
 const n = (x: number) => (Math.round(x * 100) / 100).toLocaleString("it-IT");
 const soldi = (x: number) => Math.round(x).toLocaleString("it-IT", { useGrouping: true }) + " €";
@@ -9,6 +10,7 @@ export function Anno({ anno, mesi, cambia, apri }: { anno: number; mesi: Mese[];
   const ore = mesi.reduce((s, m) => s + m.ord + m.str, 0), str = mesi.reduce((s, m) => s + m.str, 0);
   const netto = mesi.reduce((s, m) => s + (m.netto ?? 0), 0), stimati = mesi.filter((m) => m.netto !== undefined && !m.vero).length;
   const massimo = Math.max(1, ...mesi.map((m) => m.ord + m.str));
+  useScorri((v) => cambia(anno + v));
   return <>
     <div class="mese"><button aria-label="Anno prima" onClick={() => cambia(anno - 1)}>‹</button><b>{anno}</b><button aria-label="Anno dopo" onClick={() => cambia(anno + 1)}>›</button></div>
     {mesi.length === 0 ? <p class="nota">Ancora niente per il {anno}.</p> : <>

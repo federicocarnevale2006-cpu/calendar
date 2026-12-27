@@ -47,6 +47,29 @@ export function Scheda({ nome, chiudi, children }: { nome: string; chiudi: () =>
   return <div class="velo" onClick={(e) => e.target === e.currentTarget && chiudi()}><div class="foglio" role="dialog" aria-label={nome}>{children}<button onClick={chiudi}>Chiudi</button></div></div>;
 }
 
+/** Scorrere col dito: verso sinistra va avanti, verso destra indietro. Non vale con una finestra aperta. */
+export function useScorri(vai: (verso: 1 | -1) => void) {
+  const ultimo = useRef(vai);
+  ultimo.current = vai;
+  useLayoutEffect(() => {
+    let x = 0, y = 0, quando = 0;
+    const giu = (e: TouchEvent) => {
+      quando = e.touches.length === 1 && !document.querySelector(".velo,.anteprima") ? Date.now() : 0;
+      if (quando) { x = e.touches[0].clientX; y = e.touches[0].clientY; }
+    };
+    const su = (e: TouchEvent) => {
+      if (!quando || Date.now() - quando > 800) return;
+      const dx = e.changedTouches[0].clientX - x, dy = e.changedTouches[0].clientY - y;
+      quando = 0;
+      if (Math.abs(dx) >= 60 && Math.abs(dx) > 1.5 * Math.abs(dy)) ultimo.current(dx < 0 ? 1 : -1);
+    };
+    document.addEventListener("touchstart", giu, { passive: true });
+    document.addEventListener("touchend", su, { passive: true });
+    return () => { document.removeEventListener("touchstart", giu); document.removeEventListener("touchend", su); };
+  }, []);
+}
+
 export function Mese({ mese, cambia }: { mese: string; cambia: (m: string) => void }) {
+  useScorri((v) => cambia(spostaMese(mese, v)));
   return <div class="mese"><button aria-label="Mese prima" onClick={() => cambia(spostaMese(mese, -1))}>‹</button><b>{nomeMese(mese)}</b><button aria-label="Mese dopo" onClick={() => cambia(spostaMese(mese, 1))}>›</button></div>;
 }
