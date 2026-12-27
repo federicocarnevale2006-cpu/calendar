@@ -114,6 +114,8 @@ final class Stile {
             case "cerca": return R.drawable.ic_l_cerca;
             case "spunta": return R.drawable.ic_l_spunta;
             case "play": return R.drawable.ic_l_play;
+            case "su": return R.drawable.ic_l_su;
+            case "giu": return R.drawable.ic_l_giu;
             default: return R.drawable.ic_l_fulmine;
         }
     }

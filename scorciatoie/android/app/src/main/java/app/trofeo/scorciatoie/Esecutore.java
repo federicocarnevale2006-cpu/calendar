@@ -22,6 +22,7 @@ import android.net.VpnService;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.MediaStore;
@@ -44,7 +45,7 @@ final class Esecutore {
     private static Ringtone suono;
     Esecutore(Context c) { this.c = c.getApplicationContext(); }
 
-    private static int canale(String s) {
+    static int canale(String s) {
         switch (s) {
             case "suoneria": return AudioManager.STREAM_RING;
             case "notifiche": return AudioManager.STREAM_NOTIFICATION;
@@ -65,7 +66,8 @@ final class Esecutore {
     private String riempi(String t, Regole.Evento e) {
         Date d = new Date();
         return Regole.riempi(t, new SimpleDateFormat("HH:mm", Locale.ITALY).format(d), new SimpleDateFormat("d MMMM", Locale.ITALY).format(d),
-                c.getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY), e.s("testo"));
+                c.getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY), e.s("testo"),
+                n -> Variabili.leggi(c, n));
     }
 
     private void mostra(Intent i) throws Exception {
@@ -256,6 +258,28 @@ final class Esecutore {
                         .putExtra("nome", b.s("quale_nome")).putExtra("auto", true));
                 break;
             case "ATTENDI": Thread.sleep(1000L * Math.max(1, Math.min(600, b.n("secondi", 2)))); break;
+            case "VAR_IMPOSTA": Variabili.scrivi(c, b.s("nome"), riempi(b.s("valore"), e)); break;
+            case "VAR_SOMMA": Variabili.scrivi(c, b.s("nome"), Regole.somma(Variabili.leggi(c, b.s("nome").trim()), riempi(b.s("quanto"), e))); break;
+            case "VAR_INVERTI": Variabili.scrivi(c, b.s("nome"), "vero".equalsIgnoreCase(Variabili.leggi(c, b.s("nome").trim())) ? "falso" : "vero"); break;
+            case "TASTO_SISTEMA": esigi(Accesso.premi(b.s("quale")), "Accessibilità"); break;
+            case "ACCENDI_SCHERMO": {
+                @SuppressWarnings("deprecation")
+                PowerManager.WakeLock w = c.getSystemService(PowerManager.class)
+                        .newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP, "scorciatoie:schermo");
+                w.acquire(3000);
+                break;
+            }
+            case "VOLUME_MUTO":
+                audio.adjustStreamVolume(canale(b.s("canale")), "attiva".equals(b.s("stato")) ? AudioManager.ADJUST_MUTE
+                        : "togli".equals(b.s("stato")) ? AudioManager.ADJUST_UNMUTE : AudioManager.ADJUST_TOGGLE_MUTE, 0);
+                break;
+            case "SCRIVI_FILE": salva(b.s("file"), riempi(b.s("testo"), e)); break;
+            case "WEB": {
+                String risposta = Web.chiama(riempi(b.s("url"), e), "invia".equals(b.s("metodo")), riempi(b.s("corpo"), e));
+                if (!b.s("nome").trim().isEmpty()) Variabili.scrivi(c, b.s("nome"), risposta);
+                break;
+            }
+            case "REGISTRO": App.nota("✎ " + riempi(b.s("testo"), e)); break;
             default: throw new Exception("azione sconosciuta");
         }
     }

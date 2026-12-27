@@ -304,11 +304,13 @@ public final class MainActivity extends Activity {
             public void afterTextChanged(android.text.Editable s) { }
         });
         pagina.addView(nome);
-        sezione(a, a.quando, Catalogo.QUANDO, "Quando", "Ne basta una", Schede.VIOLA);
-        sezione(a, a.se, Catalogo.SE, "Solo se", "Facoltativo, devono valere tutte", Schede.GIALLO);
-        sezione(a, a.fai, Catalogo.FAI, "Fai", "Nell'ordine in cui sono scritte", Schede.MENTA);
+        sezione(a, a.quando, Catalogo.QUANDO, "Quando", "Nessun evento", Schede.ROSA);
+        sezione(a, a.fai, Catalogo.FAI, "Fai", "Nessuna azione", Schede.BLU);
+        sezione(a, a.se, Catalogo.SE, "Solo se", "Nessuna condizione", Schede.MENTA);
+        spazio(12);
+        bottone("Variabili", false, Stile.TESTO, v -> variabili());
         if (!a.id.isEmpty()) {
-            spazio(22);
+            spazio(14);
             bottone("Prova adesso", false, Stile.TESTO, v -> {
                 if (!conserva(a)) return;
                 Motore.avvia(this, new Intent(this, Motore.class).setAction(Motore.ESEGUI).putExtra("id", a.id));
@@ -318,6 +320,7 @@ public final class MainActivity extends Activity {
                 for (Schede.Scheda s : Schede.raggruppa(App.tutte(this)))
                     for (Automazione x : s.casi) if (x.id.equals(a.id)) { altroCaso(s); return; }
             });
+            bottone("Metti un'icona sulla home", false, Stile.TESTO, v -> { if (conserva(a)) icona(a); });
             bottone("Elimina", false, Stile.ROSSO, v -> new Foglio(st, "Eliminare «" + a.nome + "»?")
                     .testo("Non si può recuperare.")
                     .pulsante("Elimina", false, Stile.ROSSO, () -> { App.togli(this, a.id); Motore.programma(this); Tasti.aggiorna(this); indietro(); })
@@ -347,63 +350,128 @@ public final class MainActivity extends Activity {
         Motore.avvia(this, null);
     }
 
-    private void sezione(Automazione a, List<Blocco> blocchi, int genere, String titolo, String aiuto, int colore) {
-        spazio(22);
-        TextView t0 = scritta(titolo, 18, Stile.colore(colore), true);
-        t0.setPadding(dp(6), 0, 0, 0);
-        pagina.addView(t0);
-        TextView t1 = scritta(aiuto, 13, Stile.GRIGIO, false);
-        t1.setPadding(dp(6), 0, 0, 0);
-        pagina.addView(t1);
-        for (Blocco b : blocchi) {
+    /** Un blocco colorato: titolo, quanti sono, il tasto + e le righe. */
+    private void sezione(Automazione a, List<Blocco> blocchi, int genere, String titolo, String vuoto, int colore) {
+        int tinta = Stile.colore(colore);
+        LinearLayout c = colonna();
+        c.setBackground(st.forma(Stile.CARTA, 28));
+        c.setClipToOutline(true);
+        LinearLayout testa = st.riga();
+        testa.setBackgroundColor((tinta & 0xFFFFFF) | 0x3D000000);
+        testa.setPadding(dp(18), dp(12), dp(12), dp(12));
+        testa.addView(scritta(titolo, 19, Stile.TESTO, true));
+        TextView quanti = scritta(String.valueOf(blocchi.size()), 13, Stile.TESTO, true);
+        quanti.setGravity(Gravity.CENTER);
+        quanti.setMinWidth(dp(30));
+        quanti.setPadding(dp(8), dp(2), dp(8), dp(2));
+        quanti.setBackground(st.forma(0x2EFFFFFF, 14));
+        LinearLayout.LayoutParams pq = new LinearLayout.LayoutParams(-2, -2);
+        pq.leftMargin = dp(10);
+        testa.addView(quanti, pq);
+        testa.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        ImageView piu = st.tondo("piu", tinta, Stile.scuro(colore), 44);
+        piu.setContentDescription("Aggiungi a " + titolo);
+        View.OnClickListener aggiungi = v -> catalogo(genere, t -> nuovoBlocco(a, blocchi, genere, t));
+        piu.setOnClickListener(aggiungi);
+        testa.addView(piu);
+        testa.setOnClickListener(aggiungi);
+        c.addView(testa);
+        if (blocchi.isEmpty()) {
+            TextView t = scritta(vuoto, 14, Stile.GRIGIO, false);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(0, dp(18), 0, dp(18));
+            c.addView(t);
+        }
+        int[] rientri = genere == Catalogo.FAI ? Flusso.rientri(blocchi) : new int[blocchi.size()];
+        for (int k = 0; k < blocchi.size(); k++) {
+            Blocco b = blocchi.get(k);
+            int posto = k;
             Catalogo.Tipo t = Catalogo.tipo(genere, b.tipo);
-            LinearLayout c = riquadro(st.scheda(colore, false));
-            c.setPadding(dp(14), dp(10), dp(6), dp(10));
+            if (k > 0) {
+                View linea = new View(this);
+                linea.setBackgroundColor(Stile.RIGA);
+                c.addView(linea, new LinearLayout.LayoutParams(-1, Math.max(1, dp(1))));
+            }
             LinearLayout r = st.riga();
-            r.addView(st.tondo(Schede.icona(t), Stile.colore(colore), Stile.scuro(colore), 40));
+            r.setMinimumHeight(dp(60));
+            r.setPadding(dp(14) + dp(20) * Math.min(4, rientri[k]), dp(8), dp(8), dp(8));
+            r.setBackground(st.tocco(st.forma(0, 0), 0));
+            r.addView(st.tondo(Schede.icona(t), (tinta & 0xFFFFFF) | 0x33000000, tinta, 38));
             TextView f = scritta(Catalogo.frase(genere, b), 15, Stile.TESTO, true);
             f.setPadding(dp(14), 0, dp(6), 0);
             r.addView(f, new LinearLayout.LayoutParams(0, -2, 1));
-            ImageView x = st.disegno("chiudi", Stile.GRIGIO);
-            x.setPadding(dp(13), dp(13), dp(13), dp(13));
-            x.setContentDescription("Togli");
-            x.setOnClickListener(v -> { blocchi.remove(b); modifica(a); });
-            r.addView(x, new LinearLayout.LayoutParams(dp(44), dp(44)));
+            r.setOnClickListener(v -> menuBlocco(a, blocchi, genere, posto));
             c.addView(r);
-            c.setOnClickListener(v -> impostazioni(t, b, 0, () -> modifica(a)));
         }
-        spazio(10);
-        bottone("＋ Aggiungi", false, Stile.colore(colore), v -> catalogo(genere, t -> {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = dp(12);
+        pagina.addView(c, p);
+    }
+
+    private void nuovoBlocco(Automazione a, List<Blocco> blocchi, int genere, Catalogo.Tipo t) {
+        Runnable aggiungi = () -> {
             Blocco b = t.nuovo();
             blocchi.add(b);
+            // «Se» e «Ripeti» arrivano già chiusi: quello che ci va dentro si sposta con le frecce
+            if (b.tipo.equals("SE")) blocchi.add(new Blocco("FINE_SE"));
+            if (b.tipo.equals("RIPETI")) blocchi.add(new Blocco("FINE_RIPETI"));
             modifica(a);
             impostazioni(t, b, 0, () -> modifica(a));
-        }));
+        };
+        if (t.id.equals("WEB")) new Foglio(st, "Questa azione manda dati fuori")
+                .testo("Quello che scrivi (indirizzo e testo) arriva al sito che scegli tu. Non metterci dati personali o password se non ti fidi del sito. Parte solo se la accendi tu.")
+                .pulsante("Ho capito, aggiungi", true, 0, aggiungi).pulsante("Annulla", false, Stile.TESTO, null).mostra();
+        else aggiungi.run();
+    }
+
+    /** Toccando una riga: modifica, sposta, copia, togli. */
+    private void menuBlocco(Automazione a, List<Blocco> blocchi, int genere, int k) {
+        Blocco b = blocchi.get(k);
+        Catalogo.Tipo t = Catalogo.tipo(genere, b.tipo);
+        Foglio f = new Foglio(st, Catalogo.frase(genere, b));
+        if (t.campi.length > 0) f.voce("regola", "Modifica", null, false, () -> { f.chiudi(); impostazioni(t, b, 0, () -> modifica(a)); });
+        if (genere == Catalogo.FAI && b.tipo.equals("SE")) f.voce("piu", "Aggiungi «Altrimenti»", null, false, () -> {
+            f.chiudi();
+            blocchi.add(k + 1, new Blocco("ALTRIMENTI"));
+            modifica(a);
+        });
+        if (k > 0) f.voce("su", "Sposta su", null, false, () -> { f.chiudi(); java.util.Collections.swap(blocchi, k, k - 1); modifica(a); });
+        if (k < blocchi.size() - 1) f.voce("giu", "Sposta giù", null, false, () -> { f.chiudi(); java.util.Collections.swap(blocchi, k, k + 1); modifica(a); });
+        f.voce("testo", "Duplica", null, false, () -> {
+            f.chiudi();
+            Blocco copia = new Blocco(b.tipo);
+            copia.p.putAll(b.p);
+            blocchi.add(k + 1, copia);
+            modifica(a);
+        });
+        f.voce("chiudi", "Togli", null, false, () -> { f.chiudi(); blocchi.remove(k); modifica(a); });
+        f.mostra();
     }
 
     private interface Scelto { void tipo(Catalogo.Tipo t); }
 
-    /** Un solo pannello: gruppi, voci e ricerca. */
+    /** Le categorie nell'ordine di MacroDroid, poi le voci; in cima la ricerca. */
     private void catalogo(int genere, Scelto s) {
-        String titolo = genere == Catalogo.QUANDO ? "Quando succede…" : genere == Catalogo.SE ? "Solo se…" : "Cosa deve fare?";
+        String titolo = genere == Catalogo.QUANDO ? "Aggiungi evento" : genere == Catalogo.SE ? "Aggiungi condizione" : "Aggiungi azione";
         Foglio f = new Foglio(st, titolo);
-        Set<String> gruppi = new LinkedHashSet<>();
-        for (Catalogo.Tipo t : Catalogo.TUTTI) if (t.genere == genere) gruppi.add(t.gruppo);
         java.util.function.Consumer<List<Catalogo.Tipo>> elenca = voci -> {
             for (Catalogo.Tipo t : voci) f.voce(Schede.icona(t), t.nome, null, false, () -> { f.chiudi(); s.tipo(t); });
         };
         Runnable[] tutti = new Runnable[1];
         tutti[0] = () -> {
             f.svuota();
-            for (String g : gruppi) {
+            List<String> presto = new ArrayList<>();
+            for (String g : Catalogo.CATEGORIE[genere]) {
                 List<Catalogo.Tipo> voci = new ArrayList<>();
                 for (Catalogo.Tipo t : Catalogo.TUTTI) if (t.genere == genere && t.gruppo.equals(g)) voci.add(t);
-                f.voce(Schede.icona(voci.get(0)), g, voci.size() == 1 ? "1 scelta" : voci.size() + " scelte", false, () -> {
+                if (voci.isEmpty()) { presto.add(g); continue; }
+                f.voce(Schede.iconaCategoria(g), g, voci.size() == 1 ? "1 scelta" : voci.size() + " scelte", false, () -> {
                     f.svuota();
-                    f.voce("indietro", "Tutti i gruppi", null, false, () -> tutti[0].run());
+                    f.voce("indietro", "Tutte le categorie", null, false, () -> tutti[0].run());
                     elenca.accept(voci);
                 });
             }
+            if (!presto.isEmpty()) f.testo("\nIn arrivo: " + android.text.TextUtils.join(", ", presto) + ".");
         };
         f.ricerca("Cerca (es. musica)", parola -> {
             if (parola.trim().isEmpty()) { tutti[0].run(); return; }
@@ -414,6 +482,56 @@ public final class MainActivity extends Activity {
         });
         tutti[0].run();
         f.mostra();
+    }
+
+    // ---------------------------------------------------------------- variabili
+
+    private void variabili() {
+        Foglio f = new Foglio(st, "Variabili");
+        java.util.Map<String, String> m = Variabili.tutte(this);
+        if (m.isEmpty()) f.testo("Una variabile è un valore con un nome (un numero, una parola) che le automazioni possono leggere e cambiare. Per scriverla in un testo usa {v:nome}.");
+        for (java.util.Map.Entry<String, String> e : m.entrySet()) f.voce("testo", e.getKey(), e.getValue().isEmpty() ? "(vuota)" : e.getValue(), false, () -> {
+            f.chiudi();
+            Foglio g = new Foglio(st, e.getKey());
+            g.voce("regola", "Cambia valore", e.getValue(), false, () -> { g.chiudi(); Foglio.scrivi(st, e.getKey(), e.getValue(), v -> scriviVariabile(e.getKey(), v)); });
+            g.voce("chiudi", "Elimina", null, false, () -> { g.chiudi(); Variabili.togli(this, e.getKey()); variabili(); });
+            g.mostra();
+        });
+        f.pulsante("Nuova variabile", true, 0, () -> Foglio.scrivi(st, "Nome della variabile", "", n -> {
+            if (scriviVariabile(n, Variabili.leggi(this, n.trim()))) variabili();
+        })).mostra();
+    }
+
+    private boolean scriviVariabile(String nome, String valore) {
+        try { Variabili.scrivi(this, nome, valore); return true; }
+        catch (Exception x) { Toast.makeText(this, x.getMessage(), Toast.LENGTH_LONG).show(); return false; }
+    }
+
+    private void scegliVariabile(Catalogo.Campo c, String attuale, boolean facoltativa, Fatto f) {
+        List<String> nomi = new ArrayList<>(Variabili.tutte(this).keySet());
+        nomi.add(0, "＋ Nuova variabile");
+        if (facoltativa) nomi.add(1, "Nessuna");
+        Foglio.scegli(st, c.nome, nomi.toArray(new String[0]), attuale, i -> {
+            if (i == 0) Foglio.scrivi(st, "Nome della variabile", "", n -> {
+                String nome = n.length() > 60 ? n.substring(0, 60) : n;
+                if (!nome.isEmpty() && scriviVariabile(nome, Variabili.leggi(this, nome))) f.con(nome, null);
+            });
+            else f.con(facoltativa && i == 1 ? "" : nomi.get(i), null);
+        });
+    }
+
+    private void icona(Automazione a) {
+        android.content.pm.ShortcutManager m = getSystemService(android.content.pm.ShortcutManager.class);
+        if (!m.isRequestPinShortcutSupported()) { Toast.makeText(this, "La tua schermata home non lo permette", Toast.LENGTH_LONG).show(); return; }
+        boolean ha = false;
+        for (Blocco b : a.quando) ha |= b.tipo.equals("ICONA");
+        if (!ha) { a.quando.add(new Blocco("ICONA")); salva(a); }
+        android.content.pm.ShortcutInfo info = new android.content.pm.ShortcutInfo.Builder(this, "a-" + a.id)
+                .setShortLabel(a.nome.isEmpty() ? "Scorciatoia" : a.nome)
+                .setIcon(android.graphics.drawable.Icon.createWithResource(this, R.mipmap.ic_launcher))
+                .setIntent(new Intent(this, Scorciatoia.class).setAction(Intent.ACTION_VIEW).putExtra("id", a.id)).build();
+        m.requestPinShortcut(info, null);
+        modifica(a);
     }
 
     private void automazioni(Catalogo.Campo c, String attuale, Fatto f) {
@@ -436,6 +554,20 @@ public final class MainActivity extends Activity {
             impostazioni(t, b, n + 1, fine);
         };
         switch (c.come) {
+            case CONDIZIONE:
+                catalogo(Catalogo.SE, x -> {
+                    Blocco cond = x.nuovo();
+                    b.p.keySet().removeIf(k -> k.startsWith("c_"));
+                    Runnable copia = () -> {
+                        b.p.put("c_tipo", cond.tipo);
+                        for (java.util.Map.Entry<String, String> e : cond.p.entrySet()) b.p.put("c_" + e.getKey(), e.getValue());
+                        fine.run();
+                    };
+                    copia.run();
+                    impostazioni(x, cond, 0, copia);
+                });
+                break;
+            case VARIABILE: scegliVariabile(c, b.s(c.chiave), t.id.equals("WEB"), avanti); break;
             case SCELTA: Foglio.scegli(st, c.nome, c.scelte, b.s(c.chiave), i -> avanti.con(c.scelte[i], null)); break;
             case ORA: Foglio.orario(st, c.nome, Math.max(0, Regole.minutiDi(b.s(c.chiave))), v -> avanti.con(v, null)); break;
             case GIORNI: Foglio.giorni(st, c.nome, b.s(c.chiave), v -> avanti.con(v, null)); break;
@@ -485,6 +617,8 @@ public final class MainActivity extends Activity {
             for (int g = 0; g < 3; g++) for (Blocco b : parti[g]) {
                 String p = Catalogo.tipo(g, b.tipo).permesso;
                 if (!p.isEmpty()) s.add(p);
+                Catalogo.Tipo dentro = Catalogo.tipo(Catalogo.SE, b.s("c_tipo"));
+                if (dentro != null && !dentro.permesso.isEmpty()) s.add(dentro.permesso);
             }
         }
         return s;
@@ -499,6 +633,10 @@ public final class MainActivity extends Activity {
             case "dnd": return getSystemService(NotificationManager.class).isNotificationPolicyAccessGranted();
             case "scrivi": return Settings.System.canWrite(this);
             case "vpn": return VpnService.prepare(this) == null;
+            case "accessibilita": {
+                String s = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+                return s != null && s.contains(getPackageName() + "/");
+            }
             case "ascolto": return getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(new ComponentName(this, Notifiche.class));
             default: return true;
         }
@@ -515,6 +653,12 @@ public final class MainActivity extends Activity {
                 case "dnd": startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)); break;
                 case "scrivi": startActivity(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, mio)); break;
                 case "vpn": { Intent i = VpnService.prepare(this); if (i != null) startActivityForResult(i, 3); break; }
+                case "accessibilita":
+                    new Foglio(st, "Accessibilità")
+                            .testo("Scorciatoie vede solo QUALE app hai davanti e preme i tasti di sistema che scegli tu. Non può leggere lo schermo né quello che scrivi.\n\nSe la voce è grigia: Impostazioni → App → Scorciatoie → i tre puntini → «Consenti impostazioni limitate», poi riprova. Alcune app della banca si lamentano quando c'è un servizio di accessibilità acceso.")
+                            .pulsante("Apri le impostazioni", true, 0, () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
+                            .pulsante("Non ora", false, Stile.TESTO, null).mostra();
+                    break;
                 case "ascolto": startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); break;
                 default:
             }
@@ -534,6 +678,7 @@ public final class MainActivity extends Activity {
                 case "sopra": n = new String[]{"Mostra sopra le altre app", "Per aprire app e siti da solo"}; break;
                 case "dnd": n = new String[]{"Non disturbare", "Per silenzioso e non disturbare"}; break;
                 case "scrivi": n = new String[]{"Modifica impostazioni", "Per luminosità e spegnimento schermo"}; break;
+                case "accessibilita": n = new String[]{"Accessibilità", "Per sapere quale app è aperta e premere i tasti di sistema"}; break;
                 case "vpn": n = new String[]{"VPN locale", "Per il tasto VPN. Passano da qui solo le richieste DNS, cifrate"}; break;
                 default: n = new String[]{"Accesso alle notifiche", "Per reagire alle notifiche. Il testo non viene salvato"};
             }
@@ -567,6 +712,7 @@ public final class MainActivity extends Activity {
                 else Toast.makeText(this, s.equals("aggiornata") ? "Hai l'ultima versione" : "Controllo non riuscito", Toast.LENGTH_LONG).show();
             });
         });
+        f.voce("testo", "Variabili", null, false, () -> { f.chiudi(); variabili(); });
         f.voce("testo", "Salva una copia", "Le tue automazioni in un file", false, () -> {
             f.chiudi();
             startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json")
@@ -612,7 +758,8 @@ public final class MainActivity extends Activity {
                 try (InputStream in = getContentResolver().openInputStream(dati.getData())) { b = App.leggi(in, 1_000_000); }
                 List<Automazione> nuove = Automazione.leggiTutte(new String(b, StandardCharsets.UTF_8));
                 new Foglio(st, "Aggiungere " + nuove.size() + " automazioni?")
-                        .testo("Arrivano spente: controllale e accendile.")
+                        .testo("Arrivano spente: controllale e accendile." + (nuove.stream().anyMatch(x -> x.fai.stream().anyMatch(y -> y.tipo.equals("WEB")))
+                                ? "\n\nAttenzione: alcune mandano dati a un sito. Controlla l'indirizzo prima di accenderle." : ""))
                         .pulsante("Aggiungi", true, 0, () -> {
                             for (Automazione a : nuove) { a.id = ""; a.attiva = false; App.salva(this, a); }
                             casa();

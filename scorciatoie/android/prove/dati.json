@@ -1,8 +1,237 @@
-{"versione":1,"automazioni":[
-{"id":"a1","nome":"Cuffie collegate","attiva":true,"quando":[{"tipo":"BT_ON","p":{"disp":"00:11:22:33:44:55","disp_nome":"Cuffie di prova"}}],"se":[],"fai":[{"tipo":"VOLUME","p":{"canale":"musica","percento":"75"}},{"tipo":"APRI_APP","p":{"app":"x.y","app_nome":"Musica"}}]},
-{"id":"a2","nome":"Cuffie scollegate","attiva":true,"quando":[{"tipo":"BT_OFF","p":{"disp":"00:11:22:33:44:55","disp_nome":"Cuffie di prova"}}],"se":[],"fai":[{"tipo":"VOLUME","p":{"canale":"musica","percento":"40"}}]},
-{"id":"a3","nome":"Volume a zero: pausa","attiva":true,"quando":[{"tipo":"VOL_ZERO","p":{}}],"se":[],"fai":[{"tipo":"MUSICA","p":{"comando":"pausa"}}]},
-{"id":"a4","nome":"Volume rialzato: riprendi","attiva":true,"quando":[{"tipo":"VOL_SU","p":{}}],"se":[],"fai":[{"tipo":"MUSICA","p":{"comando":"riprendi"}}]},
-{"id":"a5","nome":"VPN accesa","attiva":false,"quando":[{"tipo":"TASTO_ON","p":{"num":"1","nome":"VPN"}}],"se":[],"fai":[{"tipo":"DNS","p":{"stato":"accendi","server":"dns.adguard-dns.com"}}]},
-{"id":"a6","nome":"VPN spenta","attiva":false,"quando":[{"tipo":"TASTO_OFF","p":{"num":"1"}}],"se":[],"fai":[{"tipo":"DNS","p":{"stato":"spegni","server":"dns.adguard-dns.com"}}]}
-]}
+{
+"versione": 1,
+"automazioni": [
+{
+"id": "p1",
+"nome": "Prova logica",
+"attiva": true,
+"quando": [
+{
+"tipo": "ICONA",
+"p": {}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "VAR_IMPOSTA",
+"p": {
+"nome": "giri",
+"valore": "0"
+}
+},
+{
+"tipo": "RIPETI",
+"p": {
+"volte": "3"
+}
+},
+{
+"tipo": "VAR_SOMMA",
+"p": {
+"nome": "giri",
+"quanto": "1"
+}
+},
+{
+"tipo": "FINE_RIPETI",
+"p": {}
+},
+{
+"tipo": "SE",
+"p": {
+"c_tipo": "S_VAR",
+"c_nome": "giri",
+"c_confronto": "uguale a",
+"c_valore": "3"
+}
+},
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "logica ok {v:giri}"
+}
+},
+{
+"tipo": "ALTRIMENTI",
+"p": {}
+},
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "logica sbagliata"
+}
+},
+{
+"tipo": "FINE_SE",
+"p": {}
+}
+]
+},
+{
+"id": "p2",
+"nome": "Vede le app",
+"attiva": true,
+"quando": [
+{
+"tipo": "APP_APERTA",
+"p": {
+"app": "com.android.settings",
+"app_nome": "Impostazioni"
+}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "REGISTRO",
+"p": {
+"testo": "app vista"
+}
+}
+]
+},
+{
+"id": "a1",
+"nome": "Cuffie collegate",
+"attiva": true,
+"quando": [
+{
+"tipo": "BT_ON",
+"p": {
+"disp": "00:11:22:33:44:55",
+"disp_nome": "Cuffie di prova"
+}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "VOLUME",
+"p": {
+"canale": "musica",
+"percento": "75"
+}
+},
+{
+"tipo": "APRI_APP",
+"p": {
+"app": "x.y",
+"app_nome": "Musica"
+}
+}
+]
+},
+{
+"id": "a2",
+"nome": "Cuffie scollegate",
+"attiva": true,
+"quando": [
+{
+"tipo": "BT_OFF",
+"p": {
+"disp": "00:11:22:33:44:55",
+"disp_nome": "Cuffie di prova"
+}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "VOLUME",
+"p": {
+"canale": "musica",
+"percento": "40"
+}
+}
+]
+},
+{
+"id": "a3",
+"nome": "Volume a zero: pausa",
+"attiva": true,
+"quando": [
+{
+"tipo": "VOL_ZERO",
+"p": {}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "MUSICA",
+"p": {
+"comando": "pausa"
+}
+}
+]
+},
+{
+"id": "a4",
+"nome": "Volume rialzato: riprendi",
+"attiva": true,
+"quando": [
+{
+"tipo": "VOL_SU",
+"p": {}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "MUSICA",
+"p": {
+"comando": "riprendi"
+}
+}
+]
+},
+{
+"id": "a5",
+"nome": "VPN accesa",
+"attiva": false,
+"quando": [
+{
+"tipo": "TASTO_ON",
+"p": {
+"num": "1",
+"nome": "VPN"
+}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "DNS",
+"p": {
+"stato": "accendi",
+"server": "dns.adguard-dns.com"
+}
+}
+]
+},
+{
+"id": "a6",
+"nome": "VPN spenta",
+"attiva": false,
+"quando": [
+{
+"tipo": "TASTO_OFF",
+"p": {
+"num": "1"
+}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "DNS",
+"p": {
+"stato": "spegni",
+"server": "dns.adguard-dns.com"
+}
+}
+]
+}
+]
+}

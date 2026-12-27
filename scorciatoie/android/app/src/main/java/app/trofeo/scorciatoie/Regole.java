@@ -45,6 +45,16 @@ final class Regole {
                 return a.id.equals(e.s("id")) && b.s("minuti").equals(e.s("minuti"));
             case "MODO_SUONO":
                 return b.s("modo").equals(e.s("modo"));
+            case "BUIO": case "CHIARO": {
+                int soglia = b.n("lux", -1), prima = numero(e.s("prima")), ora = numero(e.s("ora"));
+                if (soglia < 0 || prima < 0 || ora < 0) return false;
+                return b.tipo.equals("BUIO") ? prima >= soglia && ora < soglia : prima <= soglia && ora > soglia;
+            }
+            case "VAR_CAMBIATA":
+                return !b.s("nome").isEmpty() && b.s("nome").equals(e.s("nome"));
+            case "ICONA":
+                return a.id.equals(e.s("id"));
+            case "APP_APERTA": case "APP_CHIUSA": case "NOTIFICA_TOLTA":
             case "APP_INSTALLATA": case "APP_AGGIORNATA":
                 return b.s("app").isEmpty() || b.s("app").equals(e.s("app"));
             case "ORA":
@@ -105,22 +115,82 @@ final class Regole {
             case "S_TORCIA": return uguale(s, "torcia", b.s("stato"));
             case "S_TEMA": return uguale(s, "tema", b.s("stato"));
             case "S_VERSO": return uguale(s, "verso", b.s("stato"));
+            case "S_VAR": return confronta(s.info("var:" + b.s("nome")), b.s("confronto"), b.s("valore"));
+            case "S_APP": {
+                String davanti = s.info("app");
+                return !davanti.isEmpty() && !b.s("app").isEmpty() && davanti.equals(b.s("app")) == "aperta".equals(b.s("stato"));
+            }
+            case "S_CHIAMATA": return uguale(s, "chiamata", b.s("stato"));
+            case "S_VICINO": return uguale(s, "vicino", b.s("stato"));
+            case "S_LUCE": {
+                int lux = numero(s.info("lux")), soglia = b.n("lux", -1);
+                if (lux < 0 || soglia < 0) return false;
+                return "sotto".equals(b.s("verso")) ? lux < soglia : lux > soglia;
+            }
+            case "S_LIVELLO": {
+                int v = numero(s.info("vol:" + b.s("canale"))), soglia = b.n("percento", -1);
+                if (v < 0 || soglia < 0) return false;
+                return "sotto".equals(b.s("verso")) ? v < soglia : v > soglia;
+            }
+            case "S_NOTIFICA": {
+                String c = s.info("notifica:" + b.s("app"));
+                return !c.isEmpty() && c.equals("sì") == "esserci".equals(b.s("stato"));
+            }
             default: return false;
         }
     }
 
+    /** La condizione scritta dentro un blocco «Se» (c_tipo, c_…). */
+    static Blocco condizione(Blocco se) {
+        Blocco b = new Blocco(se.s("c_tipo"));
+        for (Map.Entry<String, String> e : se.p.entrySet())
+            if (e.getKey().startsWith("c_") && !e.getKey().equals("c_tipo")) b.p.put(e.getKey().substring(2), e.getValue());
+        return b;
+    }
+
+    /** Numeri se lo sono entrambi, altrimenti testo senza badare alle maiuscole. */
+    static boolean confronta(String vera, String come, String voluta) {
+        Double a = decimale(vera), b = decimale(voluta);
+        boolean numeri = a != null && b != null;
+        switch (come) {
+            case "uguale a": return numeri ? a.doubleValue() == b.doubleValue() : vera.equalsIgnoreCase(voluta);
+            case "diversa da": return numeri ? a.doubleValue() != b.doubleValue() : !vera.equalsIgnoreCase(voluta);
+            case "maggiore di": return numeri && a > b;
+            case "minore di": return numeri && a < b;
+            case "che contiene": return !voluta.isEmpty() && vera.toLowerCase().contains(voluta.toLowerCase());
+            default: return false;
+        }
+    }
+
+    private static Double decimale(String s) {
+        String t = s.trim().replace(',', '.');
+        return t.matches("-?[0-9]{1,12}(\\.[0-9]{1,6})?") ? Double.valueOf(t) : null;
+    }
+
+    /** Somma a una variabile; se non è un numero parte da zero. */
+    static String somma(String vera, String quanto) {
+        Double q = decimale(quanto), v = decimale(vera);
+        double r = (v == null ? 0 : v) + (q == null ? 0 : q);
+        return r == Math.rint(r) && Math.abs(r) < 1e15 ? String.valueOf((long) r) : String.valueOf(r);
+    }
+
     private static boolean uguale(Stato s, String cosa, String voluto) { return !voluto.isEmpty() && voluto.equals(s.info(cosa)); }
 
-    /** Sostituisce {ora} {data} {batteria} {testo} in una sola passata: il testo inserito non viene riletto. */
-    static String riempi(String modello, String ora, String data, int batteria, String testo) {
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\{(ora|data|batteria|testo)\\}").matcher(modello);
+    /** Sostituisce {ora} {data} {batteria} {testo} {v:nome} in una sola passata: il testo inserito non viene riletto. */
+    static String riempi(String modello, String ora, String data, int batteria, String testo, java.util.function.Function<String, String> variabile) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\{(ora|data|batteria|testo|v:[^{}]{1,60})\\}").matcher(modello);
         StringBuffer esito = new StringBuffer();
         while (m.find()) {
-            String v = m.group(1).equals("ora") ? ora : m.group(1).equals("data") ? data : m.group(1).equals("testo") ? testo : batteria + "%";
+            String k = m.group(1);
+            String v = k.equals("ora") ? ora : k.equals("data") ? data : k.equals("testo") ? testo : k.equals("batteria") ? batteria + "%" : variabile.apply(k.substring(2));
             m.appendReplacement(esito, java.util.regex.Matcher.quoteReplacement(v));
         }
         m.appendTail(esito);
         return esito.toString();
+    }
+
+    static String riempi(String modello, String ora, String data, int batteria, String testo) {
+        return riempi(modello, ora, data, batteria, testo, n -> "");
     }
 
     /** Prossimo scatto di «ogni N minuti», agganciato all'orologio cosi' salvare non lo rimanda. */

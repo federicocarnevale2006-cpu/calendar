@@ -158,20 +158,29 @@ final class Schede {
         if (id.contains("BT") || id.contains("CUFFIE") || id.equals("S_FILO")) return "cuffie";
         if (id.contains("WIFI") || id.contains("DATI") || id.equals("S_RETE")) return "wifi";
         if (id.contains("CARICA")) return "fulmine";
+        if (id.contains("CHIAMA")) return "telefono";
         if (id.startsWith("VOL") || id.equals("SUONERIA") || id.equals("S_VOLUME")) return "volume";
+        if (id.contains("MUSICA") || id.equals("S_PAUSATA")) return "nota";
         if (id.contains("NOTIFIC")) return "campana";
-        if (id.startsWith("APP_")) return "tasto";
-        switch (t.gruppo) {
-            case "Musica": return "nota";
-            case "Batteria": return "batteria";
-            case "Tempo": case "Orologio": return "orologio";
-            case "Telefono": return "telefono";
-            case "Movimento": return "movimento";
-            case "Audio": return "volume";
-            case "Apri": return "apri";
-            case "Testo": return "testo";
-            case "Avvisi": case "Messaggi": return "campana";
-            case "Tasti": return "tasto";
+        return iconaCategoria(t.gruppo);
+    }
+
+    static String iconaCategoria(String gruppo) {
+        switch (gruppo) {
+            case "Applicazioni": return "tasto";
+            case "Batteria/Energia": return "batteria";
+            case "Chiamata/SMS": case "Telefono": return "telefono";
+            case "Connettività": return "wifi";
+            case "Data/Orario": return "orologio";
+            case "Eventi del dispositivo": case "Stato del dispositivo": case "Impostazioni del dispositivo": case "Schermo": return "telefono";
+            case "Input utente": return "tasto";
+            case "Sensori": return "movimento";
+            case "Volume": return "volume";
+            case "Media": return "nota";
+            case "Notifiche": case "Messaggistica": return "campana";
+            case "File": case "Registro": return "testo";
+            case "Interazioni web": case "Località": return "apri";
+            case "Variabili": return "testo";
             default: return "fulmine";
         }
     }

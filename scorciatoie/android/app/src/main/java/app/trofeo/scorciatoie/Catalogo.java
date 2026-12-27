@@ -12,7 +12,7 @@ final class Catalogo {
     static final int QUANDO = 0, SE = 1, FAI = 2;
 
     /** Come si sceglie un valore. */
-    enum Come { SCELTA, NUMERO, TESTO, ORA, GIORNI, BLUETOOTH, APP, APP_O_TUTTE, AUTOMAZIONE }
+    enum Come { SCELTA, NUMERO, TESTO, ORA, GIORNI, BLUETOOTH, APP, APP_O_TUTTE, AUTOMAZIONE, VARIABILE, CONDIZIONE }
 
     static final class Campo {
         final String chiave, nome, iniziale; final Come come; final String[] scelte; final int min, max;
@@ -42,6 +42,16 @@ final class Catalogo {
 
     static final String[] MESI = {"gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"};
 
+    /** Le categorie nello stesso ordine di MacroDroid (Quando, Solo se, Fai). Quelle ancora vuote si vedono come «presto». */
+    static final String[][] CATEGORIE = {
+            {"Applicazioni", "Batteria/Energia", "Chiamata/SMS", "Connettività", "Data/Orario", "Eventi del dispositivo",
+                    "Input utente", "Località", "Sensori", "Specifiche di Scorciatoie"},
+            {"Batteria/Energia", "Connettività", "Data/Orario", "Località", "Media", "Notifiche", "Schermo", "Sensori",
+                    "Specifiche di Scorciatoie", "Stato del dispositivo", "Telefono", "Volume"},
+            {"Applicazioni", "Azioni del dispositivo", "Camera/Cartella", "Condizioni/Loop", "Connettività", "Data/Orario",
+                    "File", "Impostazioni del dispositivo", "Interazioni web", "Lista Macro", "Località", "Media",
+                    "Messaggistica", "Notifiche", "Registro", "Schermo", "Telefono", "Variabili", "Volume"}};
+
     static final List<Tipo> TUTTI = new ArrayList<>();
     private static void q(String id, String g, String i, String n, String perm, Campo... c) { TUTTI.add(new Tipo(QUANDO, id, g, i, n, perm, c)); }
     private static void s(String id, String g, String i, String n, String perm, Campo... c) { TUTTI.add(new Tipo(SE, id, g, i, n, perm, c)); }
@@ -52,110 +62,149 @@ final class Catalogo {
         Campo num = scelta("num", "Quale tasto", "1", "2", "3");
         Campo giorni = di("giorni", "In quali giorni", Come.GIORNI, "1111111");
 
-        q("BT_ON", "Collegamenti", "🎧", "Bluetooth collegato", "bt", disp);
-        q("BT_OFF", "Collegamenti", "🎧", "Bluetooth scollegato", "bt", disp);
-        q("CUFFIE_ON", "Collegamenti", "🔌", "Cuffie col filo inserite", "");
-        q("CUFFIE_OFF", "Collegamenti", "🔌", "Cuffie col filo tolte", "");
-        q("WIFI_ON", "Collegamenti", "📶", "Wi-Fi collegato", "");
-        q("WIFI_OFF", "Collegamenti", "📶", "Wi-Fi scollegato", "");
-        q("CARICA_ON", "Batteria", "⚡", "Messo in carica", "");
-        q("CARICA_OFF", "Batteria", "⚡", "Tolto dalla carica", "");
-        q("BATT_SOTTO", "Batteria", "🪫", "Batteria scende a", "", numero("livello", "Percentuale", 20, 1, 100));
-        q("BATT_SOPRA", "Batteria", "🔋", "Batteria sale a", "", numero("livello", "Percentuale", 80, 1, 100));
-        q("ORA", "Tempo", "⏰", "A un orario", "", di("ora", "Ora", Come.ORA, "08:00"), giorni);
-        q("SCHERMO_ON", "Telefono", "📱", "Schermo acceso", "");
-        q("SCHERMO_OFF", "Telefono", "🌙", "Schermo spento", "");
-        q("SBLOCCO", "Telefono", "🔓", "Telefono sbloccato", "");
-        q("AVVIO", "Telefono", "🚀", "Telefono riacceso", "");
-        q("VOL_ZERO", "Musica", "🔇", "Volume musica a zero", "");
-        q("VOL_SU", "Musica", "🔊", "Volume musica rialzato da zero", "");
-        q("MUSICA_ON", "Musica", "▶️", "Parte della musica", "");
-        q("MUSICA_OFF", "Musica", "⏸️", "La musica si ferma", "");
-        q("NOTIFICA", "Messaggi", "🔔", "Arriva una notifica", "ascolto", di("app", "Da quale app", Come.APP_O_TUTTE, ""), testo("contiene", "Che contiene (vuoto = qualsiasi)", ""));
-        q("TASTO_ON", "Tasti", "🟦", "Tasto rapido acceso", "", num, testo("nome", "Nome del tasto", "Scorciatoia"));
-        q("TASTO_OFF", "Tasti", "⬜", "Tasto rapido spento", "", num);
-        q("TESTO", "Tasti", "✂️", "Condividi o seleziona un testo", "");
+        q("BT_ON", "Connettività", "🎧", "Bluetooth collegato", "bt", disp);
+        q("BT_OFF", "Connettività", "🎧", "Bluetooth scollegato", "bt", disp);
+        q("CUFFIE_ON", "Eventi del dispositivo", "🔌", "Cuffie col filo inserite", "");
+        q("CUFFIE_OFF", "Eventi del dispositivo", "🔌", "Cuffie col filo tolte", "");
+        q("WIFI_ON", "Connettività", "📶", "Wi-Fi collegato", "");
+        q("WIFI_OFF", "Connettività", "📶", "Wi-Fi scollegato", "");
+        q("CARICA_ON", "Batteria/Energia", "⚡", "Messo in carica", "");
+        q("CARICA_OFF", "Batteria/Energia", "⚡", "Tolto dalla carica", "");
+        q("BATT_SOTTO", "Batteria/Energia", "🪫", "Batteria scende a", "", numero("livello", "Percentuale", 20, 1, 100));
+        q("BATT_SOPRA", "Batteria/Energia", "🔋", "Batteria sale a", "", numero("livello", "Percentuale", 80, 1, 100));
+        q("ORA", "Data/Orario", "⏰", "A un orario", "", di("ora", "Ora", Come.ORA, "08:00"), giorni);
+        q("SCHERMO_ON", "Eventi del dispositivo", "📱", "Schermo acceso", "");
+        q("SCHERMO_OFF", "Eventi del dispositivo", "🌙", "Schermo spento", "");
+        q("SBLOCCO", "Eventi del dispositivo", "🔓", "Telefono sbloccato", "");
+        q("AVVIO", "Eventi del dispositivo", "🚀", "Telefono riacceso", "");
+        q("VOL_ZERO", "Eventi del dispositivo", "🔇", "Volume musica a zero", "");
+        q("VOL_SU", "Eventi del dispositivo", "🔊", "Volume musica rialzato da zero", "");
+        q("MUSICA_ON", "Eventi del dispositivo", "▶️", "Parte della musica", "");
+        q("MUSICA_OFF", "Eventi del dispositivo", "⏸️", "La musica si ferma", "");
+        q("NOTIFICA", "Eventi del dispositivo", "🔔", "Arriva una notifica", "ascolto", di("app", "Da quale app", Come.APP_O_TUTTE, ""), testo("contiene", "Che contiene (vuoto = qualsiasi)", ""));
+        q("TASTO_ON", "Input utente", "🟦", "Tasto rapido acceso", "", num, testo("nome", "Nome del tasto", "Scorciatoia"));
+        q("TASTO_OFF", "Input utente", "⬜", "Tasto rapido spento", "", num);
+        q("TESTO", "Input utente", "✂️", "Condividi o seleziona un testo", "");
 
-        q("BATT_CALDA", "Batteria", "🌡️", "La batteria si scalda", "", numero("gradi", "Gradi", 40, 25, 60));
-        q("RISPARMIO_ON", "Batteria", "🍃", "Risparmio energetico acceso", "");
-        q("RISPARMIO_OFF", "Batteria", "🍃", "Risparmio energetico spento", "");
-        q("OGNI", "Tempo", "🔁", "Ogni tot minuti", "", numero("minuti", "Ogni quanti minuti", 60, 15, 1440));
-        q("AEREO_ON", "Collegamenti", "✈️", "Modalità aereo accesa", "");
-        q("AEREO_OFF", "Collegamenti", "✈️", "Modalità aereo spenta", "");
-        q("DATI_ON", "Collegamenti", "📡", "Inizi a usare i dati mobili", "");
-        q("DATI_OFF", "Collegamenti", "📡", "Smetti di usare i dati mobili", "");
-        q("DND_ON", "Telefono", "⛔", "Non disturbare acceso", "");
-        q("DND_OFF", "Telefono", "⛔", "Non disturbare spento", "");
-        q("MODO_SUONO", "Telefono", "📳", "Cambia suoneria, vibrazione o silenzioso", "", scelta("modo", "Passa a", "silenzioso", "vibrazione", "suona"));
-        q("TEMA_SCURO", "Telefono", "🌓", "Tema scuro acceso", "");
-        q("TEMA_CHIARO", "Telefono", "🌓", "Tema chiaro acceso", "");
-        q("SCUOTI", "Movimento", "🫨", "Scuoti il telefono (a schermo acceso)", "");
-        q("CAPOVOLTO", "Movimento", "🙃", "Metti a faccia in giù (a schermo acceso)", "");
-        q("DRITTO", "Movimento", "🙂", "Rigiri a faccia in su (a schermo acceso)", "");
+        q("BATT_CALDA", "Batteria/Energia", "🌡️", "La batteria si scalda", "", numero("gradi", "Gradi", 40, 25, 60));
+        q("RISPARMIO_ON", "Batteria/Energia", "🍃", "Risparmio energetico acceso", "");
+        q("RISPARMIO_OFF", "Batteria/Energia", "🍃", "Risparmio energetico spento", "");
+        q("OGNI", "Data/Orario", "🔁", "Ogni tot minuti", "", numero("minuti", "Ogni quanti minuti", 60, 15, 1440));
+        q("AEREO_ON", "Connettività", "✈️", "Modalità aereo accesa", "");
+        q("AEREO_OFF", "Connettività", "✈️", "Modalità aereo spenta", "");
+        q("DATI_ON", "Connettività", "📡", "Inizi a usare i dati mobili", "");
+        q("DATI_OFF", "Connettività", "📡", "Smetti di usare i dati mobili", "");
+        q("DND_ON", "Eventi del dispositivo", "⛔", "Non disturbare acceso", "");
+        q("DND_OFF", "Eventi del dispositivo", "⛔", "Non disturbare spento", "");
+        q("MODO_SUONO", "Eventi del dispositivo", "📳", "Cambia suoneria, vibrazione o silenzioso", "", scelta("modo", "Passa a", "silenzioso", "vibrazione", "suona"));
+        q("TEMA_SCURO", "Eventi del dispositivo", "🌓", "Tema scuro acceso", "");
+        q("TEMA_CHIARO", "Eventi del dispositivo", "🌓", "Tema chiaro acceso", "");
+        q("SCUOTI", "Sensori", "🫨", "Scuoti il telefono (a schermo acceso)", "");
+        q("CAPOVOLTO", "Sensori", "🙃", "Metti a faccia in giù (a schermo acceso)", "");
+        q("DRITTO", "Sensori", "🙂", "Rigiri a faccia in su (a schermo acceso)", "");
         Campo quale = di("app", "Quale app", Come.APP_O_TUTTE, "");
-        q("APP_INSTALLATA", "App", "📥", "Installi un'app", "", quale);
-        q("APP_AGGIORNATA", "App", "♻️", "Un'app si aggiorna", "", quale);
-        q("APP_RIMOSSA", "App", "🗑️", "Disinstalli un'app", "");
+        q("APP_INSTALLATA", "Applicazioni", "📥", "Installi un'app", "", quale);
+        q("APP_AGGIORNATA", "Applicazioni", "♻️", "Un'app si aggiorna", "", quale);
+        q("APP_RIMOSSA", "Applicazioni", "🗑️", "Disinstalli un'app", "");
 
-        s("S_ORE", "Tempo", "🕒", "Tra due orari", "", di("da", "Dalle", Come.ORA, "08:00"), di("a", "Alle", Come.ORA, "18:00"));
-        s("S_GIORNI", "Tempo", "📅", "Solo in certi giorni", "", di("giorni", "Giorni", Come.GIORNI, "1111100"));
-        s("S_BATT", "Batteria", "🔋", "Batteria", "", scelta("verso", "Deve essere", "sotto", "sopra"), numero("livello", "Percentuale", 30, 1, 100));
-        s("S_CARICA", "Batteria", "⚡", "Carica", "", scelta("stato", "Il telefono è", "in carica", "non in carica"));
-        s("S_BT", "Collegamenti", "🎧", "Bluetooth", "bt", disp, scelta("stato", "Deve essere", "collegato", "scollegato"));
-        s("S_WIFI", "Collegamenti", "📶", "Wi-Fi", "", scelta("stato", "Deve essere", "collegato", "scollegato"));
-        s("S_SCHERMO", "Telefono", "📱", "Schermo", "", scelta("stato", "Deve essere", "acceso", "spento"));
-        s("S_VOLUME", "Musica", "🔇", "Volume musica", "", scelta("stato", "Deve essere", "a zero", "sopra zero"));
-        s("S_MUSICA", "Musica", "🎵", "Musica", "", scelta("stato", "Deve essere", "in riproduzione", "ferma"));
-        s("S_PAUSATA", "Musica", "⏸️", "Messa in pausa da Scorciatoie", "");
+        s("S_ORE", "Data/Orario", "🕒", "Tra due orari", "", di("da", "Dalle", Come.ORA, "08:00"), di("a", "Alle", Come.ORA, "18:00"));
+        s("S_GIORNI", "Data/Orario", "📅", "Solo in certi giorni", "", di("giorni", "Giorni", Come.GIORNI, "1111100"));
+        s("S_BATT", "Batteria/Energia", "🔋", "Batteria", "", scelta("verso", "Deve essere", "sotto", "sopra"), numero("livello", "Percentuale", 30, 1, 100));
+        s("S_CARICA", "Batteria/Energia", "⚡", "Carica", "", scelta("stato", "Il telefono è", "in carica", "non in carica"));
+        s("S_BT", "Connettività", "🎧", "Bluetooth", "bt", disp, scelta("stato", "Deve essere", "collegato", "scollegato"));
+        s("S_WIFI", "Connettività", "📶", "Wi-Fi", "", scelta("stato", "Deve essere", "collegato", "scollegato"));
+        s("S_SCHERMO", "Schermo", "📱", "Schermo", "", scelta("stato", "Deve essere", "acceso", "spento"));
+        s("S_VOLUME", "Volume", "🔇", "Volume musica", "", scelta("stato", "Deve essere", "a zero", "sopra zero"));
+        s("S_MUSICA", "Media", "🎵", "Musica", "", scelta("stato", "Deve essere", "in riproduzione", "ferma"));
+        s("S_PAUSATA", "Media", "⏸️", "Messa in pausa da Scorciatoie", "");
 
-        s("S_GIORNO_MESE", "Tempo", "🗓️", "Giorni del mese", "", numero("da", "Dal giorno", 1, 1, 31), numero("a", "Al giorno", 31, 1, 31));
-        s("S_MESE", "Tempo", "🗓️", "Mese", "", scelta("mese", "Quale mese", MESI));
-        s("S_TEMP", "Batteria", "🌡️", "Temperatura batteria", "", scelta("verso", "Deve essere", "sotto", "sopra"), numero("gradi", "Gradi", 40, 0, 60));
-        s("S_RISPARMIO", "Batteria", "🍃", "Risparmio energetico", "", scelta("stato", "Deve essere", "acceso", "spento"));
-        s("S_AEREO", "Collegamenti", "✈️", "Modalità aereo", "", scelta("stato", "Deve essere", "accesa", "spenta"));
-        s("S_RETE", "Collegamenti", "📡", "Rete in uso", "", scelta("stato", "Sto usando", "Wi-Fi", "dati mobili", "nessuna"));
-        s("S_FILO", "Collegamenti", "🔌", "Cuffie col filo", "", scelta("stato", "Devono essere", "inserite", "tolte"));
-        s("S_BLOCCO", "Telefono", "🔒", "Blocco schermo", "", scelta("stato", "Il telefono è", "bloccato", "sbloccato"));
-        s("S_DND", "Telefono", "⛔", "Non disturbare", "", scelta("stato", "Deve essere", "acceso", "spento"));
-        s("S_SUONERIA", "Telefono", "📳", "Suoneria", "", scelta("stato", "Deve essere", "silenzioso", "vibrazione", "suona"));
-        s("S_TORCIA", "Telefono", "🔦", "Torcia", "", scelta("stato", "Deve essere", "accesa", "spenta"));
-        s("S_TEMA", "Telefono", "🌓", "Tema", "", scelta("stato", "Deve essere", "scuro", "chiaro"));
-        s("S_VERSO", "Telefono", "🔄", "Come è girato lo schermo", "", scelta("stato", "Deve essere", "verticale", "orizzontale"));
+        s("S_GIORNO_MESE", "Data/Orario", "🗓️", "Giorni del mese", "", numero("da", "Dal giorno", 1, 1, 31), numero("a", "Al giorno", 31, 1, 31));
+        s("S_MESE", "Data/Orario", "🗓️", "Mese", "", scelta("mese", "Quale mese", MESI));
+        s("S_TEMP", "Batteria/Energia", "🌡️", "Temperatura batteria", "", scelta("verso", "Deve essere", "sotto", "sopra"), numero("gradi", "Gradi", 40, 0, 60));
+        s("S_RISPARMIO", "Batteria/Energia", "🍃", "Risparmio energetico", "", scelta("stato", "Deve essere", "acceso", "spento"));
+        s("S_AEREO", "Connettività", "✈️", "Modalità aereo", "", scelta("stato", "Deve essere", "accesa", "spenta"));
+        s("S_RETE", "Connettività", "📡", "Rete in uso", "", scelta("stato", "Sto usando", "Wi-Fi", "dati mobili", "nessuna"));
+        s("S_FILO", "Connettività", "🔌", "Cuffie col filo", "", scelta("stato", "Devono essere", "inserite", "tolte"));
+        s("S_BLOCCO", "Schermo", "🔒", "Blocco schermo", "", scelta("stato", "Il telefono è", "bloccato", "sbloccato"));
+        s("S_DND", "Volume", "⛔", "Non disturbare", "", scelta("stato", "Deve essere", "acceso", "spento"));
+        s("S_SUONERIA", "Volume", "📳", "Suoneria", "", scelta("stato", "Deve essere", "silenzioso", "vibrazione", "suona"));
+        s("S_TORCIA", "Stato del dispositivo", "🔦", "Torcia", "", scelta("stato", "Deve essere", "accesa", "spenta"));
+        s("S_TEMA", "Schermo", "🌓", "Tema", "", scelta("stato", "Deve essere", "scuro", "chiaro"));
+        s("S_VERSO", "Schermo", "🔄", "Come è girato lo schermo", "", scelta("stato", "Deve essere", "verticale", "orizzontale"));
 
         Campo canale = scelta("canale", "Quale volume", "musica", "suoneria", "notifiche", "sveglia", "chiamata");
-        f("VOLUME", "Audio", "🔊", "Imposta il volume", "", canale, numero("percento", "Percentuale", 50, 0, 100));
-        f("VOLUME_PASSO", "Audio", "🎚️", "Volume di un passo", "", canale, scelta("verso", "Verso", "su", "giù"));
-        f("SUONERIA", "Audio", "📳", "Suona, vibra o silenzioso", "dnd", scelta("modo", "Modo", "silenzioso", "vibrazione", "suona"));
-        f("DND", "Audio", "⛔", "Non disturbare", "dnd", scelta("stato", "Stato", "acceso", "spento"));
-        f("MUSICA", "Musica", "🎵", "Comanda la musica", "", scelta("comando", "Cosa fare", "pausa", "riprendi", "play/pausa", "avanti", "indietro", "non riprendere più"));
-        f("APRI_APP", "Apri", "📦", "Apri un'app", "sopra", di("app", "Quale app", Come.APP, ""));
-        f("APRI_SITO", "Apri", "🌐", "Apri un sito", "sopra", testo("url", "Indirizzo (https://…)", "https://"));
-        f("DNS", "Rete", "🛡️", "VPN senza pubblicità", "vpn", scelta("stato", "Cosa fare", "accendi", "spegni", "inverti"), testo("server", "Indirizzo del DNS", "dns.adguard-dns.com"));
-        f("NOTIFICA_MIA", "Avvisi", "🔔", "Mostra una notifica", "", testo("titolo", "Titolo", "Scorciatoie"), testo("testo", "Testo", ""));
-        f("MESSAGGIO", "Avvisi", "💬", "Messaggio veloce a schermo", "", testo("testo", "Testo", ""));
-        f("PARLA", "Avvisi", "🗣️", "Leggi ad alta voce", "", testo("testo", "Testo", ""));
-        f("VIBRA", "Avvisi", "📳", "Vibra", "", numero("ms", "Durata in millesimi", 400, 50, 5000));
-        f("TORCIA", "Telefono", "🔦", "Torcia", "", scelta("stato", "Cosa fare", "inverti", "accendi", "spegni"));
-        f("LUMINOSITA", "Telefono", "☀️", "Luminosità", "scrivi", numero("percento", "Percentuale", 50, 1, 100));
-        f("SPEGNIMENTO", "Telefono", "⏲️", "Spegni schermo dopo", "scrivi", numero("secondi", "Secondi", 60, 15, 1800));
-        f("SALVA_TESTO", "Altro", "📝", "Salva il testo in Download", "", testo("file", "Nome del file", "Testi salvati"));
-        f("APPUNTI", "Testo", "📋", "Copia un testo", "", testo("testo", "Testo (puoi usare {ora} {data} {batteria})", ""));
-        f("CONDIVIDI", "Testo", "📤", "Condividi un testo (scegli tu a chi)", "sopra", testo("testo", "Testo", ""));
-        f("SUONO", "Audio", "🛎️", "Suona", "", scelta("quale", "Quale suono", "notifica", "sveglia", "suoneria"));
-        f("FERMA_SUONO", "Audio", "🔕", "Ferma il suono", "");
-        f("ORA_VOCE", "Avvisi", "🕰️", "Di' che ora è", "");
-        f("SVEGLIA", "Orologio", "⏰", "Metti una sveglia", "sopra", di("ora", "Ora", Come.ORA, "07:00"), testo("nome", "Nome", "Sveglia"));
-        f("TIMER", "Orologio", "⏱️", "Avvia un timer", "sopra", numero("minuti", "Minuti", 10, 1, 1440), testo("nome", "Nome", "Timer"));
-        f("HOME", "Apri", "🏠", "Vai alla schermata principale", "sopra");
-        f("PANNELLO", "Apri", "⚙️", "Apri un pannello del telefono", "sopra", scelta("quale", "Quale", "internet", "Wi-Fi", "Bluetooth", "volume", "NFC", "posizione", "aereo", "batteria", "schermo"));
-        f("CHIAMA", "Apri", "📞", "Prepara una chiamata (premi tu)", "sopra", testo("numero", "Numero", ""));
-        f("SMS_PRONTO", "Apri", "✉️", "Prepara un SMS (invii tu)", "sopra", testo("numero", "Numero", ""), testo("testo", "Testo", ""));
-        f("NAVIGA", "Apri", "🗺️", "Apri le mappe su un posto", "sopra", testo("posto", "Indirizzo o posto", ""));
-        f("ROTAZIONE", "Telefono", "🔄", "Rotazione automatica", "scrivi", scelta("stato", "Cosa fare", "accendi", "spegni", "inverti"));
-        f("CANCELLA_NOTIFICHE", "Avvisi", "🧹", "Togli le notifiche di un'app", "ascolto", di("app", "Quale app", Come.APP, ""));
-        f("AUTOMAZIONE", "Scorciatoie", "🧩", "Accendi o spegni un'automazione", "", di("quale", "Quale automazione", Come.AUTOMAZIONE, ""), scelta("stato", "Cosa fare", "accendi", "spegni", "inverti"));
-        f("ESEGUI_ALTRA", "Scorciatoie", "▶️", "Fai partire un'altra automazione", "", di("quale", "Quale automazione", Come.AUTOMAZIONE, ""));
-        f("ATTENDI", "Altro", "⏳", "Aspetta", "", numero("secondi", "Secondi", 2, 1, 600));
+        f("VOLUME", "Volume", "🔊", "Imposta il volume", "", canale, numero("percento", "Percentuale", 50, 0, 100));
+        f("VOLUME_PASSO", "Volume", "🎚️", "Volume di un passo", "", canale, scelta("verso", "Verso", "su", "giù"));
+        f("SUONERIA", "Volume", "📳", "Suona, vibra o silenzioso", "dnd", scelta("modo", "Modo", "silenzioso", "vibrazione", "suona"));
+        f("DND", "Volume", "⛔", "Non disturbare", "dnd", scelta("stato", "Stato", "acceso", "spento"));
+        f("MUSICA", "Media", "🎵", "Comanda la musica", "", scelta("comando", "Cosa fare", "pausa", "riprendi", "play/pausa", "avanti", "indietro", "non riprendere più"));
+        f("APRI_APP", "Applicazioni", "📦", "Apri un'app", "sopra", di("app", "Quale app", Come.APP, ""));
+        f("APRI_SITO", "Applicazioni", "🌐", "Apri un sito", "sopra", testo("url", "Indirizzo (https://…)", "https://"));
+        f("DNS", "Connettività", "🛡️", "VPN senza pubblicità", "vpn", scelta("stato", "Cosa fare", "accendi", "spegni", "inverti"), testo("server", "Indirizzo del DNS", "dns.adguard-dns.com"));
+        f("NOTIFICA_MIA", "Notifiche", "🔔", "Mostra una notifica", "", testo("titolo", "Titolo", "Scorciatoie"), testo("testo", "Testo", ""));
+        f("MESSAGGIO", "Notifiche", "💬", "Messaggio veloce a schermo", "", testo("testo", "Testo", ""));
+        f("PARLA", "Media", "🗣️", "Leggi ad alta voce", "", testo("testo", "Testo", ""));
+        f("VIBRA", "Notifiche", "📳", "Vibra", "", numero("ms", "Durata in millesimi", 400, 50, 5000));
+        f("TORCIA", "Azioni del dispositivo", "🔦", "Torcia", "", scelta("stato", "Cosa fare", "inverti", "accendi", "spegni"));
+        f("LUMINOSITA", "Schermo", "☀️", "Luminosità", "scrivi", numero("percento", "Percentuale", 50, 1, 100));
+        f("SPEGNIMENTO", "Impostazioni del dispositivo", "⏲️", "Spegni schermo dopo", "scrivi", numero("secondi", "Secondi", 60, 15, 1800));
+        f("SALVA_TESTO", "File", "📝", "Salva il testo in Download", "", testo("file", "Nome del file", "Testi salvati"));
+        f("APPUNTI", "Azioni del dispositivo", "📋", "Copia un testo", "", testo("testo", "Testo (puoi usare {ora} {data} {batteria})", ""));
+        f("CONDIVIDI", "Azioni del dispositivo", "📤", "Condividi un testo (scegli tu a chi)", "sopra", testo("testo", "Testo", ""));
+        f("SUONO", "Media", "🛎️", "Suona", "", scelta("quale", "Quale suono", "notifica", "sveglia", "suoneria"));
+        f("FERMA_SUONO", "Media", "🔕", "Ferma il suono", "");
+        f("ORA_VOCE", "Data/Orario", "🕰️", "Di' che ora è", "");
+        f("SVEGLIA", "Data/Orario", "⏰", "Metti una sveglia", "sopra", di("ora", "Ora", Come.ORA, "07:00"), testo("nome", "Nome", "Sveglia"));
+        f("TIMER", "Data/Orario", "⏱️", "Avvia un timer", "sopra", numero("minuti", "Minuti", 10, 1, 1440), testo("nome", "Nome", "Timer"));
+        f("HOME", "Applicazioni", "🏠", "Vai alla schermata principale", "sopra");
+        f("PANNELLO", "Connettività", "⚙️", "Apri un pannello del telefono", "sopra", scelta("quale", "Quale", "internet", "Wi-Fi", "Bluetooth", "volume", "NFC", "posizione", "aereo", "batteria", "schermo"));
+        f("CHIAMA", "Telefono", "📞", "Prepara una chiamata (premi tu)", "sopra", testo("numero", "Numero", ""));
+        f("SMS_PRONTO", "Messaggistica", "✉️", "Prepara un SMS (invii tu)", "sopra", testo("numero", "Numero", ""), testo("testo", "Testo", ""));
+        f("NAVIGA", "Località", "🗺️", "Apri le mappe su un posto", "sopra", testo("posto", "Indirizzo o posto", ""));
+        f("ROTAZIONE", "Impostazioni del dispositivo", "🔄", "Rotazione automatica", "scrivi", scelta("stato", "Cosa fare", "accendi", "spegni", "inverti"));
+        f("CANCELLA_NOTIFICHE", "Notifiche", "🧹", "Togli le notifiche di un'app", "ascolto", di("app", "Quale app", Come.APP, ""));
+        f("AUTOMAZIONE", "Lista Macro", "🧩", "Accendi o spegni un'automazione", "", di("quale", "Quale automazione", Come.AUTOMAZIONE, ""), scelta("stato", "Cosa fare", "accendi", "spegni", "inverti"));
+        f("ESEGUI_ALTRA", "Lista Macro", "▶️", "Fai partire un'altra automazione", "", di("quale", "Quale automazione", Come.AUTOMAZIONE, ""));
+        f("ATTENDI", "Condizioni/Loop", "⏳", "Aspetta", "", numero("secondi", "Secondi", 2, 1, 600));
+
+        Campo var = di("nome", "Quale variabile", Come.VARIABILE, "");
+        Campo aperta = di("app", "Quale app", Come.APP_O_TUTTE, "");
+        q("APP_APERTA", "Applicazioni", "▶️", "Apri un'app", "accessibilita", aperta);
+        q("APP_CHIUSA", "Applicazioni", "⏹️", "Esci da un'app", "accessibilita", aperta);
+        q("CHIAMATA_ARRIVA", "Chiamata/SMS", "📞", "Il telefono squilla", "");
+        q("CHIAMATA_INIZIO", "Chiamata/SMS", "📞", "Inizia una chiamata", "");
+        q("CHIAMATA_FINE", "Chiamata/SMS", "📞", "Finisce una chiamata", "");
+        q("VICINO", "Sensori", "🖐️", "Copri il sensore in alto", "");
+        q("LONTANO", "Sensori", "✋", "Scopri il sensore in alto", "");
+        q("BUIO", "Sensori", "🌑", "Si fa buio (a schermo acceso)", "", numero("lux", "Sotto quanti lux", 10, 1, 10000));
+        q("CHIARO", "Sensori", "☀️", "Si fa luce (a schermo acceso)", "", numero("lux", "Sopra quanti lux", 200, 1, 10000));
+        q("NOTIFICA_TOLTA", "Eventi del dispositivo", "🔕", "Una notifica sparisce", "ascolto", di("app", "Di quale app", Come.APP_O_TUTTE, ""));
+        q("VAR_CAMBIATA", "Specifiche di Scorciatoie", "🔤", "Cambia una variabile", "", var);
+        q("ICONA", "Input utente", "🔘", "Tocchi un'icona sulla home", "");
+
+        s("S_VAR", "Specifiche di Scorciatoie", "🔤", "Variabile", "", var, scelta("confronto", "Deve essere", "uguale a", "diversa da", "maggiore di", "minore di", "che contiene"), testo("valore", "Valore", ""));
+        s("S_APP", "Stato del dispositivo", "📱", "App davanti", "accessibilita", di("app", "Quale app", Come.APP, ""), scelta("stato", "Deve essere", "aperta", "non aperta"));
+        s("S_CHIAMATA", "Telefono", "📞", "Chiamata", "", scelta("stato", "Deve essere", "in corso", "nessuna"));
+        s("S_VICINO", "Sensori", "🖐️", "Sensore in alto", "", scelta("stato", "Deve essere", "coperto", "libero"));
+        s("S_LUCE", "Sensori", "☀️", "Luce intorno (lux)", "", scelta("verso", "Deve essere", "sotto", "sopra"), numero("lux", "Lux", 50, 1, 10000));
+        s("S_LIVELLO", "Volume", "🔊", "Livello di un volume", "", scelta("canale", "Quale volume", "musica", "suoneria", "notifiche", "sveglia", "chiamata"), scelta("verso", "Deve essere", "sotto", "sopra"), numero("percento", "Percentuale", 50, 0, 100));
+        s("S_NOTIFICA", "Notifiche", "🔔", "C'è una notifica di un'app", "ascolto", di("app", "Quale app", Come.APP, ""), scelta("stato", "Deve", "esserci", "non esserci"));
+
+        f("SE", "Condizioni/Loop", "❓", "Se", "", di("c", "Quale condizione", Come.CONDIZIONE, ""));
+        f("ALTRIMENTI", "Condizioni/Loop", "↪️", "Altrimenti", "");
+        f("FINE_SE", "Condizioni/Loop", "⏹️", "Fine se", "");
+        f("RIPETI", "Condizioni/Loop", "🔁", "Ripeti", "", numero("volte", "Quante volte", 3, 1, Flusso.MAX_RIPETIZIONI));
+        f("FINE_RIPETI", "Condizioni/Loop", "⏹️", "Fine ripeti", "");
+        f("ESCI", "Condizioni/Loop", "🚪", "Fermati qui", "");
+        f("VAR_IMPOSTA", "Variabili", "🔤", "Imposta una variabile", "", var, testo("valore", "Valore (puoi usare {ora} {data} {batteria} {testo} {v:nome})", ""));
+        f("VAR_SOMMA", "Variabili", "➕", "Aggiungi a un numero", "", var, testo("quanto", "Quanto aggiungere (es. 1 o -1)", "1"));
+        f("VAR_INVERTI", "Variabili", "🔀", "Inverti vero / falso", "", var);
+        f("TASTO_SISTEMA", "Azioni del dispositivo", "⌨️", "Premi un tasto di sistema", "accessibilita", scelta("quale", "Quale", "indietro", "home", "app recenti", "tendina notifiche", "impostazioni rapide", "blocca schermo", "schermata (screenshot)", "menù spegnimento"));
+        f("ACCENDI_SCHERMO", "Schermo", "💡", "Accendi lo schermo", "");
+        f("VOLUME_MUTO", "Volume", "🔇", "Muto", "", scelta("canale", "Quale volume", "musica", "notifiche", "suoneria", "sveglia"), scelta("stato", "Cosa fare", "inverti", "attiva", "togli"));
+        f("SCRIVI_FILE", "File", "📄", "Scrivi una riga in un file", "", testo("file", "Nome del file", "Note"), testo("testo", "Testo", "{data} {ora}"));
+        f("WEB", "Interazioni web", "🌐", "Richiesta web (manda dati fuori)", "", testo("url", "Indirizzo (https://…)", "https://"), scelta("metodo", "Come", "leggi", "invia"), testo("corpo", "Testo da inviare", ""), di("nome", "Salva la risposta nella variabile", Come.VARIABILE, ""));
+        f("REGISTRO", "Registro", "📒", "Scrivi nel diario", "", testo("testo", "Testo", ""));
     }
 
     static Tipo tipo(int genere, String id) {
@@ -189,7 +238,12 @@ final class Catalogo {
         StringBuilder d = new StringBuilder();
         for (Campo c : t.campi) {
             String v = b.s(c.chiave);
-            if (c.come == Come.BLUETOOTH) v = v.isEmpty() ? "qualsiasi" : b.s(c.chiave + "_nome");
+            if (c.come == Come.CONDIZIONE) {
+                Blocco x = Regole.condizione(b);
+                v = tipo(SE, x.tipo) == null ? "scegli la condizione" : frase(SE, x);
+            }
+            else if (c.come == Come.VARIABILE) v = v.isEmpty() ? (b.tipo.equals("WEB") ? "" : "scegli la variabile") : v;
+            else if (c.come == Come.BLUETOOTH) v = v.isEmpty() ? "qualsiasi" : b.s(c.chiave + "_nome");
             else if (c.come == Come.AUTOMAZIONE) v = v.isEmpty() ? "scegli quale" : b.s(c.chiave + "_nome");
             else if (c.come == Come.APP) v = v.isEmpty() ? "scegli l'app" : b.s(c.chiave + "_nome");
             else if (c.come == Come.APP_O_TUTTE) v = v.isEmpty() ? "qualsiasi app" : b.s(c.chiave + "_nome");
@@ -200,6 +254,8 @@ final class Catalogo {
             else if (c.chiave.equals("minuti")) v = v + " min";
             else if (c.chiave.equals("ms")) v = v + " ms";
             else if (c.chiave.equals("secondi")) v = v + " s";
+            else if (c.chiave.equals("volte")) v = v + " volte";
+            else if (c.chiave.equals("lux")) v = v + " lux";
             if (!v.isEmpty()) d.append(d.length() > 0 ? ", " : "").append(v);
         }
         return d.length() == 0 ? t.nome : t.nome + ": " + d;

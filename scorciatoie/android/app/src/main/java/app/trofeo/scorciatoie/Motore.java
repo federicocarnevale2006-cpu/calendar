@@ -150,8 +150,71 @@ public final class Motore extends Service implements Regole.Stato {
         @Override public void onAccuracyChanged(Sensor s, int a) { }
     };
 
+    private Boolean vicino;
+    private int lux = -1, modoAudio;
+    private boolean prossimitaAccesa, luceAccesa;
+    private Object ascoltaChiamate;   // AudioManager.OnModeChangedListener, esiste da Android 12
+
+    private static boolean inChiamata(int modo) { return modo == AudioManager.MODE_IN_CALL || modo == AudioManager.MODE_IN_COMMUNICATION; }
+
+    /** Chiamate senza permessi e senza numeri: si guarda solo come il telefono usa l'audio. */
+    private void chiamata(int modo) {
+        int prima = modoAudio;
+        modoAudio = modo;
+        if (modo == AudioManager.MODE_RINGTONE && prima != modo) arriva(new Regole.Evento("CHIAMATA_ARRIVA"));
+        else if (inChiamata(modo) && !inChiamata(prima)) arriva(new Regole.Evento("CHIAMATA_INIZIO"));
+        else if (!inChiamata(modo) && inChiamata(prima)) arriva(new Regole.Evento("CHIAMATA_FINE"));
+    }
+
+    private final SensorEventListener prossimita = new SensorEventListener() {
+        @Override public void onSensorChanged(SensorEvent s) {
+            boolean ora = s.values[0] < Math.min(5f, s.sensor.getMaximumRange());
+            Boolean prima = vicino;
+            vicino = ora;
+            if (prima != null && prima != ora) arriva(new Regole.Evento(ora ? "VICINO" : "LONTANO"));
+        }
+        @Override public void onAccuracyChanged(Sensor s, int a) { }
+    };
+
+    private final SensorEventListener luminosita = new SensorEventListener() {
+        @Override public void onSensorChanged(SensorEvent s) {
+            int ora = Math.round(s.values[0]), prima = lux;
+            lux = ora;
+            if (prima < 0 || prima == ora) return;
+            arriva(new Regole.Evento("BUIO", "prima", String.valueOf(prima), "ora", String.valueOf(ora)));
+            arriva(new Regole.Evento("CHIARO", "prima", String.valueOf(prima), "ora", String.valueOf(ora)));
+        }
+        @Override public void onAccuracyChanged(Sensor s, int a) { }
+    };
+
+    /** Accende un sensore solo se qualche automazione accesa lo usa (e a schermo acceso). */
+    private boolean sensore(SensorEventListener l, boolean acceso, boolean serve, int tipo) {
+        if (serve == acceso) return acceso;
+        SensorManager sm = getSystemService(SensorManager.class);
+        if (!serve) { sm.unregisterListener(l); return false; }
+        Sensor x = sm.getDefaultSensor(tipo);
+        return x != null && sm.registerListener(l, x, SensorManager.SENSOR_DELAY_NORMAL, io);
+    }
+
+    private boolean usa(String... tipi) {
+        for (Automazione a : App.tutte(this)) {
+            if (!a.attiva) continue;
+            for (String t : tipi) {
+                for (Blocco b : a.quando) if (b.tipo.equals(t)) return true;
+                for (Blocco b : a.se) if (b.tipo.equals(t)) return true;
+                for (Blocco b : a.fai) if (b.s("c_tipo").equals(t)) return true;
+            }
+        }
+        return false;
+    }
+
     /** L'accelerometro resta acceso solo se serve e solo a schermo acceso: la batteria ringrazia. */
     private void aggiornaSensori() {
+        boolean acceso = schermo();
+        prossimitaAccesa = sensore(prossimita, prossimitaAccesa, acceso && usa("VICINO", "LONTANO", "S_VICINO"), Sensor.TYPE_PROXIMITY);
+        if (!prossimitaAccesa) vicino = null;
+        luceAccesa = sensore(luminosita, luceAccesa, acceso && usa("BUIO", "CHIARO", "S_LUCE"), Sensor.TYPE_LIGHT);
+        if (!luceAccesa) lux = -1;
         boolean serve = false;
         if (schermo()) for (Automazione a : App.tutte(this)) if (a.attiva) for (Blocco b : a.quando)
             serve |= b.tipo.equals("SCUOTI") || b.tipo.equals("CAPOVOLTO") || b.tipo.equals("DRITTO");
@@ -202,7 +265,17 @@ public final class Motore extends Service implements Regole.Stato {
     }
 
     @Override public String info(String cosa) {
+        if (cosa.startsWith("var:")) return Variabili.leggi(this, cosa.substring(4));
+        if (cosa.startsWith("notifica:")) return Notifiche.ce(cosa.substring(9));
+        if (cosa.startsWith("vol:")) {
+            int k = Esecutore.canale(cosa.substring(4)), max = audio.getStreamMaxVolume(k);
+            return max <= 0 ? "" : String.valueOf(Math.round(audio.getStreamVolume(k) * 100f / max));
+        }
         switch (cosa) {
+            case "app": return Accesso.davanti();
+            case "chiamata": return inChiamata(audio.getMode()) ? "in corso" : "nessuna";
+            case "vicino": return vicino == null ? "" : vicino ? "coperto" : "libero";
+            case "lux": return lux < 0 ? "" : String.valueOf(lux);
             case "giornoMese": return String.valueOf(Calendar.getInstance().get(Calendar.DAY_OF_MONTH));
             case "mese": return Catalogo.MESI[Calendar.getInstance().get(Calendar.MONTH)];
             case "gradi": {
@@ -285,6 +358,12 @@ public final class Motore extends Service implements Regole.Stato {
         registerReceiver(pacchetti, p);
         getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(principale, io);
         getSystemService(CameraManager.class).registerTorchCallback(luce, io);
+        if (Build.VERSION.SDK_INT >= 31) {
+            modoAudio = audio.getMode();
+            AudioManager.OnModeChangedListener l = this::chiamata;
+            audio.addOnModeChangedListener(getMainExecutor(), l);
+            ascoltaChiamate = l;
+        }
         aggiornaSensori();
         io.postDelayed(() -> pronto = true, 3000);
         io.postDelayed(novita, 60_000);
@@ -327,11 +406,13 @@ public final class Motore extends Service implements Regole.Stato {
     private void esegui(Automazione a, Regole.Evento e) {
         App.nota("▶ " + a.nome);
         coda.execute(() -> {
-            for (Blocco b : a.fai) {
-                try { new Esecutore(this).fai(b, e); }
-                catch (InterruptedException x) { return; }
-                catch (Exception x) { App.nota("✖ " + a.nome + ": " + Catalogo.frase(Catalogo.FAI, b) + " (" + x.getMessage() + ")"); }
-            }
+            try {
+                Flusso.esegui(a.fai, se -> Regole.vale(Regole.condizione(se), this), b -> {
+                    try { new Esecutore(this).fai(b, e); }
+                    catch (InterruptedException x) { throw x; }
+                    catch (Exception x) { App.nota("✖ " + a.nome + ": " + Catalogo.frase(Catalogo.FAI, b) + " (" + x.getMessage() + ")"); }
+                });
+            } catch (InterruptedException x) { Thread.currentThread().interrupt(); }
         });
     }
 
@@ -391,6 +472,9 @@ public final class Motore extends Service implements Regole.Stato {
 
     @Override public void onDestroy() {
         io.removeCallbacks(novita);
+        if (Build.VERSION.SDK_INT >= 31 && ascoltaChiamate != null) audio.removeOnModeChangedListener((AudioManager.OnModeChangedListener) ascoltaChiamate);
+        getSystemService(SensorManager.class).unregisterListener(prossimita);
+        getSystemService(SensorManager.class).unregisterListener(luminosita);
         unregisterReceiver(ascolta);
         unregisterReceiver(pacchetti);
         getSystemService(SensorManager.class).unregisterListener(sensore);

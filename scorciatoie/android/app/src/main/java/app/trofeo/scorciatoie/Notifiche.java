@@ -10,6 +10,21 @@ public final class Notifiche extends NotificationListenerService {
     @Override public void onListenerConnected() { viva = this; }
     @Override public void onListenerDisconnected() { viva = null; }
 
+    /** «sì» / «no» se l'app ha una notifica; "" se l'accesso non è attivo. */
+    static String ce(String app) {
+        Notifiche n = viva;
+        if (n == null || app.isEmpty()) return "";
+        for (StatusBarNotification x : n.getActiveNotifications())
+            if (x.getPackageName().equals(app) && !x.isOngoing()) return "sì";
+        return "no";
+    }
+
+    @Override public void onNotificationRemoved(StatusBarNotification n) {
+        if (n.getPackageName().equals(getPackageName()) || n.isOngoing()) return;
+        for (Automazione a : App.tutte(this)) if (a.attiva) for (Blocco b : a.quando)
+            if (b.tipo.equals("NOTIFICA_TOLTA")) { Motore.manda(this, new Regole.Evento("NOTIFICA_TOLTA", "app", n.getPackageName())); return; }
+    }
+
     /** Toglie le notifiche di un'app (non quelle fisse). False se l'accesso non e' attivo. */
     static boolean togli(String app) {
         Notifiche n = viva;

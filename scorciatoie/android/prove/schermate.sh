@@ -25,17 +25,39 @@ PY
 )
   adb shell input tap $xy
 }
+# il testo deve essere sullo schermo, altrimenti la prova fallisce
+vedo() {
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null
+  adb exec-out cat /sdcard/u.xml | grep -qF "$1" || { echo "::error::non vedo «$1»"; foto errore; exit 1; }
+}
+indietro() { adb shell input keyevent BACK; sleep 1; }
+# accessibilità accesa, per provare «apri un'app»
+adb shell settings put secure enabled_accessibility_services $P/$P.Accesso
+adb shell settings put secure accessibility_enabled 1
 adb shell am start -W -n $P/.MainActivity; foto 1-casa
-tocca "Cuffie"; foto 2-scheda
-tocca "Collegato"; foto 3-modifica
-adb shell input swipe 500 1800 500 500 300; sleep 2
-tocca "Imposta il volume: musica, 75%"; foto 4-pannello
-adb shell input keyevent BACK; sleep 1; adb shell input keyevent BACK; sleep 1; adb shell input keyevent BACK; sleep 1
-tocca "Nuova scorciatoia"; foto 5-nuova
-tocca "Da zero"; sleep 2; tocca "＋ Aggiungi"; foto 6-catalogo
-adb shell input keyevent BACK; sleep 1; adb shell input keyevent BACK; sleep 1
-tocca "Idee"; foto 7-idee
-tocca "Casa"; sleep 1; tocca "Impostazioni"; foto 8-impostazioni
+
+# prova vera 1: variabili, ripeti e se/altrimenti, col tasto «Prova adesso»
+tocca "Prova logica"; foto 2-modifica
+adb shell input swipe 500 1900 500 300 300; sleep 1; adb shell input swipe 500 1900 500 300 300; sleep 2
+tocca "Prova adesso"; sleep 3; indietro
+tocca "Diario"; sleep 2; foto 3-diario
+vedo "logica ok 3"
+
+# prova vera 2: aprendo le Impostazioni del telefono l'automazione deve partire
+adb shell am start -W -a android.settings.SETTINGS >/dev/null; sleep 4
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 2
+tocca "Casa"; sleep 1; tocca "Diario"; sleep 2
+vedo "app vista"
+
+tocca "Casa"; sleep 1
+tocca "Cuffie"; sleep 1; tocca "Collegato"; sleep 1
+tocca "Imposta il volume: musica, 75%"; foto 4-menu-riga
+indietro; tocca "Aggiungi a Fai"; foto 5-categorie
+indietro; indietro; indietro
+tocca "Nuova scorciatoia"; sleep 1; tocca "Da zero"; sleep 2; foto 6-nuova
+tocca "Aggiungi a Quando"; foto 7-eventi
+indietro; indietro
+tocca "Impostazioni"; sleep 1; tocca "Variabili"; foto 8-variabili
 if adb logcat -d -b crash | grep -q "$P"; then adb logcat -d -b crash; echo "::error::L'app si è chiusa per un errore"; exit 1; fi
 adb shell pidof $P >/dev/null || { echo "::error::L'app non è più aperta"; exit 1; }
 echo "Schermate fatte"
