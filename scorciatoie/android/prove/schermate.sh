@@ -32,7 +32,7 @@ PY
 # il testo deve essere sullo schermo, altrimenti la prova fallisce
 vedo() {
   adb shell uiautomator dump /sdcard/u.xml >/dev/null
-  adb exec-out cat /sdcard/u.xml | grep -qF "$1" || { echo "::error::non vedo «$1»"; foto errore; exit 1; }
+  adb exec-out cat /sdcard/u.xml | grep -qF "$1" || { echo "::error::non vedo «$1»"; foto errore; adb exec-out cat /sdcard/u.xml | grep -o 'text="[^"]\+"'; exit 1; }
 }
 indietro() { adb shell input keyevent BACK; sleep 1; }
 # accessibilità accesa, per provare «apri un'app»
@@ -197,7 +197,9 @@ adb shell settings put secure show_ime_with_hard_keyboard 1
 adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 6
 adb shell svc wifi disable; sleep 6
 adb shell svc wifi enable; sleep 6
+echo "rotazione prima: $(adb shell settings get system accelerometer_rotation)"
 adb shell settings put system accelerometer_rotation 1; sleep 4
+echo "rotazione dopo: $(adb shell settings get system accelerometer_rotation)"
 tocca "Nuova scorciatoia"; sleep 1; tocca "Da zero"; sleep 2; tocca "Nome"; sleep 6
 indietro; indietro; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3
 tocca "Diario"; sleep 2; foto 20-primo-gruppo
