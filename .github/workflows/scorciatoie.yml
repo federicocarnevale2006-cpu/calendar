@@ -46,8 +46,43 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: scorciatoie-apk, path: Scorciatoie.apk }
 
+  # Telefono finto: l'app si installa, si apre e si fotografa. Nessun segreto qui (APK di prova).
+  schermate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - name: APK di prova
+        working-directory: scorciatoie/android
+        run: |
+          chmod +x ../../android/gradlew
+          ../../android/gradlew assembleDebug --no-daemon --stacktrace
+      - name: Emulatore
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          SDK="$ANDROID_HOME"
+          IMG="system-images;android-34;google_apis;x86_64"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "$IMG" emulator platform-tools >/dev/null
+          echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n prova -k "$IMG" -d pixel_6 --force
+          "$SDK/emulator/emulator" -avd prova -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect >/tmp/emu.log 2>&1 &
+          "$SDK/platform-tools/adb" wait-for-device
+          timeout 420 bash -c 'until [ "$('"$SDK"'/platform-tools/adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 5; done'
+          sleep 30
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+      - name: Schermate
+        working-directory: scorciatoie/android
+        run: ./prove/schermate.sh "$GITHUB_WORKSPACE/schermate"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with: { name: scorciatoie-schermate, path: schermate, if-no-files-found: ignore }
+
   pubblica:
-    needs: apk
+    needs: [apk, schermate]
     if: github.ref == 'refs/heads/main'
     permissions:
       contents: write

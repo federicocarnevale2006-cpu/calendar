@@ -287,8 +287,17 @@ public final class Motore extends Service implements Regole.Stato {
         getSystemService(CameraManager.class).registerTorchCallback(luce, io);
         aggiornaSensori();
         io.postDelayed(() -> pronto = true, 3000);
+        io.postDelayed(novita, 60_000);
         programma(this);
     }
+
+    /** Anche ad app chiusa: ogni 6 ore guarda se è uscita una versione nuova. */
+    private final Runnable novita = new Runnable() {
+        @Override public void run() {
+            Aggiornamento.avvisa(getApplicationContext());
+            io.postDelayed(this, 6 * 3600_000L);
+        }
+    };
 
     @Override public int onStartCommand(Intent i, int flags, int id) {
         if (i != null && EVENTO.equals(i.getAction()) && i.getExtras() != null) {
@@ -381,6 +390,7 @@ public final class Motore extends Service implements Regole.Stato {
     @Override public IBinder onBind(Intent i) { return null; }
 
     @Override public void onDestroy() {
+        io.removeCallbacks(novita);
         unregisterReceiver(ascolta);
         unregisterReceiver(pacchetti);
         getSystemService(SensorManager.class).unregisterListener(sensore);

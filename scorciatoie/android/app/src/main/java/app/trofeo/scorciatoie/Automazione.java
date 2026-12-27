@@ -8,12 +8,15 @@ import java.util.Map;
 /** Quando (uno qualsiasi) -> Solo se (tutte) -> Fai (in ordine). */
 final class Automazione {
     String id = "", nome = "";
+    /** La scheda in cui sta, se scelta a mano (vuoto = la decide Schede). */
+    String gruppo = "";
     boolean attiva = true;
     final List<Blocco> quando = new ArrayList<>(), se = new ArrayList<>(), fai = new ArrayList<>();
 
     Map<String, Object> mappa() {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", id); m.put("nome", nome); m.put("attiva", attiva);
+        if (!gruppo.isEmpty()) m.put("gruppo", gruppo);
         m.put("quando", lista(quando)); m.put("se", lista(se)); m.put("fai", lista(fai));
         return m;
     }
@@ -50,6 +53,8 @@ final class Automazione {
             a.nome = String.valueOf(m.get("nome"));
             if (!a.id.matches("[A-Za-z0-9_-]{1,64}") || a.nome.length() > 100) throw new IllegalArgumentException("automazione non valida");
             a.attiva = Boolean.TRUE.equals(m.get("attiva"));
+            if (m.get("gruppo") != null) a.gruppo = String.valueOf(m.get("gruppo"));
+            if (a.gruppo.length() > 100) throw new IllegalArgumentException("automazione non valida");
             blocchi(m.get("quando"), Catalogo.QUANDO, a.quando);
             blocchi(m.get("se"), Catalogo.SE, a.se);
             blocchi(m.get("fai"), Catalogo.FAI, a.fai);

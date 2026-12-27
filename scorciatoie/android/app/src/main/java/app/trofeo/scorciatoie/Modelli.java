@@ -45,6 +45,7 @@ final class Modelli {
         m.cose.add(a("Silenzioso alle 9", b(k("ORA", "ora", "09:00", "giorni", "1111100")), b(), b(k("SUONERIA", "modo", "silenzioso"))));
         m.cose.add(a("Suoneria alle 13", b(k("ORA", "ora", "13:00", "giorni", "1111100")), b(),
                 b(k("SUONERIA", "modo", "suona"), k("VOLUME", "canale", "suoneria", "percento", "100"))));
+        for (Automazione x : m.cose) x.gruppo = "Silenzioso al lavoro";
         l.add(m);
         m = new Modello("📝", "Salva testo", "Selezioni un testo, tocchi «Scorciatoie» e finisce in un file.");
         m.cose.add(a("Salva il testo", b(k("TESTO")), b(), b(k("SALVA_TESTO", "file", "Testi salvati"), k("MESSAGGIO", "testo", "Testo salvato"))));
@@ -55,6 +56,7 @@ final class Modelli {
         m = new Modello("🌙", "Notte", "Di notte in carica: non disturbare.");
         m.cose.add(a("Notte in carica", b(k("CARICA_ON")), b(k("S_ORE", "da", "22:00", "a", "07:00")), b(k("DND", "stato", "acceso"))));
         m.cose.add(a("Sveglia: suona di nuovo", b(k("CARICA_OFF")), b(k("S_ORE", "da", "05:00", "a", "11:00")), b(k("DND", "stato", "spento"))));
+        for (Automazione x : m.cose) x.gruppo = "Notte";
         l.add(m);
         return l;
     }
