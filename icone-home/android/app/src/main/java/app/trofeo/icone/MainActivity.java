@@ -2,12 +2,12 @@ package app.trofeo.icone;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.role.RoleManager;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
 import android.content.pm.PackageManager;
-import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
@@ -174,10 +174,9 @@ public class MainActivity extends Activity {
         if (!predefinita()) finishAndRemoveTask();
     }
 
+    /** Lo dice Android: cercando tra le altre app non si vedrebbero quelle nascoste. */
     private boolean predefinita() {
-        ResolveInfo r = getPackageManager().resolveActivity(
-                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY);
-        return r != null && r.activityInfo != null && getPackageName().equals(r.activityInfo.packageName);
+        return getSystemService(RoleManager.class).isRoleHeld(RoleManager.ROLE_HOME);
     }
 
     /** Android puo' segnalare tanti cambi di fila: si rilegge l'elenco una volta sola, alla fine. */
