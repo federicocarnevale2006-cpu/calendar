@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- internet: solo aggiornamenti dell'app e domande DNS cifrate quando il tasto DNS e' acceso -->
+    <!-- internet: aggiornamenti, DNS cifrato (VPN) e, solo se li metti in un'automazione, richieste web e AI -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -24,7 +24,11 @@
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
@@ -97,7 +101,7 @@
             <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" />
         </service>
 
-        <!-- solo il nome dell'app davanti e i tasti di sistema: non puo' leggere lo schermo -->
+        <!-- app davanti, tasti di sistema e, solo su richiesta di un'automazione, leggere/toccare lo schermo -->
         <service android:name=".Accesso" android:exported="true" android:label="Scorciatoie"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
@@ -106,6 +110,15 @@
 
         <activity android:name=".Domanda" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:excludeFromRecents="true" android:taskAffinity="" />
+
+        <activity android:name=".Scatto" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:screenOrientation="portrait" android:excludeFromRecents="true" android:taskAffinity="" />
+
+        <receiver android:name=".Riquadro" android:exported="false" android:label="Scorciatoie">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/riquadro" />
+        </receiver>
+        <receiver android:name=".Riquadro$Fissato" android:exported="false" />
 
         <activity android:name=".Scorciatoia" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:excludeFromRecents="true" android:taskAffinity="" />

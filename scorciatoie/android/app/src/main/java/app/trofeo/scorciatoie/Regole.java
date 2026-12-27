@@ -63,6 +63,8 @@ final class Regole {
                 return a.id.equals(e.s("id"));
             case "VAR_CAMBIATA":
                 return !b.s("nome").isEmpty() && b.s("nome").equals(e.s("nome"));
+            case "WIDGET":
+                return a.id.equals(e.s("id"));
             case "ICONA":
                 return a.id.equals(e.s("id"));
             case "APP_APERTA": case "APP_CHIUSA": case "NOTIFICA_TOLTA":

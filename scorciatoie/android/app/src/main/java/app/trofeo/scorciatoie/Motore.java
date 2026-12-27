@@ -211,6 +211,7 @@ public final class Motore extends Service implements Regole.Stato {
 
     /** L'accelerometro resta acceso solo se serve e solo a schermo acceso: la batteria ringrazia. */
     private void aggiornaSensori() {
+        Riquadro.aggiorna(this);
         if (extra != null) extra.aggiorna();
         boolean acceso = schermo();
         prossimitaAccesa = sensore(prossimita, prossimitaAccesa, acceso && usa("VICINO", "LONTANO", "S_VICINO"), Sensor.TYPE_PROXIMITY);

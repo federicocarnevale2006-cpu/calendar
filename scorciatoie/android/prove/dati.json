@@ -2,6 +2,44 @@
 "versione": 1,
 "automazioni": [
 {
+"id": "p5",
+"nome": "Foto e audio",
+"attiva": true,
+"quando": [
+{
+"tipo": "ICONA",
+"p": {}
+},
+{
+"tipo": "WIDGET",
+"p": {}
+}
+],
+"se": [],
+"fai": [
+{
+"tipo": "FOTO",
+"p": {
+"lato": "dietro"
+}
+},
+{
+"tipo": "REGISTRA",
+"p": {
+"secondi": "3"
+}
+},
+{
+"tipo": "AI_CHIEDI",
+"p": {
+"servizio": "Claude",
+"testo": "ciao",
+"nome": "risposta"
+}
+}
+]
+},
+{
 "id": "p4",
 "nome": "Prova domanda",
 "attiva": true,

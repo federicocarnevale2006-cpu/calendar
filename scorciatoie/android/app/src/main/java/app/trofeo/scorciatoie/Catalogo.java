@@ -234,6 +234,11 @@ final class Catalogo {
         f("CHIEDI_SCELTA", "Variabili", "📝", "Fammi scegliere da un elenco", "sopra", testo("testo", "Domanda", "Quale?"), testo("scelte", "Scelte separate da ;", "uno;due"), var);
         f("POSIZIONE_VAR", "Località", "📌", "Salva dove sono in una variabile", "posizione", var);
         f("APRI_FOTOCAMERA", "Camera/Cartella", "📷", "Apri la fotocamera", "sopra");
+        q("WIDGET", "Input utente", "🔳", "Tocchi un widget sulla home", "");
+
+        f("AI_CHIEDI", "Variabili", "✨", "Chiedi all'AI (manda dati fuori)", "", scelta("servizio", "A chi", "Claude", "Gemini"), testo("testo", "Domanda (puoi usare {testo} e {v:nome})", ""), var);
+        f("FOTO", "Camera/Cartella", "📸", "Scatta una foto", "fotocamera", scelta("lato", "Fotocamera", "dietro", "davanti"));
+        f("REGISTRA", "Camera/Cartella", "🎙️", "Registra l'audio", "microfono", numero("secondi", "Per quanti secondi", 30, 1, 600));
     }
 
     static Tipo tipo(int genere, String id) {

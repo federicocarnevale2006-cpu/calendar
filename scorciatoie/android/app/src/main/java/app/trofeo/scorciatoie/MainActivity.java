@@ -321,6 +321,7 @@ public final class MainActivity extends Activity {
                     for (Automazione x : s.casi) if (x.id.equals(a.id)) { altroCaso(s); return; }
             });
             bottone("Metti un'icona sulla home", false, Stile.TESTO, v -> { if (conserva(a)) icona(a); });
+            bottone("Metti un widget sulla home", false, Stile.TESTO, v -> { if (conserva(a)) widget(a); });
             bottone("Elimina", false, Stile.ROSSO, v -> new Foglio(st, "Eliminare «" + a.nome + "»?")
                     .testo("Non si può recuperare.")
                     .pulsante("Elimina", false, Stile.ROSSO, () -> { App.togli(this, a.id); Motore.programma(this); Tasti.aggiorna(this); indietro(); })
@@ -543,6 +544,39 @@ public final class MainActivity extends Activity {
         g.mostra();
     }
 
+    private void widget(Automazione a) {
+        boolean ha = false;
+        for (Blocco b : a.quando) ha |= b.tipo.equals("WIDGET");
+        if (!ha) { a.quando.add(new Blocco("WIDGET")); salva(a); }
+        if (!Riquadro.aggiungi(this, a)) Toast.makeText(this, "La tua schermata home non lo permette", Toast.LENGTH_LONG).show();
+        modifica(a);
+    }
+
+    private void intelligenza() {
+        Foglio f = new Foglio(st, "Intelligenza artificiale")
+                .testo("Serve una tua chiave. Resta cifrata sul telefono. Quando un'automazione chiede all'AI, la domanda va al servizio scelto.");
+        for (String s : new String[]{Ai.CLAUDE, Ai.GEMINI}) {
+            boolean c = Cassaforte.ha(this, s);
+            f.voce("fulmine", s, c ? "Chiave salvata: tocca per cambiarla" : "Nessuna chiave", c, () -> {
+                f.chiudi();
+                android.widget.EditText e = st.campo("Incolla qui la chiave", "",
+                        android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+                Foglio g = new Foglio(st, "Chiave di " + s).testo(s.equals(Ai.GEMINI)
+                        ? "Con la chiave gratuita Google usa quello che mandi per migliorare i suoi prodotti e può farlo leggere a persone. Non mandare cose private."
+                        : "Le chiavi di Claude si pagano a consumo, a parte dall'abbonamento.");
+                g.aggiungi(e).pulsante("Salva", true, 0, () -> {
+                    try { Cassaforte.salva(this, s, e.getText().toString().trim()); }
+                    catch (Exception x) { Toast.makeText(this, "Non sono riuscito a salvarla", Toast.LENGTH_LONG).show(); }
+                });
+                if (c) g.pulsante("Togli la chiave", false, Stile.ROSSO, () -> {
+                    try { Cassaforte.salva(this, s, ""); } catch (Exception ignorato) { }
+                });
+                g.mostra();
+            });
+        }
+        f.mostra();
+    }
+
     private void icona(Automazione a) {
         android.content.pm.ShortcutManager m = getSystemService(android.content.pm.ShortcutManager.class);
         if (!m.isRequestPinShortcutSupported()) { Toast.makeText(this, "La tua schermata home non lo permette", Toast.LENGTH_LONG).show(); return; }
@@ -657,6 +691,8 @@ public final class MainActivity extends Activity {
             case "dnd": return getSystemService(NotificationManager.class).isNotificationPolicyAccessGranted();
             case "scrivi": return Settings.System.canWrite(this);
             case "vpn": return VpnService.prepare(this) == null;
+            case "fotocamera": return checkSelfPermission(Manifest.permission.CAMERA) == 0 && Settings.canDrawOverlays(this);
+            case "microfono": return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == 0 && Settings.canDrawOverlays(this);
             case "posizione": return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == 0
                     && checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == 0;
             case "calendario": return checkSelfPermission(Manifest.permission.READ_CALENDAR) == 0;
@@ -692,6 +728,12 @@ public final class MainActivity extends Activity {
                             .pulsante("Continua", true, 0, () -> requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION}, 1))
                             .pulsante("Non ora", false, Stile.TESTO, null).mostra();
                     break;
+                case "fotocamera": case "microfono": {
+                    String permesso = p.equals("fotocamera") ? Manifest.permission.CAMERA : Manifest.permission.RECORD_AUDIO;
+                    if (checkSelfPermission(permesso) != 0) requestPermissions(new String[]{permesso}, 1);
+                    else startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, mio));   // per il riquadro visibile
+                    break;
+                }
                 case "calendario": requestPermissions(new String[]{Manifest.permission.READ_CALENDAR}, 1); break;
                 case "sms_ricevi": requestPermissions(new String[]{Manifest.permission.RECEIVE_SMS}, 1); break;
                 case "sms_invia": requestPermissions(new String[]{Manifest.permission.SEND_SMS}, 1); break;
@@ -723,6 +765,8 @@ public final class MainActivity extends Activity {
                 case "scrivi": n = new String[]{"Modifica impostazioni", "Per luminosità e spegnimento schermo"}; break;
                 case "accessibilita": n = new String[]{"Accessibilità", "Per app aperte, tasti di sistema e tocchi sullo schermo"}; break;
                 case "posizione": n = new String[]{"Posizione, sempre", "Per i posti e il nome del Wi-Fi. Resta sul telefono"}; break;
+                case "fotocamera": n = new String[]{"Fotocamera e riquadro", "Per le foto. Vedi sempre quando scatta"}; break;
+                case "microfono": n = new String[]{"Microfono e riquadro", "Per registrare. Vedi sempre quando registra"}; break;
                 case "calendario": n = new String[]{"Calendario", "Per reagire ai tuoi impegni"}; break;
                 case "sms_ricevi": n = new String[]{"Ricevere SMS", "Per reagire agli SMS"}; break;
                 case "sms_invia": n = new String[]{"Inviare SMS", "Per mandare gli SMS delle tue automazioni"}; break;
@@ -760,6 +804,7 @@ public final class MainActivity extends Activity {
                 else Toast.makeText(this, s.equals("aggiornata") ? "Hai l'ultima versione" : "Controllo non riuscito", Toast.LENGTH_LONG).show();
             });
         });
+        f.voce("fulmine", "Intelligenza artificiale", null, false, () -> { f.chiudi(); intelligenza(); });
         f.voce("testo", "Variabili", null, false, () -> { f.chiudi(); variabili(); });
         f.voce("testo", "Salva una copia", "Le tue automazioni in un file", false, () -> {
             f.chiudi();
@@ -806,8 +851,8 @@ public final class MainActivity extends Activity {
                 try (InputStream in = getContentResolver().openInputStream(dati.getData())) { b = App.leggi(in, 1_000_000); }
                 List<Automazione> nuove = Automazione.leggiTutte(new String(b, StandardCharsets.UTF_8));
                 new Foglio(st, "Aggiungere " + nuove.size() + " automazioni?")
-                        .testo("Arrivano spente: controllale e accendile." + (nuove.stream().anyMatch(x -> x.fai.stream().anyMatch(y -> y.tipo.equals("WEB") || y.tipo.equals("SMS_INVIA") || y.tipo.startsWith("TOCCA") || y.tipo.equals("SCRIVI_CAMPO")))
-                                ? "\n\nAttenzione: alcune mandano dati, SMS o toccano lo schermo da sole. Controllale bene prima di accenderle." : ""))
+                        .testo("Arrivano spente: controllale e accendile." + (nuove.stream().anyMatch(x -> x.fai.stream().anyMatch(y -> y.tipo.equals("WEB") || y.tipo.equals("SMS_INVIA") || y.tipo.equals("AI_CHIEDI") || y.tipo.equals("FOTO") || y.tipo.equals("REGISTRA") || y.tipo.startsWith("TOCCA") || y.tipo.equals("SCRIVI_CAMPO")))
+                                ? "\n\nAttenzione: alcune mandano dati o SMS, toccano lo schermo, scattano o registrano da sole. Controllale bene prima di accenderle." : ""))
                         .pulsante("Aggiungi", true, 0, () -> {
                             for (Automazione a : nuove) { a.id = ""; a.attiva = false; App.salva(this, a); }
                             casa();

@@ -37,6 +37,17 @@ adb shell settings put secure accessibility_enabled 1
 adb shell appops set $P SYSTEM_ALERT_WINDOW allow
 adb shell am start -W -n $P/.MainActivity; foto 1-casa
 
+# prova vera 5: foto e registrazione con il riquadro visibile; l'AI senza chiave non manda niente
+adb shell pm grant $P android.permission.CAMERA
+adb shell pm grant $P android.permission.RECORD_AUDIO
+tocca "Foto e audio"; sleep 1
+adb shell input swipe 500 1900 500 300 300; sleep 1; adb shell input swipe 500 1900 500 300 300; sleep 2
+tocca "Prova adesso"; sleep 2; foto 10-scatto; sleep 15
+adb shell ls /sdcard/Pictures/Scorciatoie | grep -q jpg || { echo "manca: la foto"; exit 1; }
+adb shell ls /sdcard/Music/Scorciatoie | grep -q m4a || { echo "manca: la registrazione"; exit 1; }
+indietro; sleep 1; tocca "Diario"; sleep 2; vedo "manca la chiave AI"
+tocca "Casa"; sleep 1
+
 # prova vera 3: finestra di domanda, variabile, e tocco di una scritta sullo schermo
 tocca "Prova domanda"; sleep 1
 adb shell input swipe 500 1900 500 300 300; sleep 1; adb shell input swipe 500 1900 500 300 300; sleep 2

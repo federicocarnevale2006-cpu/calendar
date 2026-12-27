@@ -311,6 +311,17 @@ final class Esecutore {
             case "SCORRI": Accesso.scorri(b.s("verso")); break;
             case "SCRIVI_CAMPO": Accesso.scrivi(riempi(b.s("testo"), e)); break;
             case "APRI_FOTOCAMERA": mostra(new Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)); break;
+            case "AI_CHIEDI": {
+                if (b.s("nome").trim().isEmpty()) throw new Exception("scegli la variabile per la risposta");
+                Variabili.scrivi(c, b.s("nome"), Ai.chiedi(c, b.s("servizio"), riempi(b.s("testo"), e)));
+                break;
+            }
+            case "FOTO": case "REGISTRA": {
+                esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
+                String problema = Scatto.fai(c, b.tipo.equals("REGISTRA") ? "audio" : "foto", "davanti".equals(b.s("lato")), b.n("secondi", 30));
+                if (problema != null) throw new Exception(problema);
+                break;
+            }
             case "CHIEDI_CONFERMA": {
                 esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
                 if (Domanda.chiedi(c, riempi(b.s("testo"), e), new String[]{"Sì"}) == null) throw new InterruptedException();
