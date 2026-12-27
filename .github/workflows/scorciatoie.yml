@@ -81,7 +81,7 @@ jobs:
       - name: Schermate
         working-directory: scorciatoie/android
         run: ./prove/schermate.sh "$GITHUB_WORKSPACE/schermate"
-      # Le foto (solo dati inventati) anche come note della prova, per guardarle senza scaricare l'archivio.
+      # Le foto (solo dati inventati) anche nel registro della prova, per guardarle senza scaricare l'archivio.
       - name: Foto in piccolo
         if: always()
         working-directory: schermate
@@ -98,8 +98,8 @@ jobs:
               tutto.paste(im.resize((w, h)), ((i % 4) * (w + 10), (i // 4) * (h + 10)))
           b = io.BytesIO(); tutto.save(b, 'JPEG', quality=72, optimize=True)
           t = base64.b64encode(b.getvalue()).decode()
-          for n in range(0, len(t), 60000):
-              print(f'::notice title=foto{n // 60000}::{t[n:n + 60000]}')
+          for n in range(0, len(t), 4000):
+              print('FOTO:' + t[n:n + 4000])
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
