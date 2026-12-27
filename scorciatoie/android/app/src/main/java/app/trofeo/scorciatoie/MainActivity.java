@@ -648,8 +648,9 @@ public final class MainActivity extends Activity {
 
     /** Chiede i valori del blocco, uno dopo l'altro. */
     private void impostazioni(Catalogo.Tipo t, Blocco b, int n, Runnable fine) {
-        if (n >= t.campi.length) { fine.run(); return; }
+        if (n >= t.campi.length) { fine.run(); if ("TRASCRIVI".equals(b.tipo)) proponiModello(Lingue.di(b.s("modello"))); return; }
         Catalogo.Campo c = t.campi[n];
+        if ("TRASCRIVI".equals(b.tipo) && c.come == Catalogo.Come.FILE && !"il file scelto".equals(b.s("da"))) { impostazioni(t, b, n + 1, fine); return; }
         Fatto avanti = (valore, nome) -> {
             b.p.put(c.chiave, valore);
             if (nome != null) b.p.put(c.chiave + "_nome", nome);
@@ -981,6 +982,24 @@ public final class MainActivity extends Activity {
                         }).pulsante("Annulla", false, Stile.TESTO, null).mostra();
             }
         } catch (Exception e) { Toast.makeText(this, "File non valido", Toast.LENGTH_LONG).show(); }
+    }
+
+    private void proponiModello(Lingue.Modello m) {
+        if (Lingue.presente(this, m)) return;
+        Foglio.scegli(st, "Serve il file della lingua (" + m.mega() + ", una volta sola)",
+                new String[]{"Scarica adesso", "Più tardi"}, "", i -> {
+            if (i != 0) return;
+            Toast.makeText(this, "Scarico " + m.mega() + ": ti avviso quando è pronto", Toast.LENGTH_LONG).show();
+            android.content.Context app = getApplicationContext();
+            new Thread(() -> {
+                String esito;
+                try { Lingue.scarica(app, m); esito = "File della lingua pronto"; }
+                catch (Exception e) { esito = "Scaricamento non riuscito: " + e.getMessage(); }
+                String testo = esito;
+                App.nota(testo);
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> Toast.makeText(app, testo, Toast.LENGTH_LONG).show());
+            }).start();
+        });
     }
 
     private void scorciatoiaAltraApp(Catalogo.Campo c, Fatto f) {

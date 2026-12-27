@@ -9,6 +9,7 @@ android {
         targetSdk 35
         versionCode ((System.getenv("BUILD_NUMBER") ?: "1") as Integer)
         versionName "1.0." + (System.getenv("BUILD_NUMBER") ?: "0")
+        externalNativeBuild { cmake { arguments "-DANDROID_STL=c++_shared" ; targets "trascrivi" } }
     }
     signingConfigs {
         release {
@@ -25,6 +26,9 @@ android {
         debug { ndk { abiFilters "x86_64" } }
     }
     buildFeatures { aidl true }
+    // Whisper (trascrizione) si compila qui dai sorgenti controllati
+    externalNativeBuild { cmake { path "src/main/cpp/CMakeLists.txt"; version "3.22.1" } }
+    packagingOptions { jniLibs { useLegacyPackaging true } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 

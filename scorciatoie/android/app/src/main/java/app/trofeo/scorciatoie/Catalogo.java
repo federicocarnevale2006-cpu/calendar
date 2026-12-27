@@ -419,6 +419,14 @@ final class Catalogo {
         s("S_EVENTO", "Specifiche di Scorciatoie", "🔢", "Partita dal «Quando» numero", "", numero("n", "Numero", 1, 1, 20));
         f("FILE_SPOSTA", "File", "✂️", "Sposta un file in una cartella", "", di("file", "Quale file", Come.FILE, ""), di("cartella", "In quale cartella", Come.CARTELLA, ""));
         f("FILE_NUOVO_METTI", "File", "🗂️", "Metti il file nuovo in una cartella", "", scelta("cosa", "Cosa fare", "copialo", "spostalo"), di("cartella", "In quale cartella", Come.CARTELLA, ""));
+        f("TRASCRIVI", "File", "📝", "Trascrivi un audio (sul telefono)", "",
+                scelta("da", "Quale audio", "il file condiviso o aperto", "l'ultima registrazione", "il file scelto"),
+                di("file", "Il file (solo con «il file scelto»)", Come.FILE, ""),
+                scelta("lingua", "Lingua parlata", "italiano", "inglese", "riconosci da sola"),
+                scelta("uscita", "Il testo", "nella lingua parlata", "tradotto in inglese"),
+                scelta("modello", "Precisione", "veloce (60 MB)", "precisa (190 MB)"),
+                scelta("anche", "Poi", "copialo negli appunti", "salvalo in Download", "tienilo solo nella variabile"),
+                di("nome", "Salva nella variabile", Come.VARIABILE, ""));
         f("SCORCIATOIA_APRI", "Applicazioni", "⤴️", "Avvia una scorciatoia di un'altra app", "sopra", di("scorciatoia", "Quale scorciatoia", Come.SCORCIATOIA, ""));
         f("HOTSPOT_SHIZUKU", "Connettività", "📡", "Hotspot (Shizuku)", "shizuku", scelta("stato", "Cosa fare", "accendi", "spegni"), testo("nome", "Nome della rete", "Telefono"), testo("password", "Password (almeno 8)", ""));
     }

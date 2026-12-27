@@ -694,6 +694,23 @@ final class Esecutore {
                 copiaFile(Uri.parse(e.s("documento")), cartella, e.s("testo"), "spostalo".equals(b.s("cosa")));
                 break;
             }
+            case "TRASCRIVI": {
+                Uri audio;
+                if (b.s("da").startsWith("l'ultima")) audio = ultimaRegistrazione();
+                else if (b.s("da").equals("il file scelto")) audio = scelto(b.s("file"), "il file");
+                else {
+                    if (!FileRicevuto.copiato(c).exists()) throw new Exception("prima condividi un audio con Scorciatoie");
+                    audio = Uri.fromFile(FileRicevuto.copiato(c));
+                }
+                String lingua = "inglese".equals(b.s("lingua")) ? "en" : b.s("lingua").startsWith("riconosci") ? "auto" : "it";
+                String testo = Trascrivi.esegui(c, audio, Lingue.di(b.s("modello")), lingua, "tradotto in inglese".equals(b.s("uscita")));
+                if (testo.isEmpty()) throw new Exception("non ho sentito parole");
+                Variabili.scrivi(c, b.s("nome").trim().isEmpty() ? "trascrizione" : b.s("nome"), testo);   // la variabile tiene l'inizio
+                if (b.s("anche").startsWith("copialo"))
+                    new Handler(Looper.getMainLooper()).post(() -> c.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Trascrizione", testo)));
+                else if (b.s("anche").startsWith("salvalo")) salva("trascrizione.txt", testo);
+                break;
+            }
             case "SCORCIATOIA_APRI": mostra(scorciatoia(b.s("scorciatoia"))); break;
             case "HOTSPOT_SHIZUKU":
                 Shz.esegui(c, Comandi.hotspot("accendi".equals(b.s("stato")), b.s("nome"), b.s("password")), new String[0]);
@@ -745,6 +762,16 @@ final class Esecutore {
                 || i.getComponent() != null && c.getPackageName().equals(i.getComponent().getPackageName()))
             throw new Exception("questa scorciatoia non si può avviare");
         return i;
+    }
+
+    /** L'ultimo audio registrato da un'automazione (Android ci fa vedere solo i nostri, senza permessi). */
+    private Uri ultimaRegistrazione() throws Exception {
+        Uri tutti = android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
+        try (android.database.Cursor q = c.getContentResolver().query(tutti, new String[]{"_id"},
+                "relative_path LIKE ?", new String[]{"Music/Scorciatoie%"}, "date_added DESC, _id DESC")) {
+            if (q != null && q.moveToFirst()) return android.content.ContentUris.withAppendedId(tutti, q.getLong(0));
+        }
+        throw new Exception("non c'è ancora nessuna registrazione");
     }
 
     private static Uri scelto(String u, String cosa) throws Exception {
