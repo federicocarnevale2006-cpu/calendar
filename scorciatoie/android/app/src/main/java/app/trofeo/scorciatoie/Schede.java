@@ -85,7 +85,7 @@ final class Schede {
             s.titolo = cuffie ? "Cuffie" : disp.isEmpty() ? "Bluetooth" : disp;
             if (s.titolo.equals(disp)) s.sotto = "Bluetooth";
         } else switch (s.chiave) {
-            case "volume": s.titolo = "Musica col volume"; break;
+            case "volume": s.titolo = "Musica col volume"; s.icona = "nota"; s.colore = ARANCIO; break;
             case "filo": s.titolo = "Cuffie col filo"; break;
             case "wifi": s.titolo = "Wi-Fi"; break;
             case "carica": s.titolo = "Carica"; break;
