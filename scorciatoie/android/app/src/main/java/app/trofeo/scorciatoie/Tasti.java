@@ -8,6 +8,9 @@ import android.os.Looper;
 import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
 
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArraySet;
+
 /** I tre tasti accanto a quello del Wi-Fi. */
 public abstract class Tasti extends TileService {
     abstract String num();
@@ -16,7 +19,11 @@ public abstract class Tasti extends TileService {
     public static final class Due extends Tasti { String num() { return "2"; } }
     public static final class Tre extends Tasti { String num() { return "3"; } }
 
+    /** I riquadri visibili adesso: Android da solo non li ridisegna mentre il pannello e' aperto. */
+    private static final Set<Tasti> visibili = new CopyOnWriteArraySet<>();
+
     static void aggiorna(Context c) {
+        new Handler(Looper.getMainLooper()).post(() -> { for (Tasti t : visibili) t.disegna(t.acceso()); });
         for (Class<?> k : new Class<?>[]{Uno.class, Due.class, Tre.class}) requestListeningState(c, new ComponentName(c, k));
     }
 
@@ -48,7 +55,9 @@ public abstract class Tasti extends TileService {
         t.updateTile();
     }
 
-    @Override public void onStartListening() { disegna(acceso()); }
+    @Override public void onStartListening() { visibili.add(this); disegna(acceso()); }
+    @Override public void onStopListening() { visibili.remove(this); }
+    @Override public void onDestroy() { visibili.remove(this); super.onDestroy(); }
 
     @Override public void onClick() {
         boolean on = !acceso();
