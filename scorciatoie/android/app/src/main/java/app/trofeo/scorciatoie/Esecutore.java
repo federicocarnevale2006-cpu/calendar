@@ -684,7 +684,20 @@ final class Esecutore {
                 mostra(new Intent(Intent.ACTION_VIEW).setDataAndType(u, c.getContentResolver().getType(u)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
                 break;
             }
-            case "FILE_COPIA": copiaFile(scelto(b.s("file"), "il file"), scelto(b.s("cartella"), "la cartella"), b.s("file_nome")); break;
+            case "FILE_COPIA": copiaFile(scelto(b.s("file"), "il file"), scelto(b.s("cartella"), "la cartella"), b.s("file_nome"), false); break;
+            case "FILE_SPOSTA": copiaFile(scelto(b.s("file"), "il file"), scelto(b.s("cartella"), "la cartella"), b.s("file_nome"), true); break;
+            case "FILE_NUOVO_METTI": {
+                if (!"FILE_NUOVO".equals(e.tipo)) throw new Exception("funziona solo dopo «File nuovo in una cartella»");
+                Uri cartella = scelto(b.s("cartella"), "la cartella");
+                // nella stessa cartella partirebbe di nuovo, all'infinito
+                if (cartella.toString().equals(e.s("cartella"))) throw new Exception("scegli una cartella diversa da quella controllata");
+                copiaFile(Uri.parse(e.s("documento")), cartella, e.s("testo"), "spostalo".equals(b.s("cosa")));
+                break;
+            }
+            case "SCORCIATOIA_APRI": mostra(scorciatoia(b.s("scorciatoia"))); break;
+            case "HOTSPOT_SHIZUKU":
+                Shz.esegui(c, Comandi.hotspot("accendi".equals(b.s("stato")), b.s("nome"), b.s("password")), new String[0]);
+                break;
             case "CALENDARIO_PREPARA": {
                 long inizio = System.currentTimeMillis() + b.n("ore", 1) * 3600_000L;
                 mostra(new Intent(Intent.ACTION_INSERT, android.provider.CalendarContract.Events.CONTENT_URI)
@@ -720,6 +733,20 @@ final class Esecutore {
         }
     }
 
+    /** La scorciatoia scelta. Niente chiamate dirette, niente Scorciatoie stessa, nessun accesso ai nostri file. */
+    private Intent scorciatoia(String salvata) throws Exception {
+        if (salvata.isEmpty()) throw new Exception("scegli la scorciatoia");
+        Intent i = Intent.parseUri(salvata, Intent.URI_INTENT_SCHEME);
+        i.setSelector(null);
+        i.setFlags((i.getFlags() & ~(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)) | Intent.FLAG_ACTIVITY_NEW_TASK);
+        String azione = String.valueOf(i.getAction());
+        if (azione.contains("CALL") || c.getPackageName().equals(i.getPackage())
+                || i.getComponent() != null && c.getPackageName().equals(i.getComponent().getPackageName()))
+            throw new Exception("questa scorciatoia non si può avviare");
+        return i;
+    }
+
     private static Uri scelto(String u, String cosa) throws Exception {
         if (!u.startsWith("content://")) throw new Exception("scegli " + cosa);
         return Uri.parse(u);
@@ -736,7 +763,7 @@ final class Esecutore {
     }
 
     /** Copia senza mai sovrascrivere: se il nome c'è già, Android ne dà uno nuovo. */
-    private void copiaFile(Uri file, Uri cartella, String nome) throws Exception {
+    private void copiaFile(Uri file, Uri cartella, String nome, boolean sposta) throws Exception {
         ContentResolver r = c.getContentResolver();
         try (java.io.InputStream in = r.openInputStream(file)) {
             Uri dentro = android.provider.DocumentsContract.buildDocumentUriUsingTree(cartella, android.provider.DocumentsContract.getTreeDocumentId(cartella));
@@ -744,10 +771,24 @@ final class Esecutore {
             Uri nuovo = android.provider.DocumentsContract.createDocument(r, dentro, tipo == null ? "application/octet-stream" : tipo,
                     nome.isEmpty() ? "copia" : nome);
             if (nuovo == null) throw new Exception("in quella cartella non riesco a scrivere");
+            java.security.MessageDigest letto = java.security.MessageDigest.getInstance("SHA-256");
             try (OutputStream out = r.openOutputStream(nuovo, "w")) {
                 byte[] buf = new byte[65536];
-                for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+                for (int n; (n = in.read(buf)) > 0; ) { out.write(buf, 0, n); letto.update(buf, 0, n); }
             }
+            if (!sposta) return;
+            // l'originale si toglie solo dopo aver riletto la copia e visto che è identica
+            java.security.MessageDigest copia = java.security.MessageDigest.getInstance("SHA-256");
+            try (java.io.InputStream c2 = r.openInputStream(nuovo)) {
+                byte[] buf = new byte[65536];
+                for (int n; (n = c2.read(buf)) > 0; ) copia.update(buf, 0, n);
+            }
+            if (!java.security.MessageDigest.isEqual(letto.digest(), copia.digest()))
+                throw new Exception("la copia non è identica: l'originale resta dov'è");
+            boolean tolto;
+            try { tolto = android.provider.DocumentsContract.deleteDocument(r, file); }
+            catch (Exception x) { tolto = false; }
+            if (!tolto) throw new Exception("copiato, ma l'originale non si lascia togliere");
         } catch (SecurityException | java.io.FileNotFoundException x) { throw new Exception("file o cartella non più disponibili: sceglili di nuovo"); }
     }
 

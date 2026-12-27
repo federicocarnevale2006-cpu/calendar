@@ -24,6 +24,14 @@ final class Comandi {
         }
     }
 
+    /** Accende o spegne l'hotspot. Nome e password stanno tra apici e non possono contenerne. */
+    static String hotspot(boolean acceso, String nome, String password) throws Exception {
+        if (!acceso) return "cmd wifi stop-softap";
+        if (!nome.matches("[^'\\p{Cntrl}]{1,32}")) throw new Exception("nome dell'hotspot: da 1 a 32 caratteri, senza apostrofi");
+        if (!password.matches("[\\x20-\\x26\\x28-\\x7e]{8,63}")) throw new Exception("password: da 8 a 63 caratteri, senza apostrofi");
+        return "cmd wifi start-softap '" + nome + "' wpa2 '" + password + "'";
+    }
+
     /**
      * I testi che arrivano da fuori (SMS, notifiche, rete) NON finiscono mai dentro il comando: il comando li legge
      * come variabili ($TESTO, $V_nome), così non possono trasformarsi in altri comandi.

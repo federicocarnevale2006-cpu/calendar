@@ -145,6 +145,58 @@
    "quando": [],
    "se": [],
    "fai": []
+  },
+  {
+   "id": "r10",
+   "nome": "R10",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "WIFIRADIO_ON",
+     "p": {}
+    },
+    {
+     "tipo": "WIFIRADIO_OFF",
+     "p": {}
+    }
+   ],
+   "se": [
+    {
+     "tipo": "S_EVENTO",
+     "p": {
+      "n": "2"
+     }
+    }
+   ],
+   "fai": [
+    {
+     "tipo": "REGISTRO",
+     "p": {
+      "testo": "g-secondo"
+     }
+    }
+   ]
+  },
+  {
+   "id": "r11",
+   "nome": "R11",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "ROTAZIONE_OFF",
+     "p": {}
+    }
+   ],
+   "se": [],
+   "fai": [
+    {
+     "tipo": "SCORCIATOIA_APRI",
+     "p": {
+      "scorciatoia": "intent:#Intent;action=android.settings.DATE_SETTINGS;end",
+      "scorciatoia_nome": "Data"
+     }
+    }
+   ]
   }
  ]
 }

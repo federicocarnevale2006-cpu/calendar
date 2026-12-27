@@ -12,7 +12,7 @@ final class Catalogo {
     static final int QUANDO = 0, SE = 1, FAI = 2;
 
     /** Come si sceglie un valore. */
-    enum Come { SCELTA, NUMERO, TESTO, ORA, GIORNI, BLUETOOTH, APP, APP_O_TUTTE, AUTOMAZIONE, VARIABILE, CONDIZIONE, ZONA, IMMAGINE, TAG, CODICE, FILE, CARTELLA }
+    enum Come { SCELTA, NUMERO, TESTO, ORA, GIORNI, BLUETOOTH, APP, APP_O_TUTTE, AUTOMAZIONE, VARIABILE, CONDIZIONE, ZONA, IMMAGINE, TAG, CODICE, FILE, CARTELLA, SCORCIATOIA }
 
     static final class Campo {
         final String chiave, nome, iniziale; final Come come; final String[] scelte; final int min, max;
@@ -415,6 +415,12 @@ final class Catalogo {
         f("SCHERMO_LEGGI", "Schermo", "👀", "Leggi il testo sullo schermo", "accessibilita", di("nome", "Salva nella variabile", Come.VARIABILE, ""));
         f("APP_ELENCO", "Applicazioni", "📱", "Elenco delle app installate", "", di("nome", "Salva nella variabile", Come.VARIABILE, ""));
         f("NOTIFICHE_ELENCO", "Notifiche", "🗒️", "Elenco delle notifiche", "ascolto", di("nome", "Salva nella variabile", Come.VARIABILE, ""));
+        q("FILE_NUOVO", "Eventi del dispositivo", "📥", "File nuovo o cambiato in una cartella", "", di("cartella", "Quale cartella", Come.CARTELLA, ""), testo("contiene", "Nel nome (vuoto = tutti)", ""));
+        s("S_EVENTO", "Specifiche di Scorciatoie", "🔢", "Partita dal «Quando» numero", "", numero("n", "Numero", 1, 1, 20));
+        f("FILE_SPOSTA", "File", "✂️", "Sposta un file in una cartella", "", di("file", "Quale file", Come.FILE, ""), di("cartella", "In quale cartella", Come.CARTELLA, ""));
+        f("FILE_NUOVO_METTI", "File", "🗂️", "Metti il file nuovo in una cartella", "", scelta("cosa", "Cosa fare", "copialo", "spostalo"), di("cartella", "In quale cartella", Come.CARTELLA, ""));
+        f("SCORCIATOIA_APRI", "Applicazioni", "⤴️", "Avvia una scorciatoia di un'altra app", "sopra", di("scorciatoia", "Quale scorciatoia", Come.SCORCIATOIA, ""));
+        f("HOTSPOT_SHIZUKU", "Connettività", "📡", "Hotspot (Shizuku)", "shizuku", scelta("stato", "Cosa fare", "accendi", "spegni"), testo("nome", "Nome della rete", "Telefono"), testo("password", "Password (almeno 8)", ""));
     }
 
     static Tipo tipo(int genere, String id) {
@@ -460,6 +466,8 @@ final class Catalogo {
             else if (c.come == Come.CODICE) v = "codice " + (v.length() < 4 ? "?" : v.substring(0, 4) + "…");
             else if (c.come == Come.TAG) v = v.isEmpty() ? "prepara il tag" : "tag preparato";
             else if (c.come == Come.IMMAGINE) v = v.isEmpty() ? "scegli l'immagine" : "immagine scelta";
+            else if (c.come == Come.SCORCIATOIA) v = v.isEmpty() ? "scegli la scorciatoia" : b.s(c.chiave + "_nome");
+            else if (c.chiave.equals("password")) v = v.isEmpty() ? "" : "password nascosta";
             else if (c.come == Come.FILE) v = v.isEmpty() ? "scegli il file" : b.s(c.chiave + "_nome");
             else if (c.come == Come.CARTELLA) v = v.isEmpty() ? "scegli la cartella" : "in " + b.s(c.chiave + "_nome");
             else if (c.chiave.equals("raggio")) v = v + " m";

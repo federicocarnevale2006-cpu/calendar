@@ -198,12 +198,51 @@ adb shell svc wifi disable; sleep 6
 adb shell svc wifi enable; sleep 6
 # spenta e riaccesa qui: il telefono finto la rimette da solo
 adb shell settings put system accelerometer_rotation 0; sleep 4
+# la scorciatoia di un'altra app (qui le impostazioni della data) deve essersi aperta
+adb shell dumpsys activity activities | grep -m3 -i resumedactivity | grep -q com.android.settings || { echo "::error::la scorciatoia non si è aperta"; exit 1; }
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3
 adb shell settings put system accelerometer_rotation 1; sleep 4
 tocca "Nuova scorciatoia"; sleep 1; tocca "Da zero"; sleep 2; tocca "Nome"; sleep 6
 indietro; indietro; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3
 tocca "Diario"; sleep 2; foto 20-primo-gruppo
-for v in "g-wifioff Nessun impegno" g-spenta g-wifion g-rotazione g-tastiera; do vedo "$v"; done
+for v in "g-wifioff Nessun impegno" g-spenta g-wifion g-rotazione g-tastiera g-secondo; do vedo "$v"; done
 adb shell settings put secure enabled_accessibility_services none; sleep 2
+
+# file nuovo in una cartella. Il selettore cambia da un telefono all'altro: se non lo trovo avviso soltanto
+cat > /tmp/cartella.json <<'J'
+{"automazioni":[{"id":"c1","nome":"Prova cartella","attiva":true,"quando":[{"tipo":"FILE_NUOVO","p":{"cartella":"","contiene":""}}],"se":[],"fai":[{"tipo":"REGISTRO","p":{"testo":"g-file {testo}"}}]}]}
+J
+adb shell am force-stop $P
+adb shell "run-as $P sh -c 'cat > files/automazioni.json'" < /tmp/cartella.json
+adb shell mkdir -p /sdcard/Documents/prova
+adb shell settings put secure enabled_accessibility_services $P/$P.Accesso
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 5
+tocca_con() {
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb exec-out cat /sdcard/u.xml > /tmp/u.xml
+  xy=$(python3 - "$1" <<'PY'
+import re, sys, xml.etree.ElementTree as E
+for n in E.parse('/tmp/u.xml').iter('node'):
+    if sys.argv[1].lower() in ((n.get('text') or '') + ' ' + (n.get('content-desc') or '')).lower():
+        a = list(map(int, re.findall(r'\d+', n.get('bounds'))))
+        print((a[0] + a[2]) // 2, (a[1] + a[3]) // 2); break
+else: sys.exit('non trovo ' + sys.argv[1])
+PY
+) || { adb exec-out cat /sdcard/u.xml | grep -o 'text="[^"]\+"\|content-desc="[^"]\+"' | tr '\n' ' '; echo; return 1; }
+  adb shell input tap $xy; sleep 2
+}
+if tocca_con "Prova cartella" && tocca_con "File nuovo" && tocca_con "Modifica" && { foto 21-selettore; tocca_con "Documents" || { tocca_con "Show roots" && tocca_con "Android SDK" && tocca_con "Documents"; }; } \
+   && { tocca_con "prova" || true; } && tocca_con "Use this folder" && tocca_con "Allow"; then
+  sleep 2; foto 22-cartella
+  tocca_con "Salva" || true
+  sleep 45; adb shell "echo ciao > /sdcard/Documents/prova/nuovo.txt"; sleep 100
+  adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3
+  tocca "Diario"; sleep 2; foto 23-file
+  vedo "g-file nuovo.txt"
+else
+  echo "::warning::selettore delle cartelle diverso: «file nuovo» non provato"
+fi
+adb shell settings put secure enabled_accessibility_services none
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3
 
 # popup dell'aggiornamento: app vecchia, senza rete all'apertura, e poi la rete torna mentre si è in un'altra schermata
 adb shell am force-stop $P
