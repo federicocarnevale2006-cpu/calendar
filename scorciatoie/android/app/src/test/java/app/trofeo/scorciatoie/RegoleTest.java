@@ -8,7 +8,8 @@ import org.junit.Test;
 
 public class RegoleTest {
     static class S implements Regole.Stato {
-        int batt = 50, vol = 5, min = 600, g = 0; boolean carica, wifi, schermo = true, musica, pausata; String bt = "";
+        int batt = 50, vol = 5, min = 600, g = 0; boolean carica, wifi, schermo = true, musica, pausata; String bt = ""; final java.util.Map<String, String> altro = new java.util.HashMap<>();
+        public String info(String c) { String v = altro.get(c); return v == null ? "" : v; }
         public int batteria() { return batt; } public boolean inCarica() { return carica; }
         public boolean bluetooth(String i) { return !bt.isEmpty() && (i.isEmpty() || i.equals(bt)); }
         public boolean wifi() { return wifi; } public boolean schermo() { return schermo; }
@@ -79,6 +80,54 @@ public class RegoleTest {
         assertEquals(1, Regole.daEseguire(Arrays.asList(a), new Regole.Evento("VOL_ZERO"), s).size());
         a.attiva = false;
         assertTrue(Regole.daEseguire(Arrays.asList(a), new Regole.Evento("VOL_ZERO"), s).isEmpty());
+    }
+
+    @Test public void nuoveCondizioni() {
+        S s = new S();
+        for (Catalogo.Tipo t : Catalogo.TUTTI) if (t.genere == Catalogo.SE) Regole.vale(t.nuovo(), s);   // nessuna si rompe senza dati
+        Blocco b = new Blocco("S_RISPARMIO", "stato", "spento");
+        assertFalse(Regole.vale(b, s));   // non si sa = non fare niente
+        s.altro.put("risparmio", "spento"); assertTrue(Regole.vale(b, s));
+        s.altro.put("gradi", "41");
+        assertTrue(Regole.vale(new Blocco("S_TEMP", "verso", "sopra", "gradi", "40"), s));
+        assertFalse(Regole.vale(new Blocco("S_TEMP", "verso", "sotto", "gradi", "40"), s));
+        s.altro.put("giornoMese", "2");
+        assertTrue(Regole.vale(new Blocco("S_GIORNO_MESE", "da", "28", "a", "3"), s));
+        assertFalse(Regole.vale(new Blocco("S_GIORNO_MESE", "da", "3", "a", "28"), s));
+    }
+
+    @Test public void ogniCoppiaDiBlocchiHaUnaFrase() {
+        java.util.Set<String> visti = new java.util.HashSet<>();
+        for (Catalogo.Tipo t : Catalogo.TUTTI) {
+            assertTrue("doppio " + t.id, visti.add(t.genere + t.id));
+            assertFalse(Catalogo.frase(t.genere, t.nuovo()).isEmpty());
+        }
+        assertFalse(Catalogo.cerca(Catalogo.QUANDO, "SCUOTI").isEmpty());
+        assertTrue(Catalogo.cerca(Catalogo.FAI, "zzzz").isEmpty());
+    }
+
+    @Test public void testiConSegnaposto() {
+        assertEquals("Sono le 10:00, 40%", Regole.riempi("Sono le {ora}, {batteria}", "10:00", "1 maggio", 40, ""));
+        assertEquals("{ora} $1 \\", Regole.riempi("{testo}", "10:00", "x", 1, "{ora} $1 \\"));
+        assertEquals("{boh}", Regole.riempi("{boh}", "", "", 1, ""));
+    }
+
+    @Test public void ogniTotMinuti() {
+        assertEquals(3_600_000L, Regole.prossimoOgni(1, 60));
+        assertEquals(7_200_000L, Regole.prossimoOgni(3_600_000L, 60));
+        assertEquals(900_000L, Regole.prossimoOgni(0, 1));   // mai piu' spesso di 15 minuti
+    }
+
+    @Test public void scossaECapovolto() {
+        Regole.Movimento m = new Regole.Movimento();
+        assertNull(m.leggi(0, 0, 9.8f, 0));
+        assertNull(m.leggi(30, 0, 0, 100));
+        assertNull(m.leggi(-30, 0, 0, 300));
+        assertEquals("SCUOTI", m.leggi(30, 0, 0, 500));
+        assertNull(m.leggi(0, 0, -9.8f, 3000));
+        assertEquals("CAPOVOLTO", m.leggi(0, 0, -9.8f, 3900));
+        assertNull(m.leggi(0, 0, -9.8f, 5000));
+        assertEquals("DRITTO", m.leggi(0, 0, 9.8f, 6000));
     }
 
     @Test public void freno() {

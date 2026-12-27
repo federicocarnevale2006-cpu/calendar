@@ -12,7 +12,7 @@ final class Catalogo {
     static final int QUANDO = 0, SE = 1, FAI = 2;
 
     /** Come si sceglie un valore. */
-    enum Come { SCELTA, NUMERO, TESTO, ORA, GIORNI, BLUETOOTH, APP, APP_O_TUTTE }
+    enum Come { SCELTA, NUMERO, TESTO, ORA, GIORNI, BLUETOOTH, APP, APP_O_TUTTE, AUTOMAZIONE }
 
     static final class Campo {
         final String chiave, nome, iniziale; final Come come; final String[] scelte; final int min, max;
@@ -39,6 +39,8 @@ final class Catalogo {
     private static Campo numero(String k, String n, int iniziale, int min, int max) { return new Campo(k, n, Come.NUMERO, String.valueOf(iniziale), min, max); }
     private static Campo testo(String k, String n, String iniziale) { return new Campo(k, n, Come.TESTO, iniziale, 0, 0); }
     private static Campo di(String k, String n, Come c, String iniziale) { return new Campo(k, n, c, iniziale, 0, 0); }
+
+    static final String[] MESI = {"gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"};
 
     static final List<Tipo> TUTTI = new ArrayList<>();
     private static void q(String id, String g, String i, String n, String perm, Campo... c) { TUTTI.add(new Tipo(QUANDO, id, g, i, n, perm, c)); }
@@ -74,6 +76,27 @@ final class Catalogo {
         q("TASTO_OFF", "Tasti", "⬜", "Tasto rapido spento", "", num);
         q("TESTO", "Tasti", "✂️", "Condividi o seleziona un testo", "");
 
+        q("BATT_CALDA", "Batteria", "🌡️", "La batteria si scalda", "", numero("gradi", "Gradi", 40, 25, 60));
+        q("RISPARMIO_ON", "Batteria", "🍃", "Risparmio energetico acceso", "");
+        q("RISPARMIO_OFF", "Batteria", "🍃", "Risparmio energetico spento", "");
+        q("OGNI", "Tempo", "🔁", "Ogni tot minuti", "", numero("minuti", "Ogni quanti minuti", 60, 15, 1440));
+        q("AEREO_ON", "Collegamenti", "✈️", "Modalità aereo accesa", "");
+        q("AEREO_OFF", "Collegamenti", "✈️", "Modalità aereo spenta", "");
+        q("DATI_ON", "Collegamenti", "📡", "Inizi a usare i dati mobili", "");
+        q("DATI_OFF", "Collegamenti", "📡", "Smetti di usare i dati mobili", "");
+        q("DND_ON", "Telefono", "⛔", "Non disturbare acceso", "");
+        q("DND_OFF", "Telefono", "⛔", "Non disturbare spento", "");
+        q("MODO_SUONO", "Telefono", "📳", "Cambia suoneria, vibrazione o silenzioso", "", scelta("modo", "Passa a", "silenzioso", "vibrazione", "suona"));
+        q("TEMA_SCURO", "Telefono", "🌓", "Tema scuro acceso", "");
+        q("TEMA_CHIARO", "Telefono", "🌓", "Tema chiaro acceso", "");
+        q("SCUOTI", "Movimento", "🫨", "Scuoti il telefono (a schermo acceso)", "");
+        q("CAPOVOLTO", "Movimento", "🙃", "Metti a faccia in giù (a schermo acceso)", "");
+        q("DRITTO", "Movimento", "🙂", "Rigiri a faccia in su (a schermo acceso)", "");
+        Campo quale = di("app", "Quale app", Come.APP_O_TUTTE, "");
+        q("APP_INSTALLATA", "App", "📥", "Installi un'app", "", quale);
+        q("APP_AGGIORNATA", "App", "♻️", "Un'app si aggiorna", "", quale);
+        q("APP_RIMOSSA", "App", "🗑️", "Disinstalli un'app", "");
+
         s("S_ORE", "Tempo", "🕒", "Tra due orari", "", di("da", "Dalle", Come.ORA, "08:00"), di("a", "Alle", Come.ORA, "18:00"));
         s("S_GIORNI", "Tempo", "📅", "Solo in certi giorni", "", di("giorni", "Giorni", Come.GIORNI, "1111100"));
         s("S_BATT", "Batteria", "🔋", "Batteria", "", scelta("verso", "Deve essere", "sotto", "sopra"), numero("livello", "Percentuale", 30, 1, 100));
@@ -84,6 +107,20 @@ final class Catalogo {
         s("S_VOLUME", "Musica", "🔇", "Volume musica", "", scelta("stato", "Deve essere", "a zero", "sopra zero"));
         s("S_MUSICA", "Musica", "🎵", "Musica", "", scelta("stato", "Deve essere", "in riproduzione", "ferma"));
         s("S_PAUSATA", "Musica", "⏸️", "Messa in pausa da Scorciatoie", "");
+
+        s("S_GIORNO_MESE", "Tempo", "🗓️", "Giorni del mese", "", numero("da", "Dal giorno", 1, 1, 31), numero("a", "Al giorno", 31, 1, 31));
+        s("S_MESE", "Tempo", "🗓️", "Mese", "", scelta("mese", "Quale mese", MESI));
+        s("S_TEMP", "Batteria", "🌡️", "Temperatura batteria", "", scelta("verso", "Deve essere", "sotto", "sopra"), numero("gradi", "Gradi", 40, 0, 60));
+        s("S_RISPARMIO", "Batteria", "🍃", "Risparmio energetico", "", scelta("stato", "Deve essere", "acceso", "spento"));
+        s("S_AEREO", "Collegamenti", "✈️", "Modalità aereo", "", scelta("stato", "Deve essere", "accesa", "spenta"));
+        s("S_RETE", "Collegamenti", "📡", "Rete in uso", "", scelta("stato", "Sto usando", "Wi-Fi", "dati mobili", "nessuna"));
+        s("S_FILO", "Collegamenti", "🔌", "Cuffie col filo", "", scelta("stato", "Devono essere", "inserite", "tolte"));
+        s("S_BLOCCO", "Telefono", "🔒", "Blocco schermo", "", scelta("stato", "Il telefono è", "bloccato", "sbloccato"));
+        s("S_DND", "Telefono", "⛔", "Non disturbare", "", scelta("stato", "Deve essere", "acceso", "spento"));
+        s("S_SUONERIA", "Telefono", "📳", "Suoneria", "", scelta("stato", "Deve essere", "silenzioso", "vibrazione", "suona"));
+        s("S_TORCIA", "Telefono", "🔦", "Torcia", "", scelta("stato", "Deve essere", "accesa", "spenta"));
+        s("S_TEMA", "Telefono", "🌓", "Tema", "", scelta("stato", "Deve essere", "scuro", "chiaro"));
+        s("S_VERSO", "Telefono", "🔄", "Come è girato lo schermo", "", scelta("stato", "Deve essere", "verticale", "orizzontale"));
 
         Campo canale = scelta("canale", "Quale volume", "musica", "suoneria", "notifiche", "sveglia", "chiamata");
         f("VOLUME", "Audio", "🔊", "Imposta il volume", "", canale, numero("percento", "Percentuale", 50, 0, 100));
@@ -102,12 +139,36 @@ final class Catalogo {
         f("LUMINOSITA", "Telefono", "☀️", "Luminosità", "scrivi", numero("percento", "Percentuale", 50, 1, 100));
         f("SPEGNIMENTO", "Telefono", "⏲️", "Spegni schermo dopo", "scrivi", numero("secondi", "Secondi", 60, 15, 1800));
         f("SALVA_TESTO", "Altro", "📝", "Salva il testo in Download", "", testo("file", "Nome del file", "Testi salvati"));
+        f("APPUNTI", "Testo", "📋", "Copia un testo", "", testo("testo", "Testo (puoi usare {ora} {data} {batteria})", ""));
+        f("CONDIVIDI", "Testo", "📤", "Condividi un testo (scegli tu a chi)", "sopra", testo("testo", "Testo", ""));
+        f("SUONO", "Audio", "🛎️", "Suona", "", scelta("quale", "Quale suono", "notifica", "sveglia", "suoneria"));
+        f("FERMA_SUONO", "Audio", "🔕", "Ferma il suono", "");
+        f("ORA_VOCE", "Avvisi", "🕰️", "Di' che ora è", "");
+        f("SVEGLIA", "Orologio", "⏰", "Metti una sveglia", "sopra", di("ora", "Ora", Come.ORA, "07:00"), testo("nome", "Nome", "Sveglia"));
+        f("TIMER", "Orologio", "⏱️", "Avvia un timer", "sopra", numero("minuti", "Minuti", 10, 1, 1440), testo("nome", "Nome", "Timer"));
+        f("HOME", "Apri", "🏠", "Vai alla schermata principale", "sopra");
+        f("PANNELLO", "Apri", "⚙️", "Apri un pannello del telefono", "sopra", scelta("quale", "Quale", "internet", "Wi-Fi", "Bluetooth", "volume", "NFC", "posizione", "aereo", "batteria", "schermo"));
+        f("CHIAMA", "Apri", "📞", "Prepara una chiamata (premi tu)", "sopra", testo("numero", "Numero", ""));
+        f("SMS_PRONTO", "Apri", "✉️", "Prepara un SMS (invii tu)", "sopra", testo("numero", "Numero", ""), testo("testo", "Testo", ""));
+        f("NAVIGA", "Apri", "🗺️", "Apri le mappe su un posto", "sopra", testo("posto", "Indirizzo o posto", ""));
+        f("ROTAZIONE", "Telefono", "🔄", "Rotazione automatica", "scrivi", scelta("stato", "Cosa fare", "accendi", "spegni", "inverti"));
+        f("CANCELLA_NOTIFICHE", "Avvisi", "🧹", "Togli le notifiche di un'app", "ascolto", di("app", "Quale app", Come.APP, ""));
+        f("AUTOMAZIONE", "Scorciatoie", "🧩", "Accendi o spegni un'automazione", "", di("quale", "Quale automazione", Come.AUTOMAZIONE, ""), scelta("stato", "Cosa fare", "accendi", "spegni", "inverti"));
+        f("ESEGUI_ALTRA", "Scorciatoie", "▶️", "Fai partire un'altra automazione", "", di("quale", "Quale automazione", Come.AUTOMAZIONE, ""));
         f("ATTENDI", "Altro", "⏳", "Aspetta", "", numero("secondi", "Secondi", 2, 1, 600));
     }
 
     static Tipo tipo(int genere, String id) {
         for (Tipo t : TUTTI) if (t.genere == genere && t.id.equals(id)) return t;
         return null;
+    }
+
+    /** Cerca nel nome e nel gruppo, senza badare alle maiuscole. */
+    static List<Tipo> cerca(int genere, String parola) {
+        String p = parola.trim().toLowerCase(java.util.Locale.ITALY);
+        List<Tipo> esito = new ArrayList<>();
+        for (Tipo t : TUTTI) if (t.genere == genere && (t.nome + " " + t.gruppo).toLowerCase(java.util.Locale.ITALY).contains(p)) esito.add(t);
+        return esito;
     }
 
     static final String[] GIORNI = {"lun", "mar", "mer", "gio", "ven", "sab", "dom"};
@@ -129,11 +190,14 @@ final class Catalogo {
         for (Campo c : t.campi) {
             String v = b.s(c.chiave);
             if (c.come == Come.BLUETOOTH) v = v.isEmpty() ? "qualsiasi" : b.s(c.chiave + "_nome");
+            else if (c.come == Come.AUTOMAZIONE) v = v.isEmpty() ? "scegli quale" : b.s(c.chiave + "_nome");
             else if (c.come == Come.APP) v = v.isEmpty() ? "scegli l'app" : b.s(c.chiave + "_nome");
             else if (c.come == Come.APP_O_TUTTE) v = v.isEmpty() ? "qualsiasi app" : b.s(c.chiave + "_nome");
             else if (c.come == Come.GIORNI) v = giorni(v);
             else if (c.chiave.equals("percento") || c.chiave.equals("livello")) v = v + "%";
             else if (c.chiave.equals("num")) v = "n. " + v;
+            else if (c.chiave.equals("gradi")) v = v + " °C";
+            else if (c.chiave.equals("minuti")) v = v + " min";
             else if (c.chiave.equals("ms")) v = v + " ms";
             else if (c.chiave.equals("secondi")) v = v + " s";
             if (!v.isEmpty()) d.append(d.length() > 0 ? ", " : "").append(v);

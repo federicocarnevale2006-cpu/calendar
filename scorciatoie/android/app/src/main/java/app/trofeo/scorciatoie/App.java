@@ -67,6 +67,14 @@ public final class App extends Application {
         scrivi(c);
     }
 
+    /** Per id; se non c'e' (es. dopo un'importazione) per nome. */
+    static synchronized Automazione trova(Context c, String id, String nome) {
+        List<Automazione> l = tutte(c);
+        for (Automazione a : l) if (a.id.equals(id)) return a;
+        for (Automazione a : l) if (a.nome.equals(nome)) return a;
+        return null;
+    }
+
     static synchronized void togli(Context c, String id) {
         tutte(c);
         cose.removeIf(a -> a.id.equals(id));

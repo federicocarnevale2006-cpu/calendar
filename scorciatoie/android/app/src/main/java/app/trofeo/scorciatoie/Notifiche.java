@@ -6,6 +6,19 @@ import android.service.notification.StatusBarNotification;
 
 /** Guarda le notifiche solo per le automazioni che lo chiedono. Il testo non viene salvato. */
 public final class Notifiche extends NotificationListenerService {
+    private static volatile Notifiche viva;
+    @Override public void onListenerConnected() { viva = this; }
+    @Override public void onListenerDisconnected() { viva = null; }
+
+    /** Toglie le notifiche di un'app (non quelle fisse). False se l'accesso non e' attivo. */
+    static boolean togli(String app) {
+        Notifiche n = viva;
+        if (n == null) return false;
+        for (StatusBarNotification x : n.getActiveNotifications())
+            if (x.getPackageName().equals(app) && x.isClearable()) n.cancelNotification(x.getKey());
+        return true;
+    }
+
     @Override public void onNotificationPosted(StatusBarNotification n) {
         if (n.getPackageName().equals(getPackageName()) || n.isOngoing()
                 || (n.getNotification().flags & Notification.FLAG_GROUP_SUMMARY) != 0) return;

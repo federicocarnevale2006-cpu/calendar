@@ -197,6 +197,7 @@ public final class MainActivity extends Activity {
         App.salva(this, a);
         Motore.programma(this);
         Tasti.aggiorna(this);
+        Motore.avvia(this, null);
     }
 
     private void sezione(Automazione a, List<Blocco> blocchi, int genere, String titolo, String aiuto, int colore) {
@@ -231,13 +232,38 @@ public final class MainActivity extends Activity {
         Set<String> gruppi = new LinkedHashSet<>();
         for (Catalogo.Tipo t : Catalogo.TUTTI) if (t.genere == genere) gruppi.add(t.gruppo);
         String[] g = gruppi.toArray(new String[0]);
-        scegli("Di che tipo?", g, i -> {
+        String[] menu = new String[g.length + 1];
+        menu[0] = "🔎  Cerca";
+        System.arraycopy(g, 0, menu, 1, g.length);
+        scegli("Di che tipo?", menu, x -> {
+            if (x == 0) { cerca(genere, s); return; }
+            int i = x - 1;
             List<Catalogo.Tipo> voci = new ArrayList<>();
             for (Catalogo.Tipo t : Catalogo.TUTTI) if (t.genere == genere && t.gruppo.equals(g[i])) voci.add(t);
             String[] nomi = new String[voci.size()];
             for (int k = 0; k < nomi.length; k++) nomi[k] = voci.get(k).icona + "  " + voci.get(k).nome;
             scegli(g[i], nomi, k -> s.tipo(voci.get(k)));
         });
+    }
+
+    private void cerca(int genere, Scelto s) {
+        EditText e = campo("Scrivi una parola (es. musica)", "", InputType.TYPE_CLASS_TEXT);
+        new AlertDialog.Builder(this).setTitle("Cerca").setView(e).setPositiveButton("Cerca", (d, w) -> {
+            List<Catalogo.Tipo> voci = Catalogo.cerca(genere, e.getText().toString());
+            if (voci.isEmpty()) { Toast.makeText(this, "Niente trovato", Toast.LENGTH_SHORT).show(); return; }
+            String[] nomi = new String[voci.size()];
+            for (int k = 0; k < nomi.length; k++) nomi[k] = voci.get(k).icona + "  " + voci.get(k).nome;
+            scegli("Trovate", nomi, k -> s.tipo(voci.get(k)));
+        }).show();
+    }
+
+    private void automazioni(Catalogo.Campo c, Fatto f) {
+        List<Automazione> l = new ArrayList<>(App.tutte(this));
+        if (bozza != null) l.removeIf(a -> a.id.equals(bozza.id));
+        if (l.isEmpty()) { Toast.makeText(this, "Prima salva un'altra automazione", Toast.LENGTH_LONG).show(); return; }
+        String[] nomi = new String[l.size()];
+        for (int i = 0; i < nomi.length; i++) nomi[i] = l.get(i).nome;
+        scegli(c.nome, nomi, i -> f.con(l.get(i).id, l.get(i).nome));
     }
 
     /** Chiede i valori del blocco, uno dopo l'altro. */
@@ -283,6 +309,7 @@ public final class MainActivity extends Activity {
                 break;
             }
             case BLUETOOTH: dispositivi(c, avanti); break;
+            case AUTOMAZIONE: automazioni(c, avanti); break;
             default: app(c, avanti);
         }
     }

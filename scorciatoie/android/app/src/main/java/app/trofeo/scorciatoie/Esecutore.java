@@ -7,6 +7,12 @@ import android.content.ContentUris;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.media.Ringtone;
+import android.media.RingtoneManager;
+import android.os.BatteryManager;
+import android.provider.AlarmClock;
 import android.database.Cursor;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
@@ -34,7 +40,8 @@ import java.util.Locale;
 final class Esecutore {
     private final Context c;
     private static TextToSpeech voce;
-    private static volatile boolean torcia;
+    static volatile boolean torcia;
+    private static Ringtone suono;
     Esecutore(Context c) { this.c = c.getApplicationContext(); }
 
     private static int canale(String s) {
@@ -54,6 +61,50 @@ final class Esecutore {
     }
 
     private void esigi(boolean ok, String cosa) throws Exception { if (!ok) throw new Exception("manca il permesso: " + cosa); }
+
+    private String riempi(String t, Regole.Evento e) {
+        Date d = new Date();
+        return Regole.riempi(t, new SimpleDateFormat("HH:mm", Locale.ITALY).format(d), new SimpleDateFormat("d MMMM", Locale.ITALY).format(d),
+                c.getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY), e.s("testo"));
+    }
+
+    private void mostra(Intent i) throws Exception {
+        esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
+        try { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+        catch (android.content.ActivityNotFoundException x) { throw new Exception("sul telefono non c'e' un'app per farlo"); }
+    }
+
+    private static String numeroTelefono(String s) throws Exception {
+        String n = s.replaceAll("[ ().-]", "");
+        if (!n.matches("\\+?[0-9*#]{2,20}")) throw new Exception("numero non valido");
+        return n;
+    }
+
+    private static String pannello(String quale) {
+        switch (quale) {
+            case "internet": return "android.settings.panel.action.INTERNET_CONNECTIVITY";
+            case "Wi-Fi": return "android.settings.panel.action.WIFI";
+            case "Bluetooth": return Settings.ACTION_BLUETOOTH_SETTINGS;
+            case "volume": return "android.settings.panel.action.VOLUME";
+            case "NFC": return "android.settings.panel.action.NFC";
+            case "posizione": return Settings.ACTION_LOCATION_SOURCE_SETTINGS;
+            case "aereo": return Settings.ACTION_AIRPLANE_MODE_SETTINGS;
+            case "batteria": return Settings.ACTION_BATTERY_SAVER_SETTINGS;
+            default: return Settings.ACTION_DISPLAY_SETTINGS;
+        }
+    }
+
+    private static synchronized void ferma() { if (suono != null) { suono.stop(); suono = null; } }
+
+    private synchronized void suona(String quale) throws Exception {
+        ferma();
+        int tipo = "sveglia".equals(quale) ? RingtoneManager.TYPE_ALARM : "suoneria".equals(quale) ? RingtoneManager.TYPE_RINGTONE : RingtoneManager.TYPE_NOTIFICATION;
+        Ringtone r = RingtoneManager.getRingtone(c, RingtoneManager.getDefaultUri(tipo));
+        if (r == null) throw new Exception("nessun suono impostato sul telefono");
+        synchronized (Esecutore.class) { suono = r; }
+        r.play();
+        new Handler(Looper.getMainLooper()).postDelayed(r::stop, 30_000);   // mai all'infinito
+    }
 
     void fai(Blocco b, Regole.Evento e) throws Exception {
         AudioManager audio = c.getSystemService(AudioManager.class);
@@ -115,13 +166,16 @@ final class Esecutore {
             }
             case "NOTIFICA_MIA":
                 nm.notify((int) (System.nanoTime() & 0x7fffffff), new Notification.Builder(c, App.CANALE_AVVISI)
-                        .setSmallIcon(R.drawable.ic_tasto).setContentTitle(b.s("titolo")).setContentText(b.s("testo"))
+                        .setSmallIcon(R.drawable.ic_tasto).setContentTitle(riempi(b.s("titolo"), e)).setContentText(riempi(b.s("testo"), e))
                         .setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).build());
                 break;
             case "MESSAGGIO":
-                new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(c, b.s("testo"), Toast.LENGTH_SHORT).show());
+                {
+                String t = riempi(b.s("testo"), e);
+                new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(c, t, Toast.LENGTH_SHORT).show());
+            }
                 break;
-            case "PARLA": parla(b.s("testo")); break;
+            case "PARLA": parla(riempi(b.s("testo"), e)); break;
             case "VIBRA":
                 c.getSystemService(Vibrator.class).vibrate(VibrationEffect.createOneShot(Math.max(1, Math.min(5000, b.n("ms", 400))), VibrationEffect.DEFAULT_AMPLITUDE));
                 break;
@@ -144,6 +198,63 @@ final class Esecutore {
                 Settings.System.putInt(c.getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, Math.max(15, Math.min(1800, b.n("secondi", 60))) * 1000);
                 break;
             case "SALVA_TESTO": salva(b.s("file"), e.s("testo")); break;
+            case "APPUNTI": {
+                String t = riempi(b.s("testo"), e);
+                new Handler(Looper.getMainLooper()).post(() -> c.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Scorciatoie", t)));
+                break;
+            }
+            case "CONDIVIDI":
+                mostra(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, riempi(b.s("testo"), e)), "Condividi"));
+                break;
+            case "SUONO": suona(b.s("quale")); break;
+            case "FERMA_SUONO": ferma(); break;
+            case "ORA_VOCE": parla("Sono le " + new SimpleDateFormat("H 'e' m", Locale.ITALY).format(new Date())); break;
+            case "SVEGLIA": {
+                int m = Regole.minutiDi(b.s("ora"));
+                if (m < 0) throw new Exception("orario non valido");
+                mostra(new Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, m / 60).putExtra(AlarmClock.EXTRA_MINUTES, m % 60)
+                        .putExtra(AlarmClock.EXTRA_MESSAGE, b.s("nome")).putExtra(AlarmClock.EXTRA_SKIP_UI, true));
+                break;
+            }
+            case "TIMER":
+                mostra(new Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, Math.max(1, Math.min(1440, b.n("minuti", 10))) * 60)
+                        .putExtra(AlarmClock.EXTRA_MESSAGE, b.s("nome")).putExtra(AlarmClock.EXTRA_SKIP_UI, true));
+                break;
+            case "HOME": mostra(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)); break;
+            case "PANNELLO": mostra(new Intent(pannello(b.s("quale")))); break;
+            case "CHIAMA": mostra(new Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", numeroTelefono(b.s("numero")), null))); break;
+            case "SMS_PRONTO":
+                mostra(new Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", numeroTelefono(b.s("numero")), null)).putExtra("sms_body", riempi(b.s("testo"), e)));
+                break;
+            case "NAVIGA":
+                if (b.s("posto").isEmpty()) throw new Exception("scrivi il posto");
+                mostra(new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(b.s("posto")))));
+                break;
+            case "ROTAZIONE": {
+                esigi(Settings.System.canWrite(c), "Modifica impostazioni");
+                boolean ora = Settings.System.getInt(c.getContentResolver(), Settings.System.ACCELEROMETER_ROTATION, 0) == 1;
+                boolean su = "accendi".equals(b.s("stato")) || "inverti".equals(b.s("stato")) && !ora;
+                Settings.System.putInt(c.getContentResolver(), Settings.System.ACCELEROMETER_ROTATION, su ? 1 : 0);
+                break;
+            }
+            case "CANCELLA_NOTIFICHE":
+                if (b.s("app").isEmpty()) throw new Exception("scegli l'app");
+                esigi(Notifiche.togli(b.s("app")), "Accesso alle notifiche");
+                break;
+            case "AUTOMAZIONE": {
+                Automazione a = App.trova(c, b.s("quale"), b.s("quale_nome"));
+                if (a == null) throw new Exception("automazione non trovata");
+                a.attiva = "accendi".equals(b.s("stato")) || "inverti".equals(b.s("stato")) && !a.attiva;
+                App.salva(c, a);
+                Motore.programma(c);
+                Tasti.aggiorna(c);
+                Motore.avvia(c, null);
+                break;
+            }
+            case "ESEGUI_ALTRA":
+                Motore.avvia(c, new Intent(c, Motore.class).setAction(Motore.ESEGUI).putExtra("id", b.s("quale"))
+                        .putExtra("nome", b.s("quale_nome")).putExtra("auto", true));
+                break;
             case "ATTENDI": Thread.sleep(1000L * Math.max(1, Math.min(600, b.n("secondi", 2)))); break;
             default: throw new Exception("azione sconosciuta");
         }
