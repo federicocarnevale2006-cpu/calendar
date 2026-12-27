@@ -47,6 +47,7 @@ final class Scelta {
         d = new Dialog(a, R.style.Tema);
         LinearLayout tutto = st.colonna();
         tutto.setBackgroundColor(Stile.SFONDO);
+        tutto.setPadding(st.dp(12), st.dp(8), st.dp(12), 0);      // se il sistema non passa i margini, restano questi
         tutto.setOnApplyWindowInsetsListener((v, in) -> {
             android.graphics.Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
             v.setPadding(i.left + st.dp(12), i.top + st.dp(8), i.right + st.dp(12), i.bottom);
