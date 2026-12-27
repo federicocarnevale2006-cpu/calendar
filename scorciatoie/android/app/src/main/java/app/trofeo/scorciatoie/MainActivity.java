@@ -665,7 +665,7 @@ public final class MainActivity extends Activity {
             }
             case FILE: case CARTELLA: {
                 sceltaImmagine = avanti;
-                if (c.come == Come.FILE) startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE), SCEGLI_FILE);
+                if (c.come == Catalogo.Come.FILE) startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE), SCEGLI_FILE);
                 else startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), SCEGLI_CARTELLA);
                 break;
             }
