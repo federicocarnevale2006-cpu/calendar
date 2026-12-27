@@ -13,6 +13,8 @@ set(GGML_LLAMAFILE OFF)
 # una libreria per ogni tipo di processore: si carica quella che il telefono sa usare
 set(GGML_BACKEND_DL ON)
 set(GGML_CPU_ALL_VARIANTS ON)
+# dove Android raccoglie le librerie da mettere nell'APK (whisper poi cambia questa variabile)
+set(PER_APK ${CMAKE_LIBRARY_OUTPUT_DIRECTORY})
 # sorgenti scaricati e controllati da lingue.sh
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../../../whisper.cpp whisper EXCLUDE_FROM_ALL)
 add_library(trascrivi SHARED jni.cpp)
@@ -22,5 +24,8 @@ get_property(varianti DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/../../../../whisper.
 foreach(v IN LISTS varianti)
     if(v MATCHES "^ggml-cpu")
         add_dependencies(trascrivi ${v})
+        if(PER_APK)
+            set_target_properties(${v} PROPERTIES LIBRARY_OUTPUT_DIRECTORY ${PER_APK})
+        endif()
     endif()
 endforeach()

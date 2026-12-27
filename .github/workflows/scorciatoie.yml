@@ -44,6 +44,7 @@ jobs:
           chmod +x ../../android/gradlew
           ../../android/gradlew assembleRelease --no-daemon --stacktrace
           rm -f calendario.keystore
+          unzip -l app/build/outputs/apk/release/app-release.apk | grep -q 'libggml-cpu-android' || { echo "::error::nell'APK mancano le librerie della trascrizione"; exit 1; }
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Scorciatoie.apk"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: scorciatoie-apk, path: Scorciatoie.apk }
