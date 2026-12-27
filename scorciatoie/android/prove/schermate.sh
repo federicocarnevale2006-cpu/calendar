@@ -189,7 +189,6 @@ for v in v-schermata v-clic v-testo v-screenshot "v-condiviso testo.png" "v-aper
 # quinta tornata: Wi-Fi, rotazione, tastiera, lettura dello schermo, automazione spenta da un'altra
 adb shell am force-stop $P
 adb shell svc wifi enable; sleep 5
-adb shell settings put system accelerometer_rotation 0
 adb shell "run-as $P sh -c 'cat > files/automazioni.json'" < prove/dati5.json
 adb shell settings put secure enabled_accessibility_services $P/$P.Accesso
 adb shell settings put secure accessibility_enabled 1
@@ -197,9 +196,9 @@ adb shell settings put secure show_ime_with_hard_keyboard 1
 adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 6
 adb shell svc wifi disable; sleep 6
 adb shell svc wifi enable; sleep 6
-echo "rotazione prima: $(adb shell settings get system accelerometer_rotation)"
+# spenta e riaccesa qui: il telefono finto la rimette da solo
+adb shell settings put system accelerometer_rotation 0; sleep 4
 adb shell settings put system accelerometer_rotation 1; sleep 4
-echo "rotazione dopo: $(adb shell settings get system accelerometer_rotation)"
 tocca "Nuova scorciatoia"; sleep 1; tocca "Da zero"; sleep 2; tocca "Nome"; sleep 6
 indietro; indietro; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3
 tocca "Diario"; sleep 2; foto 20-primo-gruppo
