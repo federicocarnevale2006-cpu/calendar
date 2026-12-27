@@ -83,6 +83,7 @@ jobs:
         run: ./prove/schermate.sh "$GITHUB_WORKSPACE/schermate"
       # Le foto (solo dati inventati) anche come note della prova, per guardarle senza scaricare l'archivio.
       - name: Foto in piccolo
+        if: always()
         working-directory: schermate
         run: |
           pip install -q pillow

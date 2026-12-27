@@ -28,7 +28,8 @@ PY
 adb shell am start -W -n $P/.MainActivity; foto 1-casa
 tocca "Cuffie"; foto 2-scheda
 tocca "Collegato"; foto 3-modifica
-tocca "Volume musica, 75%" 2>/dev/null || tocca "Imposta il volume: musica, 75%"; foto 4-pannello
+adb shell input swipe 500 1800 500 500 300; sleep 2
+tocca "Imposta il volume: musica, 75%"; foto 4-pannello
 adb shell input keyevent BACK; sleep 1; adb shell input keyevent BACK; sleep 1; adb shell input keyevent BACK; sleep 1
 tocca "Nuova scorciatoia"; foto 5-nuova
 tocca "Da zero"; sleep 2; tocca "＋ Aggiungi"; foto 6-catalogo
