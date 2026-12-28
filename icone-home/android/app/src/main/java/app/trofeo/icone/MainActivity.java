@@ -113,6 +113,7 @@ public class MainActivity extends Activity {
     private FrameLayout palco;                                 // dove stanno le pagine
     private TextView nuovaPagina;
     private int sopraScheda, grigliaAlta, altaScheda;          // la home in piccolo dentro la scheda
+    private int altaNormale;                                   // quanto e' alta la griglia sulla home
     private int extra;                                         // pagine vuote aggiunte mentre si modifica
     private int presaPagina = -1;
     private final Set<Casa.Cosa> scelte = new LinkedHashSet<>();
@@ -305,6 +306,9 @@ public class MainActivity extends Activity {
         pagina.setClipToPadding(false);
         radice.setClipChildren(false);
         pagine.cambiata = this::puntini;
+        pagine.addOnLayoutChangeListener((v, sx, su, dx, giu, a, b, c2, d2) -> {
+            if (!modifica) altaNormale = giu - su;
+        });
         palco = new FrameLayout(this);
         palco.setClipChildren(false);
         palco.setClipToPadding(false);
@@ -705,7 +709,7 @@ public class MainActivity extends Activity {
         int largo = getResources().getDisplayMetrics().widthPixels;
         // la scheda e' la home intera: la griglia resta dov'era, poi tutto si rimpicciolisce
         sopraScheda = dove[1];
-        grigliaAlta = pagine.getHeight();
+        grigliaAlta = altaGriglia();
         if (grigliaAlta > 0) {
             altaScheda = Math.max(Math.round(largo * 1.835f), sopraScheda + grigliaAlta);
             pagine.getLayoutParams().height = altaScheda;
@@ -1430,7 +1434,7 @@ public class MainActivity extends Activity {
 
     /** Dove stanno le caselle sullo schermo, rispetto alla cornice: sinistra, sopra, larghezza e altezza di una. */
     private int altaGriglia() {
-        return grigliaAlta > 0 ? grigliaAlta : pagine.getHeight();
+        return altaNormale > 0 ? altaNormale : pagine.getHeight();
     }
 
     private float[] griglia(View rispetto) {
@@ -1507,16 +1511,27 @@ public class MainActivity extends Activity {
         } catch (RuntimeException e) {
             return null;
         }
-        float d = getResources().getDisplayMetrics().density;
-        int largo = Math.round(getResources().getDisplayMetrics().widthPixels * c.l / (Casa.COLONNE * d));
-        int alto = Math.round(pagine.getHeight() > 0 ? pagine.getHeight() * c.a / (Casa.RIGHE * d) : c.a * 90f);
-        vista.updateAppWidgetSize(new Bundle(), largo, alto, largo, alto);
+        // al widget va detta la misura vera, quella che ha sullo schermo: se no si disegna per un'altra e si taglia
+        vista.addOnLayoutChangeListener((v, sx, su, dx, giu, a, b, c2, d2) -> {
+            if (dx - sx != c2 - a || giu - su != d2 - b) v.post(() -> diMisura(vista));
+        });
         tingi(vista);
         vista.setOnLongClickListener(x -> {
             prendi(c, null, vista);
             return true;
         });
         return vista;
+    }
+
+    private void diMisura(AppWidgetHostView vista) {
+        float d = getResources().getDisplayMetrics().density;
+        int largo = Math.round(vista.getWidth() / d), alto = Math.round(vista.getHeight() / d);
+        if (largo <= 0 || alto <= 0) return;
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            vista.updateAppWidgetSize(new Bundle(), java.util.Collections.singletonList(new android.util.SizeF(largo, alto)));
+        } else {
+            vista.updateAppWidgetSize(new Bundle(), largo, alto, largo, alto);
+        }
     }
 
     private void aggiungiWidget() {
@@ -1557,9 +1572,14 @@ public class MainActivity extends Activity {
     /** Quante caselle della griglia occupa. */
     private int[] caselle(AppWidgetProviderInfo info) {
         float cellaL = getResources().getDisplayMetrics().widthPixels / (float) Casa.COLONNE;
-        float cellaA = pagine.getHeight() > 0 ? pagine.getHeight() / (float) Casa.RIGHE : dp(90);
-        return new int[]{Casa.tra((int) Math.ceil(info.minWidth / cellaL), 1, Casa.COLONNE),
+        float cellaA = altaGriglia() > 0 ? altaGriglia() / (float) Casa.RIGHE : dp(90);
+        int[] esito = {Casa.tra((int) Math.ceil(info.minWidth / cellaL), 1, Casa.COLONNE),
                 Casa.tra((int) Math.ceil(info.minHeight / cellaA), 1, Casa.RIGHE)};
+        if (android.os.Build.VERSION.SDK_INT >= 31) {   // la misura consigliata dal widget, se e' piu' grande
+            esito[0] = Casa.tra(Math.max(esito[0], info.targetCellWidth), 1, Casa.COLONNE);
+            esito[1] = Casa.tra(Math.max(esito[1], info.targetCellHeight), 1, Casa.RIGHE);
+        }
+        return esito;
     }
 
     /**
