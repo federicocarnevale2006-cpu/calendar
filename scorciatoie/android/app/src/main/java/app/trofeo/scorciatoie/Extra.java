@@ -69,6 +69,11 @@ final class Extra {
         componente(FileRicevuto.class, usa("FILE_APERTO"));
         componente(FileRicevuto.Condividi.class, usa("FILE_CONDIVISO"));
         scorciatoieIcona();
+        cartelle(usa("FILE_NUOVO"));
+        auto(usa("AUTO_ON", "AUTO_OFF"));
+        tether(usa("TETHER_USB_ON", "TETHER_USB_OFF"));
+        impostazioniOsservate(usa("IMPOSTAZIONE_CAMBIATA"));
+        misure(usa("CRONO_SUPERA", "DATI_SUPERA"));
     }
 
     void ferma() {
@@ -78,6 +83,8 @@ final class Extra {
         Accesso.ascoltaTastiera(false);
         schermate(false); spotify(false); shizuku(false); accessibilita(false);
         nuoveFoto(false);
+        cartelle(false);
+        auto(false); tether(false); impostazioniOsservate(false); misure(false);
         server.imposta(false);
         smsUsciti(false);
         for (View v : mostrati.values()) c.getSystemService(WindowManager.class).removeView(v);
@@ -94,6 +101,174 @@ final class Extra {
             }
         }
         return false;
+    }
+
+    // ---- cartelle: si guardano una volta al minuto, solo quelle scelte ----
+
+    private final Map<String, Cartelle> controllate = new HashMap<>();
+    private java.util.concurrent.ScheduledExecutorService giro;
+
+    private synchronized void cartelle(boolean serve) {
+        if (serve == (giro != null)) return;
+        if (!serve) { giro.shutdownNow(); giro = null; controllate.clear(); return; }
+        giro = java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
+        giro.scheduleWithFixedDelay(this::guardaCartelle, 2, 30, java.util.concurrent.TimeUnit.SECONDS);
+    }
+
+    private synchronized void guardaCartelle() {
+        java.util.Set<String> volute = new java.util.HashSet<>();
+        for (Automazione a : App.tutte(c)) if (a.attiva) for (Blocco b : a.quando)
+            if (b.tipo.equals("FILE_NUOVO") && !b.s("cartella").isEmpty()) volute.add(b.s("cartella"));
+        controllate.keySet().retainAll(volute);
+        for (String cartella : volute) {
+            try {
+                Uri albero = Uri.parse(cartella);
+                Uri figli = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(albero, android.provider.DocumentsContract.getTreeDocumentId(albero));
+                Map<String, String> firme = new HashMap<>(), nomi = new HashMap<>();
+                try (android.database.Cursor q = c.getContentResolver().query(figli, new String[]{
+                        android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID, android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                        android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED, android.provider.DocumentsContract.Document.COLUMN_SIZE,
+                        android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE}, null, null, null)) {
+                    if (q == null) continue;
+                    while (q.moveToNext() && firme.size() < 2000) {
+                        if (android.provider.DocumentsContract.Document.MIME_TYPE_DIR.equals(q.getString(4))) continue;
+                        firme.put(q.getString(0), q.getLong(2) + "/" + q.getLong(3));
+                        nomi.put(q.getString(0), q.getString(1));
+                    }
+                }
+                Cartelle k = controllate.get(cartella);
+                if (k == null) controllate.put(cartella, k = new Cartelle());
+                int quanti = 0;
+                for (String id : k.controlla(firme)) {
+                    if (++quanti > 5) break;
+                    Regole.Evento e = new Regole.Evento("FILE_NUOVO", "cartella", cartella, "testo", String.valueOf(nomi.get(id)),
+                            "documento", android.provider.DocumentsContract.buildDocumentUriUsingTree(albero, id).toString());
+                    io.post(() -> arriva.accept(e));
+                }
+            } catch (RuntimeException x) { controllate.remove(cartella); }   // cartella sparita o permesso tolto
+        }
+    }
+
+    // ---- Android Auto ----
+
+    private static final String AUTO = "androidx.car.app.connection.action.CAR_CONNECTION_UPDATED";
+
+    /** Lo chiede ad Android Auto stesso (0 = non collegato). Senza Android Auto: no. */
+    static boolean inAuto(Context c) {
+        try (Cursor q = c.getContentResolver().query(Uri.parse("content://androidx.car.app.connection"), new String[]{"CarConnectionState"}, null, null, null)) {
+            return q != null && q.moveToFirst() && q.getInt(0) != 0;
+        } catch (RuntimeException e) { return false; }
+    }
+
+    private BroadcastReceiver ascoltaAuto;
+    private boolean eraInAuto;
+
+    private void auto(boolean serve) {
+        if (serve == (ascoltaAuto != null)) return;
+        if (!serve) { c.unregisterReceiver(ascoltaAuto); ascoltaAuto = null; return; }
+        eraInAuto = inAuto(c);
+        ascoltaAuto = new BroadcastReceiver() {
+            @Override public void onReceive(Context x, Intent i) {
+                // l'avviso dice solo «guarda»: lo stato si rilegge, così un avviso finto non fa niente
+                boolean ora = inAuto(c);
+                if (ora != eraInAuto) { eraInAuto = ora; arriva.accept(new Regole.Evento(ora ? "AUTO_ON" : "AUTO_OFF")); }
+            }
+        };
+        c.registerReceiver(ascoltaAuto, new IntentFilter(AUTO), Context.RECEIVER_EXPORTED);
+    }
+
+    // ---- internet via USB ----
+
+    static final String TETHER = "android.net.conn.TETHER_STATE_CHANGED";
+
+    static boolean tetherUsb(Intent i) {
+        List<String> attive = i == null ? null : i.getStringArrayListExtra("tetherArray");
+        if (attive != null) for (String n : attive) if (n.startsWith("rndis") || n.startsWith("usb") || n.startsWith("ncm")) return true;
+        return false;
+    }
+
+    private BroadcastReceiver ascoltaTether;
+    private boolean eraTether;
+
+    private void tether(boolean serve) {
+        if (serve == (ascoltaTether != null)) return;
+        if (!serve) { c.unregisterReceiver(ascoltaTether); ascoltaTether = null; return; }
+        ascoltaTether = new BroadcastReceiver() {
+            @Override public void onReceive(Context x, Intent i) {
+                boolean ora = tetherUsb(i);
+                if (ora != eraTether) { eraTether = ora; if (!isInitialStickyBroadcast()) arriva.accept(new Regole.Evento(ora ? "TETHER_USB_ON" : "TETHER_USB_OFF")); }
+            }
+        };
+        c.registerReceiver(ascoltaTether, new IntentFilter(TETHER), Context.RECEIVER_NOT_EXPORTED);
+    }
+
+    // ---- impostazioni di Android ----
+
+    static String impostazione(Context c, String tabella, String nome) {
+        try {
+            String v = tabella.equals("secure") ? Settings.Secure.getString(c.getContentResolver(), nome)
+                    : tabella.equals("global") ? Settings.Global.getString(c.getContentResolver(), nome)
+                    : Settings.System.getString(c.getContentResolver(), nome);
+            return v == null ? "" : v;
+        } catch (RuntimeException riservata) { return ""; }
+    }
+
+    private final List<ContentObserver> osservatori = new ArrayList<>();
+    private String osservate = "";
+
+    private void impostazioniOsservate(boolean serve) {
+        StringBuilder volute = new StringBuilder();
+        if (serve) for (Automazione a : App.tutte(c)) if (a.attiva) for (Blocco b : a.quando)
+            if (b.tipo.equals("IMPOSTAZIONE_CAMBIATA")) volute.append(b.s("tabella")).append(':').append(b.s("nome").trim()).append('\n');
+        if (volute.toString().equals(osservate)) return;
+        for (ContentObserver o : osservatori) c.getContentResolver().unregisterContentObserver(o);
+        osservatori.clear();
+        osservate = volute.toString();
+        for (String riga : new HashSet<>(java.util.Arrays.asList(osservate.split("\n")))) {
+            String[] p = riga.split(":", 2);
+            if (p.length < 2 || p[1].isEmpty()) continue;
+            Uri u = p[0].equals("secure") ? Settings.Secure.getUriFor(p[1]) : p[0].equals("global") ? Settings.Global.getUriFor(p[1]) : Settings.System.getUriFor(p[1]);
+            ContentObserver o = new ContentObserver(io) {
+                private String prima = impostazione(c, p[0], p[1]);
+                @Override public void onChange(boolean mio) {
+                    String ora = impostazione(c, p[0], p[1]);
+                    if (ora.equals(prima)) return;
+                    prima = ora;
+                    arriva.accept(new Regole.Evento("IMPOSTAZIONE_CAMBIATA", "tabella", p[0], "nome", p[1], "testo", ora));
+                }
+            };
+            try { c.getContentResolver().registerContentObserver(u, false, o); osservatori.add(o); }
+            catch (SecurityException riservata) { App.nota("L'impostazione «" + p[1] + "» non si può osservare"); }
+        }
+    }
+
+    // ---- cronometri e dati: un'occhiata ogni 5 secondi, solo se servono ----
+
+    private final Soglie soglie = new Soglie();
+    private boolean misurando;
+    private final Runnable misura = new Runnable() {
+        @Override public void run() {
+            for (Automazione a : App.tutte(c)) if (a.attiva) for (Blocco b : a.quando) {
+                if (b.tipo.equals("CRONO_SUPERA")) {
+                    long da = c.getSharedPreferences("cronometri", Context.MODE_PRIVATE).getLong(b.s("crono").trim(), -1);
+                    long passati = da < 0 ? 0 : (android.os.SystemClock.elapsedRealtime() - da) / 1000;
+                    if (soglie.appenaSuperata("c|" + b.s("crono").trim() + "|" + b.s("secondi"), passati, b.n("secondi", 60)))
+                        arriva.accept(new Regole.Evento("CRONO_SUPERA", "crono", b.s("crono").trim(), "secondi", b.s("secondi")));
+                } else if (b.tipo.equals("DATI_SUPERA")) {
+                    long mb = (android.net.TrafficStats.getMobileRxBytes() + android.net.TrafficStats.getMobileTxBytes()) / 1_000_000;
+                    if (soglie.appenaSuperata("d|" + b.s("mb"), mb, b.n("mb", 500)))
+                        arriva.accept(new Regole.Evento("DATI_SUPERA", "mb", b.s("mb")));
+                }
+            }
+            io.postDelayed(this, 5000);
+        }
+    };
+
+    private void misure(boolean serve) {
+        if (serve == misurando) return;
+        misurando = serve;
+        if (serve) io.post(misura);
+        else { io.removeCallbacks(misura); soglie.dimentica(); }
     }
 
     // ---- posizione ----

@@ -198,12 +198,148 @@ adb shell svc wifi disable; sleep 6
 adb shell svc wifi enable; sleep 6
 # spenta e riaccesa qui: il telefono finto la rimette da solo
 adb shell settings put system accelerometer_rotation 0; sleep 4
+# la scorciatoia di un'altra app (qui le impostazioni della data) deve essersi aperta
+adb shell dumpsys activity activities | grep -m3 -i resumedactivity | grep -q com.android.settings || { echo "::error::la scorciatoia non si è aperta"; exit 1; }
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3
 adb shell settings put system accelerometer_rotation 1; sleep 4
 tocca "Nuova scorciatoia"; sleep 1; tocca "Da zero"; sleep 2; tocca "Nome"; sleep 6
 indietro; indietro; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3
 tocca "Diario"; sleep 2; foto 20-primo-gruppo
-for v in "g-wifioff Nessun impegno" g-spenta g-wifion g-rotazione g-tastiera; do vedo "$v"; done
+for v in "g-wifioff Nessun impegno" g-spenta g-wifion g-rotazione g-tastiera g-secondo g-voce-uno g-voce-due "g-ping-sì"; do vedo "$v"; done
 adb shell settings put secure enabled_accessibility_services none; sleep 2
+
+# file nuovo in una cartella. Il selettore cambia da un telefono all'altro: se non lo trovo avviso soltanto
+cat > /tmp/cartella.json <<'J'
+{"automazioni":[{"id":"c1","nome":"Prova cartella","attiva":true,"quando":[{"tipo":"FILE_NUOVO","p":{"cartella":"","contiene":""}}],"se":[],"fai":[{"tipo":"REGISTRO","p":{"testo":"g-file {testo}"}}]}]}
+J
+adb shell am force-stop $P
+adb shell "run-as $P sh -c 'cat > files/automazioni.json'" < /tmp/cartella.json
+adb shell mkdir -p /sdcard/Documents/prova
+adb shell settings put secure enabled_accessibility_services $P/$P.Accesso
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 5
+tocca_con() {
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb exec-out cat /sdcard/u.xml > /tmp/u.xml
+  xy=$(python3 - "$1" <<'PY'
+import re, sys, xml.etree.ElementTree as E
+for n in E.parse('/tmp/u.xml').iter('node'):
+    if sys.argv[1].lower() in ((n.get('text') or '') + ' ' + (n.get('content-desc') or '')).lower():
+        a = list(map(int, re.findall(r'\d+', n.get('bounds'))))
+        print((a[0] + a[2]) // 2, (a[1] + a[3]) // 2); break
+else: sys.exit('non trovo ' + sys.argv[1])
+PY
+) || { adb exec-out cat /sdcard/u.xml | grep -o 'text="[^"]\+"\|content-desc="[^"]\+"' | tr '\n' ' '; echo; return 1; }
+  adb shell input tap $xy; sleep 2
+}
+if tocca_con "Prova cartella" && tocca_con "File nuovo" && tocca_con "Modifica" && { foto 21-selettore; tocca_con "Documents" || { tocca_con "Show roots" && tocca_con "Android SDK" && tocca_con "Documents"; }; } \
+   && { tocca_con "prova" || true; } && tocca_con "Use this folder" && tocca "ALLOW"; then
+  sleep 2; foto 22-cartella
+  tocca "Fatto"; sleep 2     # la domanda «Nel nome», lasciata vuota
+  tocca "Salva"; sleep 2
+  sleep 45; adb shell "echo ciao > /sdcard/Documents/prova/nuovo.txt"; sleep 100
+  adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3
+  tocca "Diario"; sleep 2; foto 23-file
+  vedo "g-file nuovo.txt"
+else
+  echo "::warning::selettore delle cartelle diverso: «file nuovo» non provato"
+fi
+adb shell settings put secure enabled_accessibility_services none
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3
+
+# trascrizione sul telefono: file della lingua controllato, un audio di esempio (in inglese) e Whisper vero
+curl -sSfL --retry 3 -o /tmp/lingua.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin
+echo "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898  /tmp/lingua.bin" | sha256sum -c
+adb shell am force-stop $P
+adb push /tmp/lingua.bin /data/local/tmp/lingua.bin >/dev/null
+adb push whisper.cpp/samples/jfk.wav /data/local/tmp/audio.wav >/dev/null
+adb shell "run-as $P sh -c 'mkdir -p files/modelli cache && cp /data/local/tmp/lingua.bin files/modelli/ggml-base-q5_1.bin && cp /data/local/tmp/audio.wav cache/ricevuto'"
+cat > /tmp/voce.json <<'J'
+{"automazioni":[{"id":"v1","nome":"Prova voce","attiva":true,"quando":[{"tipo":"WIFIRADIO_OFF","p":{}}],"se":[],"fai":[{"tipo":"TRASCRIVI","p":{"da":"il file condiviso o aperto","lingua":"inglese","uscita":"nella lingua parlata","modello":"veloce (60 MB)","anche":"copialo negli appunti","nome":"voce"}},{"tipo":"REGISTRO","p":{"testo":"g-voce {v:voce}"}}]}]}
+J
+adb shell "run-as $P sh -c 'cat > files/automazioni.json'" < /tmp/voce.json
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 6
+adb shell svc wifi disable; sleep 60; adb shell svc wifi enable; sleep 5
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3
+tocca "Diario"; sleep 2; foto 24-voce
+vedo "fellow Americans"
+
+# traduzione sul telefono: i file veri (controllati) e una frase per direzione
+base=https://huggingface.co/Xenova
+adb shell am force-stop $P
+python3 - <<'PY' > /tmp/file.txt
+import re
+for url, n, h in re.findall(r'"(https://huggingface.co/Xenova/[^"]+)", (\d+)L, "([0-9a-f]{64})"', open('app/src/main/java/app/trofeo/scorciatoie/Lingue.java').read()):
+    coppia = url.split('opus-mt-')[1][:5]
+    print(url, h, coppia + {'encoder_model_quantized.onnx': '-legge.onnx', 'decoder_model_quantized.onnx': '-scrive.onnx', 'source.spm': '.spm', 'vocab.json': '.json'}[url.rsplit('/', 1)[1]])
+PY
+[ "$(wc -l < /tmp/file.txt)" = 8 ] || { echo "::error::elenco dei file di traduzione"; exit 1; }
+while read -r url h nome; do
+  curl -sSfL --retry 3 -o "/tmp/$nome" "$url"; echo "$h  /tmp/$nome" | sha256sum -c
+  adb push "/tmp/$nome" "/data/local/tmp/$nome" >/dev/null
+  adb shell "run-as $P sh -c 'mkdir -p files/modelli && cp /data/local/tmp/$nome files/modelli/$nome'" </dev/null     # senza, adb si mangia l'elenco
+  adb shell rm /data/local/tmp/$nome </dev/null; rm "/tmp/$nome"
+done < /tmp/file.txt
+cat > /tmp/traduci.json <<'J'
+{"automazioni":[{"id":"t1","nome":"Prova lingue","attiva":true,"quando":[{"tipo":"WIFIRADIO_OFF","p":{}}],"se":[],"fai":[
+{"tipo":"TRADUCI","p":{"testo":"Ciao, domani non posso venire alla riunione. Ci sentiamo la settimana prossima?","verso":"italiano → inglese","anche":"tienilo solo nella variabile","nome":"en"}},
+{"tipo":"TRADUCI","p":{"testo":"Hello, I will be ten minutes late. Please start without me.","verso":"inglese → italiano","anche":"copialo negli appunti","nome":"it"}},
+{"tipo":"REGISTRO","p":{"testo":"g-en {v:en}"}},{"tipo":"REGISTRO","p":{"testo":"g-it {v:it}"}}]}]}
+J
+adb shell "run-as $P sh -c 'cat > files/automazioni.json'" < /tmp/traduci.json
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 6
+adb shell svc wifi disable; sleep 60; adb shell svc wifi enable; sleep 5
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3
+tocca "Diario"; sleep 2; foto 25-traduzione
+vedo "meeting tomorrow"
+vedo "minuti"
+adb exec-out cat /sdcard/u.xml | grep -o 'text="[^"]*g-[^"]*"'
+
+# terzo gruppo: pulsanti di notifica, testo toccato, impostazione cambiata, cronometro
+adb shell am force-stop $P
+adb shell "run-as $P sh -c 'cat > files/automazioni.json'" < prove/dati7.json
+adb shell appops set $P WRITE_SETTINGS allow
+adb shell settings put system screen_off_timeout 60000
+adb shell settings put secure enabled_accessibility_services $P/$P.Accesso
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 6
+adb shell svc wifi disable; sleep 8
+foto 26-veli
+# il riquadro sopra lo schermo non compare nell'elenco degli elementi: si tocca dov'è, in alto al centro, stando sulla home
+adb shell input keyevent HOME; sleep 2
+dpi=$(adb shell wm density | grep -o '[0-9]*' | tail -1); larga=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | cut -dx -f1)
+for dp in 80 95 110 125; do adb shell input tap $((larga / 2)) $((dp * dpi / 160)); sleep 1; done
+adb shell cmd statusbar expand-notifications; sleep 3; foto 27-pulsanti
+# i pulsanti si vedono solo con la notifica aperta: prima si apre il gruppo di Scorciatoie, poi la notifica
+premuto=
+for giro in 1 2 3 4; do
+  if tocca "Vai" || tocca "VAI"; then premuto=1; break; fi
+  adb exec-out cat /sdcard/u.xml > /tmp/u.xml
+  xy=$(python3 - <<'PY'
+import re, xml.etree.ElementTree as E
+nodi = list(E.parse('/tmp/u.xml').iter('node'))
+def freccia(dopo):
+    vista = False
+    for n in nodi:
+        if n.get('text') == dopo: vista = True
+        elif vista and n.get('text') in ('Silent', 'Android System'): return None
+        if vista and n.get('content-desc') == 'Expand':
+            a = list(map(int, re.findall(r'\d+', n.get('bounds'))))
+            return (a[0] + a[2]) // 2, (a[1] + a[3]) // 2
+p = freccia('Scegli') or freccia('Scorciatoie')
+if p: print(*p)
+PY
+)
+  [ -n "$xy" ] && adb shell input tap $xy; sleep 2
+done
+[ -n "$premuto" ] || adb exec-out cat /sdcard/u.xml | grep -o 'text="[^"]\+"\|content-desc="[^"]\+"' | tr '\n' ' '
+sleep 2
+adb shell cmd statusbar collapse; sleep 2
+adb shell settings put system screen_off_timeout 120000; sleep 20
+adb shell svc wifi enable; sleep 4
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3
+tocca "Diario"; sleep 2; foto 28-terzo-gruppo
+for v in g-fatto g-pulsante g-toccato "g-impostazione 120000" g-crono g-solo; do vedo "$v"; done
+if adb exec-out cat /sdcard/u.xml | grep -qF "✖"; then adb exec-out cat /sdcard/u.xml | grep -o 'text="[^"]*✖[^"]*"'; echo "::error::un'azione è fallita"; exit 1; fi
+adb shell settings put system screen_off_timeout 600000
+adb shell settings put secure enabled_accessibility_services none
 
 # popup dell'aggiornamento: app vecchia, senza rete all'apertura, e poi la rete torna mentre si è in un'altra schermata
 adb shell am force-stop $P

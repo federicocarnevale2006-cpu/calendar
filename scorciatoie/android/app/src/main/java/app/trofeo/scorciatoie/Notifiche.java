@@ -47,6 +47,14 @@ public final class Notifiche extends NotificationListenerService {
         return s.length() > 500 ? s.substring(0, 500) : s;
     }
 
+    static void posticipa(String app, int minuti) throws Exception {
+        Notifiche n = viva;
+        if (n == null) throw new Exception("manca il permesso: Accesso alle notifiche");
+        if (app.isEmpty()) throw new Exception("scegli l'app");
+        for (StatusBarNotification x : n.getActiveNotifications())
+            if (x.getPackageName().equals(app) && x.isClearable()) n.snoozeNotification(x.getKey(), minuti * 60_000L);
+    }
+
     static void apri(String app) throws Exception {
         android.app.PendingIntent p = ultima(app).getNotification().contentIntent;
         if (p == null) throw new Exception("quella notifica non si apre");

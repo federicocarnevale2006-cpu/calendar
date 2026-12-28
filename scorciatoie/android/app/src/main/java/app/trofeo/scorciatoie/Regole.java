@@ -54,6 +54,14 @@ final class Regole {
                 if (soglia < 0 || prima < 0 || ora < 0) return false;
                 return b.tipo.equals("BUIO") ? prima >= soglia && ora < soglia : prima <= soglia && ora > soglia;
             }
+            case "USB_DISPOSITIVO_ON": case "USB_DISPOSITIVO_OFF": return dentro(e.s("testo"), b.s("contiene"));
+            case "NOTIFICA_PULSANTE": return b.s("pulsante").trim().isEmpty() || b.s("pulsante").trim().equalsIgnoreCase(e.s("testo"));
+            case "TESTO_TOCCATO": return dentro(e.s("testo"), b.s("contiene"));
+            case "IMPOSTAZIONE_CAMBIATA": return b.s("tabella").equals(e.s("tabella")) && b.s("nome").trim().equals(e.s("nome"));
+            case "CRONO_SUPERA": return b.s("crono").trim().equals(e.s("crono")) && b.s("secondi").equals(e.s("secondi"));
+            case "DATI_SUPERA": return b.s("mb").equals(e.s("mb"));
+            case "FILE_NUOVO":
+                return !b.s("cartella").isEmpty() && b.s("cartella").equals(e.s("cartella")) && dentro(e.s("testo"), b.s("contiene"));
             case "ZONA_ENTRA": case "ZONA_ESCI":
                 return !b.s("zona").isEmpty() && b.s("zona").equals(e.s("zona")) && b.s("raggio").equals(e.s("raggio"));
             case "WIFI_NOME_ON": case "WIFI_NOME_OFF":
@@ -120,10 +128,20 @@ final class Regole {
 
     /** Una condizione che non si capisce vale «no»: meglio non fare niente. */
     /** Tutte vere, oppure almeno una se l'automazione lo chiede. Senza condizioni: sempre. */
-    static boolean condizioni(Automazione a, Stato s) {
+    static boolean condizioni(Automazione a, Stato s) { return condizioni(a, s, null); }
+
+    static boolean condizioni(Automazione a, Stato s, Evento e) {
         if (a.se.isEmpty()) return true;
-        for (Blocco b : a.se) if (vale(b, s) == a.unaBasta) return a.unaBasta;
+        for (Blocco b : a.se) if (vale(a, b, s, e) == a.unaBasta) return a.unaBasta;
         return !a.unaBasta;
+    }
+
+    /** Come sotto, ma sa anche da quale «Quando» è partita l'automazione. */
+    static boolean vale(Automazione a, Blocco b, Stato s, Evento e) {
+        if (!b.tipo.equals("S_EVENTO")) return vale(b, s);
+        int n = b.n("n", 0) - 1;
+        boolean si = e != null && n >= 0 && n < a.quando.size() && scatta(a, a.quando.get(n), e);
+        return "1".equals(b.s("non")) != si;
     }
 
     /** Con «non» la condizione vale al contrario. */
@@ -185,6 +203,15 @@ final class Regole {
             case "S_MIC_MUTO": return uguale(s, "micMuto", b.s("stato"));
             case "S_HOTSPOT": return uguale(s, "hotspot", b.s("stato"));
             case "S_NFC": return uguale(s, "nfc", b.s("stato"));
+            case "S_AUTO": return uguale(s, "auto", b.s("stato"));
+            case "S_AOD": return uguale(s, "aod", b.s("stato"));
+            case "S_TETHER_USB": return uguale(s, "tetherUsb", b.s("stato"));
+            case "S_IMPOSTAZIONE": return confronta(s.info("impostazione:" + b.s("tabella") + ":" + b.s("nome").trim()), b.s("confronto"), b.s("valore"));
+            case "S_ACCESSIBILITA": return uguale(s, "accessibilita", b.s("stato"));
+            case "S_SHIZUKU": return uguale(s, "shizuku", b.s("stato"));
+            case "S_DEBUG_USB": return uguale(s, "debugUsb", b.s("stato"));
+            case "S_IP": return !b.s("ip").trim().isEmpty() && s.info("ip").startsWith(b.s("ip").trim());
+            case "S_CRONO": return s.info("crono:" + b.s("crono").trim()).equals(b.s("stato"));
             case "S_ROAMING": return uguale(s, "roaming", b.s("stato"));
             case "S_ROTAZIONE": return uguale(s, "rotazione", b.s("stato"));
             case "S_TASTIERA": return uguale(s, "tastiera", b.s("stato"));
@@ -378,7 +405,7 @@ final class Regole {
             boolean si = false;
             for (Blocco b : a.quando) if (scatta(a, b, e)) { si = true; break; }
             if (!si) continue;
-            si = condizioni(a, s);
+            si = condizioni(a, s, e);
             if (si) esito.add(a);
         }
         return esito;

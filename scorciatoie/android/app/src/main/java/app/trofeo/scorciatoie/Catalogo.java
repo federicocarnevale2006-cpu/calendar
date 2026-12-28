@@ -12,7 +12,7 @@ final class Catalogo {
     static final int QUANDO = 0, SE = 1, FAI = 2;
 
     /** Come si sceglie un valore. */
-    enum Come { SCELTA, NUMERO, TESTO, ORA, GIORNI, BLUETOOTH, APP, APP_O_TUTTE, AUTOMAZIONE, VARIABILE, CONDIZIONE, ZONA, IMMAGINE, TAG, CODICE, FILE, CARTELLA }
+    enum Come { SCELTA, NUMERO, TESTO, ORA, GIORNI, BLUETOOTH, APP, APP_O_TUTTE, AUTOMAZIONE, VARIABILE, CONDIZIONE, ZONA, IMMAGINE, TAG, CODICE, FILE, CARTELLA, SCORCIATOIA, SUONERIA }
 
     static final class Campo {
         final String chiave, nome, iniziale; final Come come; final String[] scelte; final int min, max;
@@ -415,6 +415,72 @@ final class Catalogo {
         f("SCHERMO_LEGGI", "Schermo", "👀", "Leggi il testo sullo schermo", "accessibilita", di("nome", "Salva nella variabile", Come.VARIABILE, ""));
         f("APP_ELENCO", "Applicazioni", "📱", "Elenco delle app installate", "", di("nome", "Salva nella variabile", Come.VARIABILE, ""));
         f("NOTIFICHE_ELENCO", "Notifiche", "🗒️", "Elenco delle notifiche", "ascolto", di("nome", "Salva nella variabile", Come.VARIABILE, ""));
+        q("FILE_NUOVO", "Eventi del dispositivo", "📥", "File nuovo o cambiato in una cartella", "", di("cartella", "Quale cartella", Come.CARTELLA, ""), testo("contiene", "Nel nome (vuoto = tutti)", ""));
+        s("S_EVENTO", "Specifiche di Scorciatoie", "🔢", "Partita dal «Quando» numero", "", numero("n", "Numero", 1, 1, 20));
+        f("FILE_SPOSTA", "File", "✂️", "Sposta un file in una cartella", "", di("file", "Quale file", Come.FILE, ""), di("cartella", "In quale cartella", Come.CARTELLA, ""));
+        f("FILE_NUOVO_METTI", "File", "🗂️", "Metti il file nuovo in una cartella", "", scelta("cosa", "Cosa fare", "copialo", "spostalo"), di("cartella", "In quale cartella", Come.CARTELLA, ""));
+        q("ORA_CAMBIATA", "Data/Orario", "🕰️", "Ora o fuso orario cambiati", "");
+        q("IP_CAMBIATO", "Connettività", "🔢", "Cambia l'indirizzo IP", "");
+        q("USB_DISPOSITIVO_ON", "Eventi del dispositivo", "🔌", "Dispositivo USB collegato", "", testo("contiene", "Nel nome (vuoto = tutti)", ""));
+        q("USB_DISPOSITIVO_OFF", "Eventi del dispositivo", "⏏️", "Dispositivo USB staccato", "", testo("contiene", "Nel nome (vuoto = tutti)", ""));
+        s("S_ACCESSIBILITA", "Specifiche di Scorciatoie", "♿", "Accessibilità di Scorciatoie", "", scelta("stato", "Deve essere", "accesa", "spenta"));
+        s("S_SHIZUKU", "Specifiche di Scorciatoie", "🛠️", "Shizuku", "", scelta("stato", "Deve essere", "avviato", "fermo"));
+        s("S_DEBUG_USB", "Stato del dispositivo", "🐞", "Debug USB", "", scelta("stato", "Deve essere", "acceso", "spento"));
+        s("S_IP", "Connettività", "🔢", "Indirizzo IP", "", testo("ip", "Comincia con (es. 192.168.1.)", ""));
+        s("S_CRONO", "Data/Orario", "⏱️", "Cronometro", "", testo("crono", "Nome del cronometro", "1"), scelta("stato", "Deve essere", "in funzione", "fermo"));
+        f("PER_OGNI", "Condizioni/Loop", "🔂", "Per ogni voce di un elenco", "", testo("elenco", "Voci separate da virgola o a capo", "{v:elenco}"), di("nome", "Metti la voce nella variabile", Come.VARIABILE, ""));
+        f("FINE_PER", "Condizioni/Loop", "⏹️", "Fine per ogni", "");
+        f("ASPETTA_FINCHE", "Condizioni/Loop", "⏳", "Aspetta finché una condizione è vera", "", di("c", "Quale condizione", Come.CONDIZIONE, ""),
+                numero("minuti", "Al massimo per quanti minuti", 5, 1, 60), scelta("poi", "Se non succede", "vai avanti lo stesso", "fermati"));
+        f("FERMA_AUTOMAZIONE", "Lista Macro", "🛑", "Ferma un'automazione in corso", "", di("quale", "Quale automazione", Come.AUTOMAZIONE, ""));
+        f("APP_ATTIVA", "Applicazioni", "🚫", "Disattiva o riattiva un'app (Shizuku)", "shizuku", di("app", "Quale app", Come.APP, ""), scelta("stato", "Cosa fare", "disattiva", "riattiva"));
+        f("RIAVVIA", "Azioni del dispositivo", "🔄", "Riavvia o spegni il telefono (Shizuku)", "shizuku", scelta("cosa", "Cosa fare", "riavvia", "spegni"));
+        f("DENSITA", "Schermo", "🔍", "Grandezza di tutto sullo schermo (Shizuku)", "shizuku", scelta("cosa", "Cosa fare", "imposta", "torna normale"), numero("dpi", "Densità (più alta = più grande)", 420, 240, 640));
+        f("CARATTERE", "Schermo", "🔠", "Grandezza del testo (Shizuku)", "shizuku", scelta("quanto", "Testo", "normale", "piccolo", "grande", "molto grande"));
+        f("PING", "Connettività", "📶", "Prova se un indirizzo risponde", "", testo("host", "Indirizzo (es. 192.168.1.1)", ""), di("nome", "Salva sì/no nella variabile", Come.VARIABILE, ""));
+        f("UDP", "Connettività", "📨", "Manda un comando UDP", "", testo("host", "Indirizzo", ""), numero("porta", "Porta", 9000, 1, 65535), testo("testo", "Testo da mandare", ""));
+        f("ESPORTA_DIARIO", "File", "🧾", "Salva il diario in Download", "");
+        q("NOTIFICA_PULSANTE", "Input utente", "🔳", "Tocchi un pulsante di una notifica di Scorciatoie", "", testo("pulsante", "Quale pulsante (vuoto = tutti)", ""));
+        q("TESTO_TOCCATO", "Input utente", "👆", "Tocchi il testo sopra lo schermo", "", testo("contiene", "Nel testo (vuoto = tutti)", ""));
+        q("AUTO_ON", "Connettività", "🚗", "Collegato ad Android Auto", "");
+        q("AUTO_OFF", "Connettività", "🅿️", "Scollegato da Android Auto", "");
+        q("IMPOSTAZIONE_CAMBIATA", "Eventi del dispositivo", "⚙️", "Cambia un'impostazione di Android", "", scelta("tabella", "Dove", "system", "secure", "global"), testo("nome", "Nome dell'impostazione", "screen_off_timeout"));
+        q("CRONO_SUPERA", "Data/Orario", "⏲️", "Il cronometro supera un tempo", "", testo("crono", "Nome del cronometro", "1"), numero("secondi", "Secondi", 60, 1, 86400));
+        q("DATI_SUPERA", "Connettività", "📊", "Dati mobili oltre una soglia (dall'accensione)", "", numero("mb", "MB", 500, 1, 100000));
+        q("TETHER_USB_ON", "Connettività", "🔗", "Internet via USB acceso", "");
+        q("TETHER_USB_OFF", "Connettività", "⛓️", "Internet via USB spento", "");
+        s("S_AUTO", "Connettività", "🚗", "Android Auto", "", scelta("stato", "Deve essere", "collegato", "scollegato"));
+        s("S_AOD", "Stato del dispositivo", "🌙", "Schermo sempre attivo (ambientale)", "", scelta("stato", "Deve essere", "acceso", "spento"));
+        s("S_TETHER_USB", "Connettività", "🔗", "Internet via USB", "", scelta("stato", "Deve essere", "acceso", "spento"));
+        s("S_IMPOSTAZIONE", "Stato del dispositivo", "⚙️", "Valore di un'impostazione di Android", "", scelta("tabella", "Dove", "system", "secure", "global"), testo("nome", "Nome dell'impostazione", "screen_off_timeout"), scelta("confronto", "Deve essere", "uguale a", "diverso da", "maggiore di", "minore di"), testo("valore", "Valore", ""));
+        f("NOTIFICA_PULSANTI", "Notifiche", "🔳", "Notifica con pulsanti", "", testo("titolo", "Titolo", "Scorciatoie"), testo("testo", "Testo", "Cosa faccio?"),
+                testo("p1", "Primo pulsante", "Sì"), testo("p2", "Secondo (facoltativo)", "No"), testo("p3", "Terzo (facoltativo)", ""), scelta("come", "Come appare", "normale", "scende dall'alto"));
+        f("LUCE_BORDO", "Schermo", "🌈", "Luce sul bordo dello schermo", "sopra", scelta("colore", "Colore", "viola", "rosso", "verde", "blu", "bianco"), numero("secondi", "Per quanti secondi", 5, 1, 60));
+        f("OSCURA", "Schermo", "🕶️", "Scurisci lo schermo", "sopra", scelta("cosa", "Cosa fare", "scurisci", "togli"), numero("percento", "Quanto (%)", 50, 10, 80));
+        f("BLOCCA_TOCCHI", "Schermo", "🧤", "Blocca i tocchi per un po'", "sopra", numero("secondi", "Per quanti secondi", 30, 5, 600));
+        f("ROTAZIONE_BLOCCA", "Schermo", "🧭", "Blocca lo schermo in verticale o orizzontale", "scrivi", scelta("verso", "Come", "verticale", "orizzontale", "libera"));
+        f("SUONERIA_IMPOSTA", "Volume", "🎼", "Cambia suoneria o suono", "scrivi", scelta("tipo", "Quale", "suoneria", "notifiche", "sveglia"), di("suono", "Quale suono", Come.SUONERIA, ""));
+        f("NOTIFICHE_POSTICIPA", "Notifiche", "💤", "Nascondi le notifiche di un'app per un po'", "ascolto", di("app", "Quale app", Come.APP, ""), numero("minuti", "Per quanti minuti", 30, 1, 1440));
+        f("ASSISTENTE_VOCALE", "Applicazioni", "🗣️", "Apri la ricerca vocale", "sopra");
+        f("SCANSIONE_WIFI", "Connettività", "📡", "Elenco delle reti Wi-Fi vicine", "posizione", di("nome", "Salva nella variabile", Come.VARIABILE, ""));
+        f("IMPOSTAZIONE", "Azioni del dispositivo", "⚙️", "Cambia un'impostazione di Android (Shizuku)", "shizuku", scelta("tabella", "Dove", "system", "secure", "global"), testo("nome", "Nome dell'impostazione", "screen_off_timeout"), testo("valore", "Valore", ""));
+        f("MODO_AUTO", "Azioni del dispositivo", "🚘", "Modalità auto (Shizuku)", "shizuku", scelta("stato", "Cosa fare", "accendi", "spegni"));
+        f("SOLO_UNO", "Condizioni/Loop", "1️⃣", "Se sta già girando, fermati", "");
+        f("TRASCRIVI", "File", "📝", "Trascrivi un audio (sul telefono)", "",
+                scelta("da", "Quale audio", "il file condiviso o aperto", "l'ultima registrazione", "il file scelto"),
+                di("file", "Il file (solo con «il file scelto»)", Come.FILE, ""),
+                scelta("lingua", "Lingua parlata", "italiano", "inglese", "riconosci da sola"),
+                scelta("uscita", "Il testo", "nella lingua parlata", "tradotto in inglese"),
+                scelta("modello", "Precisione", "veloce (60 MB)", "precisa (190 MB)"),
+                scelta("anche", "Poi", "copialo negli appunti", "salvalo in Download", "tienilo solo nella variabile"),
+                di("nome", "Salva nella variabile", Come.VARIABILE, ""));
+        f("TRADUCI", "File", "🌍", "Traduci un testo (sul telefono)", "",
+                testo("testo", "Che testo", "{testo}"),
+                scelta("verso", "Direzione", "italiano → inglese", "inglese → italiano"),
+                scelta("anche", "Poi", "copialo negli appunti", "leggilo ad alta voce", "tienilo solo nella variabile"),
+                di("nome", "Salva nella variabile", Come.VARIABILE, ""));
+        f("SCORCIATOIA_APRI", "Applicazioni", "⤴️", "Avvia una scorciatoia di un'altra app", "sopra", di("scorciatoia", "Quale scorciatoia", Come.SCORCIATOIA, ""));
+        f("HOTSPOT_SHIZUKU", "Connettività", "📡", "Hotspot (Shizuku)", "shizuku", scelta("stato", "Cosa fare", "accendi", "spegni"), testo("nome", "Nome della rete", "Telefono"), testo("password", "Password (almeno 8)", ""));
     }
 
     static Tipo tipo(int genere, String id) {
@@ -460,6 +526,9 @@ final class Catalogo {
             else if (c.come == Come.CODICE) v = "codice " + (v.length() < 4 ? "?" : v.substring(0, 4) + "…");
             else if (c.come == Come.TAG) v = v.isEmpty() ? "prepara il tag" : "tag preparato";
             else if (c.come == Come.IMMAGINE) v = v.isEmpty() ? "scegli l'immagine" : "immagine scelta";
+            else if (c.come == Come.SUONERIA) v = v.isEmpty() ? "scegli il suono" : b.s(c.chiave + "_nome");
+            else if (c.come == Come.SCORCIATOIA) v = v.isEmpty() ? "scegli la scorciatoia" : b.s(c.chiave + "_nome");
+            else if (c.chiave.equals("password")) v = v.isEmpty() ? "" : "password nascosta";
             else if (c.come == Come.FILE) v = v.isEmpty() ? "scegli il file" : b.s(c.chiave + "_nome");
             else if (c.come == Come.CARTELLA) v = v.isEmpty() ? "scegli la cartella" : "in " + b.s(c.chiave + "_nome");
             else if (c.chiave.equals("raggio")) v = v + " m";

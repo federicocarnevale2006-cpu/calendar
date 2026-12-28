@@ -67,12 +67,23 @@ final class Icone {
         + "S_NFC=e1bb|S_ROAMING=e80b|S_ROTAZIONE=eb31|S_LUMINOSITA=e1ae|S_TASTIERA=e312|"
         + "S_FACCIA=ea37|S_INSTALLATA=e8a9|S_AUTOMAZIONE=e86c|S_IN_CORSO=e566|S_SQUILLA=e0d1|"
         + "S_VIVAVOCE=e0d2|FILE_LEGGI=ea19|FILE_APRI=e2c8|FILE_COPIA=e173|CALENDARIO_PREPARA=e878|"
-        + "CALENDARIO_PROSSIMO=e616|SCHERMO_LEGGI=e8f4|APP_ELENCO=e8ef|NOTIFICHE_ELENCO=e0ee|Applicazioni=e5c3|"
-        + "Batteria/Energia=e1a3|Chiamata/SMS=e0b0|Connettività=e63e|Data/Orario=e8b5|Eventi del dispositivo=e1b1|"
-        + "Input utente=e913|Località=e55f|Sensori=e51e|Specifiche di Scorciatoie=ea0b|Media=e038|"
-        + "Notifiche=e7f4|Schermo=e32c|Stato del dispositivo=e0de|Telefono=e0cd|Volume=e050|"
-        + "Azioni del dispositivo=e037|Camera/Cartella=e412|Condizioni/Loop=e028|File=e2c7|Impostazioni del dispositivo=e8b8|"
-        + "Interazioni web=e894|Lista Macro=e896|Messaggistica=e0c9|Registro=ef42|Variabili=ead3|";
+        + "CALENDARIO_PROSSIMO=e616|SCHERMO_LEGGI=e8f4|APP_ELENCO=e8ef|NOTIFICHE_ELENCO=e0ee|FILE_NUOVO=f090|"
+        + "S_EVENTO=e242|FILE_SPOSTA=f08b|FILE_NUOVO_METTI=e2c7|SCORCIATOIA_APRI=e0ec|HOTSPOT_SHIZUKU=e1e2|"
+        + "TRASCRIVI=e91f|TRADUCI=e8e2|ORA_CAMBIATA=e0ec|IP_CAMBIATO=e8d4|USB_DISPOSITIVO_ON=e1e0|"
+        + "USB_DISPOSITIVO_OFF=e4fa|S_ACCESSIBILITA=e84e|S_SHIZUKU=e869|S_DEBUG_USB=e868|S_IP=f045|"
+        + "S_CRONO=e425|PER_OGNI=eb6b|FINE_PER=e5dd|ASPETTA_FINCHE=ea5b|FERMA_AUTOMAZIONE=e99a|"
+        + "APP_ATTIVA=e14b|RIAVVIA=f053|DENSITA=e8ff|CARATTERE=e245|PING=e640|"
+        + "UDP=e163|ESPORTA_DIARIO=f071|NOTIFICA_PULSANTE=f1c1|TESTO_TOCCATO=e913|AUTO_ON=e531|"
+        + "AUTO_OFF=ebf0|IMPOSTAZIONE_CAMBIATA=e8b8|CRONO_SUPERA=e858|DATI_SUPERA=e1af|TETHER_USB_ON=e157|"
+        + "TETHER_USB_OFF=e16f|S_AUTO=e940|S_AOD=f03d|S_TETHER_USB=e8be|S_IMPOSTAZIONE=e429|"
+        + "NOTIFICA_PULSANTI=e172|LUCE_BORDO=e518|OSCURA=e3a7|BLOCCA_TOCCHI=f1b0|ROTAZIONE_BLOCCA=e1c0|"
+        + "SUONERIA_IMPOSTA=e405|NOTIFICHE_POSTICIPA=e046|ASSISTENTE_VOCALE=e31d|SCANSIONE_WIFI=eb31|IMPOSTAZIONE=ea3c|"
+        + "MODO_AUTO=e62c|SOLO_UNO=e400|Applicazioni=e5c3|Batteria/Energia=e1a3|Chiamata/SMS=e0b0|"
+        + "Connettività=e63e|Data/Orario=e8b5|Eventi del dispositivo=e1b1|Input utente=e913|Località=e55f|"
+        + "Sensori=e51e|Specifiche di Scorciatoie=ea0b|Media=e038|Notifiche=e7f4|Schermo=e32c|"
+        + "Stato del dispositivo=e0de|Telefono=e0cd|Volume=e050|Azioni del dispositivo=e037|Camera/Cartella=e412|"
+        + "Condizioni/Loop=e028|File=e2c7|Impostazioni del dispositivo=e8b8|Interazioni web=e894|Lista Macro=e896|"
+        + "Messaggistica=e0c9|Registro=ef42|Variabili=ead3|";
 
     private static final Map<String, String> MAPPA = new HashMap<>();
     static {

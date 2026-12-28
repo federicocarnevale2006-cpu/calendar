@@ -9,6 +9,7 @@ android {
         targetSdk 35
         versionCode ((System.getenv("BUILD_NUMBER") ?: "1") as Integer)
         versionName "1.0." + (System.getenv("BUILD_NUMBER") ?: "0")
+        externalNativeBuild { cmake { arguments "-DANDROID_STL=c++_shared" ; targets "trascrivi" } }
     }
     signingConfigs {
         release {
@@ -25,6 +26,9 @@ android {
         debug { ndk { abiFilters "x86_64" } }
     }
     buildFeatures { aidl true }
+    // Whisper (trascrizione) si compila qui dai sorgenti controllati
+    externalNativeBuild { cmake { path "src/main/cpp/CMakeLists.txt"; version "3.22.1" } }
+    packagingOptions { jniLibs { useLegacyPackaging true } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 
@@ -34,6 +38,7 @@ def IMPRONTE = [
         "annotation-1.3.0.jar": "97dc45afefe3a1e421da42b8b6e9f90491477c45fc6178203e3a5e8a05ee8553",
         "api-13.1.5.aar": "4def9bde498ef8626614c2fc5db9af4749c86f16f6c33e3f5658d35e70bab59b",
         "core-3.5.3.jar": "8d8064c1636fdaef7189dd9055c7d59950a8940a12f2293956446ec3c109fd82",
+        "onnxruntime-android-1.22.0.aar": "04a4617a9c797cf49225595e45b5546081cb34c86ac817581141577d3b7dbfe2",
         "provider-13.1.5.aar": "b0f18cd9812464ec171c53cac93a819fe411718a3965c311f01eb4de265381b3",
         "shared-13.1.5.aar": "4659642c9339be0a26e9c65bb8648f7ad6d8f4a465f557993ccbc78802381635",
         "tesseract4android-4.9.0.aar": "bce5d6413a1a5ae3d7240033fbbc851ba3217d0a08d9769400e17a077f42cb2a"
@@ -62,5 +67,7 @@ dependencies {
     implementation "cz.adaptech.tesseract4android:tesseract4android:4.9.0"
     implementation "dev.rikka.shizuku:api:13.1.5"
     implementation "dev.rikka.shizuku:provider:13.1.5"
+    // traduzione: esegue i modelli sul telefono
+    implementation "com.microsoft.onnxruntime:onnxruntime-android:1.22.0"
     testImplementation "junit:junit:4.13.2"
 }

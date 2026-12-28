@@ -50,7 +50,7 @@ public final class MainActivity extends Activity {
     private final List<String> daUnire = new ArrayList<>();  // chi entra nella stessa scheda al salvataggio
     private Aggiornamento aggiornamento;
     private int nuovaBuild, proposta;
-    private static final int IMMAGINE = 9, SCEGLI_FILE = 41, SCEGLI_CARTELLA = 42;
+    private static final int IMMAGINE = 9, SCEGLI_FILE = 41, SCEGLI_CARTELLA = 42, SCEGLI_SCORCIATOIA = 43, SCEGLI_SUONERIA = 44;
     private Fatto sceltaImmagine;
     private long ultimoControllo, lasciata;
     private final android.os.Handler giroControllo = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -454,6 +454,7 @@ public final class MainActivity extends Activity {
             // «Se» e «Ripeti» arrivano già chiusi: quello che ci va dentro si sposta con le frecce
             if (b.tipo.equals("SE")) blocchi.add(new Blocco("FINE_SE"));
             if (b.tipo.equals("RIPETI")) blocchi.add(new Blocco("FINE_RIPETI"));
+            if (b.tipo.equals("PER_OGNI")) blocchi.add(new Blocco("FINE_PER"));
             modifica(a);
             impostazioni(t, b, 0, () -> modifica(a));
         };
@@ -648,8 +649,13 @@ public final class MainActivity extends Activity {
 
     /** Chiede i valori del blocco, uno dopo l'altro. */
     private void impostazioni(Catalogo.Tipo t, Blocco b, int n, Runnable fine) {
-        if (n >= t.campi.length) { fine.run(); return; }
+        if (n >= t.campi.length) { fine.run(); 
+            if ("TRASCRIVI".equals(b.tipo)) proponiModello(Lingue.di(b.s("modello")));
+            if ("TRADUCI".equals(b.tipo)) proponiModello(b.s("verso").startsWith("italiano") ? Lingue.IT_EN : Lingue.EN_IT);
+            return;
+        }
         Catalogo.Campo c = t.campi[n];
+        if ("TRASCRIVI".equals(b.tipo) && c.come == Catalogo.Come.FILE && !"il file scelto".equals(b.s("da"))) { impostazioni(t, b, n + 1, fine); return; }
         Fatto avanti = (valore, nome) -> {
             b.p.put(c.chiave, valore);
             if (nome != null) b.p.put(c.chiave + "_nome", nome);
@@ -667,6 +673,16 @@ public final class MainActivity extends Activity {
                 sceltaImmagine = avanti;
                 if (c.come == Catalogo.Come.FILE) startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE), SCEGLI_FILE);
                 else startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), SCEGLI_CARTELLA);
+                break;
+            }
+            case SCORCIATOIA: scorciatoiaAltraApp(c, avanti); break;
+            case SUONERIA: {
+                sceltaImmagine = avanti;
+                int tipo = "notifiche".equals(b.s("tipo")) ? android.media.RingtoneManager.TYPE_NOTIFICATION
+                        : "sveglia".equals(b.s("tipo")) ? android.media.RingtoneManager.TYPE_ALARM : android.media.RingtoneManager.TYPE_RINGTONE;
+                startActivityForResult(new Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER)
+                        .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE, tipo)
+                        .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false), SCEGLI_SUONERIA);
                 break;
             }
             case TAG: preparaTag(avanti); break;
@@ -945,6 +961,14 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onActivityResult(int che, int esito, Intent dati) {
+        if (che == SCEGLI_SCORCIATOIA && esito == RESULT_OK && dati != null) { scorciatoiaScelta(dati); return; }
+        if (che == SCEGLI_SUONERIA && esito == RESULT_OK && dati != null) {
+            android.net.Uri u = dati.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
+            if (u == null || sceltaImmagine == null) return;
+            android.media.Ringtone suono = android.media.RingtoneManager.getRingtone(this, u);
+            sceltaImmagine.con(u.toString(), suono == null ? "suono scelto" : suono.getTitle(this));
+            return;
+        }
         if (esito != RESULT_OK || dati == null || dati.getData() == null) return;
         try {
             if (che == IMMAGINE) {
@@ -952,12 +976,15 @@ public final class MainActivity extends Activity {
                 if (sceltaImmagine != null) sceltaImmagine.con(dati.getData().toString(), null);
             } else if (che == SCEGLI_FILE || che == SCEGLI_CARTELLA) {
                 Uri u = dati.getData();
-                getContentResolver().takePersistableUriPermission(u, che == SCEGLI_FILE ? Intent.FLAG_GRANT_READ_URI_PERMISSION
-                        : Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                // scrivere serve alle cartelle e a «sposta»; per un file solo se Android lo concede
+                int dati_ = dati.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                getContentResolver().takePersistableUriPermission(u, dati_ == 0 ? Intent.FLAG_GRANT_READ_URI_PERMISSION : dati_);
                 if (sceltaImmagine != null) sceltaImmagine.con(u.toString(), nomeDocumento(u, che == SCEGLI_CARTELLA));
             } else if (che == ESPORTA) {
                 try (OutputStream out = getContentResolver().openOutputStream(dati.getData(), "wt")) {
-                    out.write(Automazione.scriviTutte(App.tutte(this)).getBytes(StandardCharsets.UTF_8));
+                    List<Automazione> copie = Automazione.leggiTutte(Automazione.scriviTutte(App.tutte(this)));
+                    for (Automazione a : copie) for (Blocco k : a.fai) if (k.tipo.equals("HOTSPOT_SHIZUKU")) k.p.remove("password");
+                    out.write(Automazione.scriviTutte(copie).getBytes(StandardCharsets.UTF_8));
                 }
                 Toast.makeText(this, "Copia salvata", Toast.LENGTH_SHORT).show();
             } else if (che == APRI) {
@@ -965,16 +992,62 @@ public final class MainActivity extends Activity {
                 try (InputStream in = getContentResolver().openInputStream(dati.getData())) { b = App.leggi(in, 1_000_000); }
                 List<Automazione> nuove = Automazione.leggiTutte(new String(b, StandardCharsets.UTF_8));
                 new Foglio(st, "Aggiungere " + nuove.size() + " automazioni?")
-                        .testo("Arrivano spente: controllale e accendile." + (nuove.stream().anyMatch(x -> x.quando.stream().anyMatch(y -> y.tipo.equals("WEBHOOK") || y.tipo.equals("INTENT_RICEVUTO"))) || nuove.stream().anyMatch(x -> x.fai.stream().anyMatch(y -> y.tipo.equals("WEB") || y.tipo.equals("SMS_INVIA") || y.tipo.equals("WHATSAPP") || y.tipo.equals("CHIAMA_SUBITO") || y.tipo.equals("NOTIFICA_RISPONDI") || y.tipo.equals("VIDEO") || y.tipo.equals("METEO") || y.tipo.equals("INTENT_INVIA") || y.tipo.equals("SHELL") || y.tipo.equals("INTERRUTTORE_SHIZUKU") || y.tipo.equals("CHIUDI_APP") || y.tipo.equals("OCR_LEGGI") || y.tipo.equals("JAVASCRIPT") || y.tipo.equals("AI_CHIEDI") || y.tipo.equals("SCHERMO_LEGGI") || y.tipo.equals("NOTIFICHE_ELENCO") || y.tipo.equals("FOTO") || y.tipo.equals("REGISTRA") || y.tipo.startsWith("TOCCA") || y.tipo.equals("SCRIVI_CAMPO")))
+                        .testo("Arrivano spente: controllale e accendile." + (nuove.stream().anyMatch(x -> x.quando.stream().anyMatch(y -> y.tipo.equals("WEBHOOK") || y.tipo.equals("INTENT_RICEVUTO"))) || nuove.stream().anyMatch(x -> x.fai.stream().anyMatch(y -> y.tipo.equals("WEB") || y.tipo.equals("SMS_INVIA") || y.tipo.equals("WHATSAPP") || y.tipo.equals("CHIAMA_SUBITO") || y.tipo.equals("NOTIFICA_RISPONDI") || y.tipo.equals("VIDEO") || y.tipo.equals("METEO") || y.tipo.equals("INTENT_INVIA") || y.tipo.equals("SHELL") || y.tipo.equals("INTERRUTTORE_SHIZUKU") || y.tipo.equals("CHIUDI_APP") || y.tipo.equals("OCR_LEGGI") || y.tipo.equals("JAVASCRIPT") || y.tipo.equals("AI_CHIEDI") || y.tipo.equals("IMPOSTAZIONE") || y.tipo.equals("MODO_AUTO") || y.tipo.equals("BLOCCA_TOCCHI") || y.tipo.equals("APP_ATTIVA") || y.tipo.equals("RIAVVIA") || y.tipo.equals("UDP") || y.tipo.equals("PING") || y.tipo.equals("FILE_SPOSTA") || y.tipo.equals("FILE_NUOVO_METTI") || y.tipo.equals("HOTSPOT_SHIZUKU") || y.tipo.equals("SCHERMO_LEGGI") || y.tipo.equals("NOTIFICHE_ELENCO") || y.tipo.equals("FOTO") || y.tipo.equals("REGISTRA") || y.tipo.startsWith("TOCCA") || y.tipo.equals("SCRIVI_CAMPO")))
                                 ? "\n\nAttenzione: alcune mandano dati o SMS, toccano lo schermo, scattano o registrano da sole. Controllale bene prima di accenderle." : ""))
                         .pulsante("Aggiungi", true, 0, () -> {
                             for (Automazione a : nuove) { a.id = ""; a.attiva = false;
                                 // i collegamenti segreti arrivati da fuori li conosce anche chi ha fatto il file: se ne creano di nuovi
-                                for (Blocco k : a.quando) if (k.tipo.equals("WEBHOOK") || k.tipo.equals("INTENT_RICEVUTO")) k.p.put("codice", Catalogo.codice()); App.salva(this, a); }
+                                for (Blocco k : a.quando) if (k.tipo.equals("WEBHOOK") || k.tipo.equals("INTENT_RICEVUTO")) k.p.put("codice", Catalogo.codice());
+                                for (Blocco k : a.fai) if (k.tipo.equals("SCORCIATOIA_APRI")) k.p.remove("scorciatoia"); App.salva(this, a); }
                             casa();
                         }).pulsante("Annulla", false, Stile.TESTO, null).mostra();
             }
         } catch (Exception e) { Toast.makeText(this, "File non valido", Toast.LENGTH_LONG).show(); }
+    }
+
+    private void proponiModello(Lingue.Modello... m) {
+        if (Lingue.presenti(this, m)) return;
+        long tutti = 0;
+        for (Lingue.Modello x : m) tutti += x.grandezza;
+        String mega = (tutti + 500_000) / 1_000_000 + " MB";
+        Foglio.scegli(st, "Serve il file della lingua (" + mega + ", una volta sola)",
+                new String[]{"Scarica adesso", "Più tardi"}, "", i -> {
+            if (i != 0) return;
+            Toast.makeText(this, "Scarico " + mega + ": ti avviso quando è pronto", Toast.LENGTH_LONG).show();
+            android.content.Context app = getApplicationContext();
+            new Thread(() -> {
+                String esito;
+                try { for (Lingue.Modello x : m) if (!Lingue.presente(app, x)) Lingue.scarica(app, x); esito = "File della lingua pronto"; }
+                catch (Exception e) { esito = "Scaricamento non riuscito: " + e.getMessage(); }
+                String testo = esito;
+                App.nota(testo);
+                new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> Toast.makeText(app, testo, Toast.LENGTH_LONG).show());
+            }).start();
+        });
+    }
+
+    private void scorciatoiaAltraApp(Catalogo.Campo c, Fatto f) {
+        PackageManager pm = getPackageManager();
+        List<ResolveInfo> l = pm.queryIntentActivities(new Intent(Intent.ACTION_CREATE_SHORTCUT), 0);
+        l.removeIf(x -> x.activityInfo.packageName.equals(getPackageName()) || !x.activityInfo.exported);
+        if (l.isEmpty()) { Toast.makeText(this, "Nessuna app offre scorciatoie", Toast.LENGTH_LONG).show(); return; }
+        String[] nomi = new String[l.size()];
+        for (int i = 0; i < nomi.length; i++) nomi[i] = l.get(i).loadLabel(pm).toString();
+        Foglio.scegli(st, c.nome, nomi, "", i -> {
+            sceltaImmagine = f;
+            try {
+                startActivityForResult(new Intent(Intent.ACTION_CREATE_SHORTCUT)
+                        .setClassName(l.get(i).activityInfo.packageName, l.get(i).activityInfo.name), SCEGLI_SCORCIATOIA);
+            } catch (RuntimeException x) { Toast.makeText(this, "Quell'app non me la lascia creare", Toast.LENGTH_LONG).show(); }
+        });
+    }
+
+    @SuppressWarnings("deprecation")
+    private void scorciatoiaScelta(Intent dati) {
+        Intent vera = dati.getParcelableExtra(Intent.EXTRA_SHORTCUT_INTENT);
+        if (vera == null || sceltaImmagine == null) { Toast.makeText(this, "Quell'app usa un tipo di scorciatoia che non posso salvare", Toast.LENGTH_LONG).show(); return; }
+        String nome = dati.getStringExtra(Intent.EXTRA_SHORTCUT_NAME);
+        sceltaImmagine.con(vera.toUri(Intent.URI_INTENT_SCHEME), nome == null ? "scorciatoia" : nome);
     }
 
     private String nomeDocumento(Uri u, boolean cartella) {

@@ -58,7 +58,9 @@ public final class Motore extends Service implements Regole.Stato {
     private Object sincronia;
 
     private final Handler io = new Handler(Looper.getMainLooper());
-    private final ExecutorService coda = Executors.newFixedThreadPool(4);
+    // senza un numero fisso: chi aspetta non deve bloccare gli altri (le partenze sono già frenate)
+    private final ExecutorService coda = Executors.newCachedThreadPool();
+    private final java.util.Map<String, java.util.Set<Thread>> fili = new java.util.HashMap<>();
     private final Regole.Freno freno = new Regole.Freno();
     private AudioManager audio;
     private int volume, batteria = -1;
@@ -137,6 +139,13 @@ public final class Motore extends Service implements Regole.Stato {
                 case Intent.ACTION_DREAMING_STARTED: arriva(new Regole.Evento("SALVASCHERMO_ON")); break;
                 case Intent.ACTION_DREAMING_STOPPED: arriva(new Regole.Evento("SALVASCHERMO_OFF")); break;
                 case USB: cambia("USB", i.getBooleanExtra("connected", false)); break;
+                case Intent.ACTION_TIME_CHANGED: case Intent.ACTION_TIMEZONE_CHANGED: arriva(new Regole.Evento("ORA_CAMBIATA")); break;
+                case android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED: case android.hardware.usb.UsbManager.ACTION_USB_DEVICE_DETACHED: {
+                    android.hardware.usb.UsbDevice d = i.getParcelableExtra(android.hardware.usb.UsbManager.EXTRA_DEVICE);
+                    arriva(new Regole.Evento(i.getAction().endsWith("ATTACHED") ? "USB_DISPOSITIVO_ON" : "USB_DISPOSITIVO_OFF",
+                            "testo", d == null ? "" : String.valueOf(d.getProductName())));
+                    break;
+                }
                 case Intent.ACTION_USER_PRESENT: arriva(new Regole.Evento("SBLOCCO")); break;
                 case Intent.ACTION_BATTERY_CHANGED: {
                     int livello = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) * 100 / Math.max(1, i.getIntExtra(BatteryManager.EXTRA_SCALE, 100));
@@ -325,13 +334,27 @@ public final class Motore extends Service implements Regole.Stato {
         }
     };
 
+    private volatile String ipVisto;
     private final ConnectivityManager.NetworkCallback principale = new ConnectivityManager.NetworkCallback() {
         @Override public void onCapabilitiesChanged(Network n, NetworkCapabilities k) {
             if (k.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) cambia("ROAMING", !k.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING));
             usaDati(k.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) && !k.hasTransport(NetworkCapabilities.TRANSPORT_WIFI));
         }
         @Override public void onLost(Network n) { usaDati(false); }
+        @Override public void onLinkPropertiesChanged(Network n, android.net.LinkProperties l) {
+            String nuovo = ip4(l);
+            if (nuovo.isEmpty() || nuovo.equals(ipVisto)) return;
+            boolean prima = ipVisto != null;
+            ipVisto = nuovo;
+            if (prima && pronto) io.post(() -> arriva(new Regole.Evento("IP_CAMBIATO", "testo", nuovo)));
+        }
     };
+    private static String ip4(android.net.LinkProperties l) {
+        if (l != null) for (android.net.LinkAddress a : l.getLinkAddresses())
+            if (a.getAddress() instanceof java.net.Inet4Address) return a.getAddress().getHostAddress();
+        return "";
+    }
+
     private void usaDati(boolean ora) {
         if (ora == datiMobili) return;
         datiMobili = ora;
@@ -379,7 +402,28 @@ public final class Motore extends Service implements Regole.Stato {
             if (cosa.startsWith("corso:")) return inCorso.containsKey(x.id) ? "in corso" : "ferma";
             return x.attiva ? "accesa" : "spenta";
         }
+        if (cosa.startsWith("crono:")) {
+            long da = getSharedPreferences("cronometri", MODE_PRIVATE).getLong(cosa.substring(6), -1);
+            return da >= 0 && da <= android.os.SystemClock.elapsedRealtime() ? "in funzione" : "fermo";
+        }
+        if (cosa.startsWith("impostazione:")) {
+            String[] p = cosa.split(":", 3);
+            return p.length < 3 ? "" : Extra.impostazione(this, p[1], p[2]);
+        }
         switch (cosa) {
+            case "auto": return Extra.inAuto(this) ? "collegato" : "scollegato";
+            case "aod": return Settings.Secure.getInt(getContentResolver(), "doze_always_on", 0) == 1 ? "acceso" : "spento";
+            case "tetherUsb": return Extra.tetherUsb(registerReceiver(null, new IntentFilter(Extra.TETHER), RECEIVER_NOT_EXPORTED)) ? "acceso" : "spento";
+            case "accessibilita": {
+                String s = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+                return s != null && s.contains(getPackageName() + "/") ? "accesa" : "spenta";
+            }
+            case "shizuku": return Shz.acceso() ? "avviato" : "fermo";
+            case "debugUsb": return Settings.Global.getInt(getContentResolver(), Settings.Global.ADB_ENABLED, 0) == 1 ? "acceso" : "spento";
+            case "ip": {
+                ConnectivityManager m = getSystemService(ConnectivityManager.class);
+                return ip4(m.getLinkProperties(m.getActiveNetwork()));
+            }
             case "hotspot": return acceso.get("HOTSPOT") == null ? "" : acceso.get("HOTSPOT") ? "acceso" : "spento";
             case "nfc": {
                 android.nfc.NfcAdapter n = android.nfc.NfcAdapter.getDefaultAdapter(this);
@@ -492,7 +536,9 @@ public final class Motore extends Service implements Regole.Stato {
                 Intent.ACTION_AIRPLANE_MODE_CHANGED, NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED,
                 AudioManager.RINGER_MODE_CHANGED_ACTION, LocationManager.MODE_CHANGED_ACTION, NFC, HOTSPOT, USB,
                 Intent.ACTION_DOCK_EVENT, Intent.ACTION_DREAMING_STARTED, Intent.ACTION_DREAMING_STOPPED, SIM,
-                android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED, android.net.wifi.WifiManager.WIFI_STATE_CHANGED_ACTION}) f.addAction(a);
+                android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED, android.net.wifi.WifiManager.WIFI_STATE_CHANGED_ACTION,
+                Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED,
+                android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED, android.hardware.usb.UsbManager.ACTION_USB_DEVICE_DETACHED}) f.addAction(a);
         android.bluetooth.BluetoothAdapter bt = android.bluetooth.BluetoothAdapter.getDefaultAdapter();
         acceso.put("BLUETOOTH", bt != null && bt.isEnabled());
         acceso.put("WIFIRADIO", getSystemService(android.net.wifi.WifiManager.class).isWifiEnabled());
@@ -558,6 +604,7 @@ public final class Motore extends Service implements Regole.Stato {
         if (i != null && EVENTO.equals(i.getAction()) && i.getExtras() != null) {
             Regole.Evento e = new Regole.Evento(i.getStringExtra("tipo"));
             for (String k : i.getExtras().keySet()) if (k.startsWith("d_")) e.dati.put(k.substring(2), i.getStringExtra(k));
+            if (i.hasExtra("notifica")) getSystemService(NotificationManager.class).cancel(i.getIntExtra("notifica", 0));   // toccato un pulsante: via
             arriva(e);
             if ("ORA".equals(e.tipo) || "OGNI".equals(e.tipo) || e.tipo.startsWith("CAL_") || "ALBA".equals(e.tipo) || "TRAMONTO".equals(e.tipo)) programma(this);
         } else if (i != null && ESEGUI.equals(i.getAction())) {
@@ -584,17 +631,58 @@ public final class Motore extends Service implements Regole.Stato {
         App.nota("▶ " + a.nome);
         coda.execute(() -> {
             inCorso.merge(a.id, 1, Integer::sum);
+            Thread io_ = Thread.currentThread();
+            synchronized (fili) { Thread.interrupted(); fili.computeIfAbsent(a.id, k -> new java.util.HashSet<>()).add(io_); }
             boolean[] errore = {false};
             try {
-                Flusso.esegui(a.fai, se -> Regole.vale(Regole.condizione(se), this), b -> {
-                    try { new Esecutore(this).fai(b, e); }
-                    catch (InterruptedException x) { throw x; }
+                Flusso.esegui(a.fai, se -> Regole.vale(a, Regole.condizione(se), this, e), b -> {
+                    if (Thread.interrupted()) throw new InterruptedException();
+                    try {
+                        if (b.tipo.equals("ASPETTA_FINCHE")) aspetta(a, b, e);
+                        else if (b.tipo.equals("SOLO_UNO")) { if (inCorso.getOrDefault(a.id, 0) > 1) throw new ArrestoChiesto(); }
+                        else if (b.tipo.equals("FERMA_AUTOMAZIONE")) ferma(b);
+                        else new Esecutore(this).fai(b, e);
+                    } catch (InterruptedException x) { throw x; }
                     catch (Exception x) { errore[0] = true; App.nota("✖ " + a.nome + ": " + Catalogo.frase(Catalogo.FAI, b) + " (" + x.getMessage() + ")"); }
+                }, new Flusso.Elenco() {
+                    @Override public java.util.List<String> voci(Blocco b) {
+                        java.util.List<String> r = new java.util.ArrayList<>();
+                        for (String v : new Esecutore(Motore.this).riempi(b.s("elenco"), e).split("[,;\n]")) if (!v.trim().isEmpty()) r.add(v.trim());
+                        return r;
+                    }
+                    @Override public void metti(Blocco b, String voce) {
+                        try { Variabili.scrivi(Motore.this, b.s("nome").trim().isEmpty() ? "voce" : b.s("nome"), voce); }
+                        catch (Exception x) { errore[0] = true; App.nota("✖ " + a.nome + ": " + x.getMessage()); }
+                    }
                 });
                 annuncia(errore[0] ? "AUTOMAZIONE_ERRORE" : "AUTOMAZIONE_FINITA", a);
-            } catch (InterruptedException x) { App.nota("Fermata: " + a.nome); }
-            finally { inCorso.computeIfPresent(a.id, (k, n) -> n > 1 ? n - 1 : null); }
+            } catch (InterruptedException | ArrestoChiesto x) { App.nota("Fermata: " + a.nome); }
+            finally {
+                synchronized (fili) { java.util.Set<Thread> t = fili.get(a.id); if (t != null) t.remove(io_); }
+                inCorso.computeIfPresent(a.id, (k, n) -> n > 1 ? n - 1 : null);
+            }
         });
+    }
+
+    private static final class ArrestoChiesto extends RuntimeException { }
+
+    private void aspetta(Automazione a, Blocco b, Regole.Evento e) throws InterruptedException {
+        long fine = android.os.SystemClock.elapsedRealtime() + Math.max(1, Math.min(60, b.n("minuti", 5))) * 60_000L;
+        while (!Regole.vale(a, Regole.condizione(b), this, e)) {
+            if (android.os.SystemClock.elapsedRealtime() >= fine) {
+                if ("fermati".equals(b.s("poi"))) throw new ArrestoChiesto();
+                return;
+            }
+            Thread.sleep(1000);
+        }
+    }
+
+    private void ferma(Blocco b) throws Exception {
+        Automazione x = App.trova(this, b.s("quale"), b.s("quale_nome"));
+        if (x == null) throw new Exception("scegli l'automazione");
+        synchronized (fili) {
+            for (Thread t : fili.getOrDefault(x.id, java.util.Collections.emptySet())) if (t != Thread.currentThread()) t.interrupt();
+        }
     }
 
     /** Lo dice solo se qualcuno lo aspetta (e il freno ferma le catene che si inseguono). */

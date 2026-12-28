@@ -102,7 +102,7 @@ final class Esecutore {
             p.gravity = android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL;
             p.y = s.dp(48);
             Runnable via = () -> { if (t.isAttachedToWindow()) w.removeView(t); };
-            t.setOnClickListener(v -> via.run());      // un tocco lo chiude
+            t.setOnClickListener(v -> { via.run(); Motore.manda(c, new Regole.Evento("TESTO_TOCCATO", "testo", testo)); });      // un tocco lo chiude
             try { w.addView(t, p); } catch (RuntimeException x) { App.nota("Non riesco a mostrare il testo"); return; }
             new Handler(Looper.getMainLooper()).postDelayed(via, secondi * 1000L);
         });
@@ -207,7 +207,7 @@ final class Esecutore {
 
     private void esigi(boolean ok, String cosa) throws Exception { if (!ok) throw new Exception("manca il permesso: " + cosa); }
 
-    private String riempi(String t, Regole.Evento e) {
+    String riempi(String t, Regole.Evento e) {
         Date d = new Date();
         return Regole.riempi(t, new SimpleDateFormat("HH:mm", Locale.ITALY).format(d), new SimpleDateFormat("d MMMM", Locale.ITALY).format(d),
                 c.getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY), e.s("testo"),
@@ -684,7 +684,129 @@ final class Esecutore {
                 mostra(new Intent(Intent.ACTION_VIEW).setDataAndType(u, c.getContentResolver().getType(u)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
                 break;
             }
-            case "FILE_COPIA": copiaFile(scelto(b.s("file"), "il file"), scelto(b.s("cartella"), "la cartella"), b.s("file_nome")); break;
+            case "FILE_COPIA": copiaFile(scelto(b.s("file"), "il file"), scelto(b.s("cartella"), "la cartella"), b.s("file_nome"), false); break;
+            case "FILE_SPOSTA": copiaFile(scelto(b.s("file"), "il file"), scelto(b.s("cartella"), "la cartella"), b.s("file_nome"), true); break;
+            case "FILE_NUOVO_METTI": {
+                if (!"FILE_NUOVO".equals(e.tipo)) throw new Exception("funziona solo dopo «File nuovo in una cartella»");
+                Uri cartella = scelto(b.s("cartella"), "la cartella");
+                // nella stessa cartella partirebbe di nuovo, all'infinito
+                if (cartella.toString().equals(e.s("cartella"))) throw new Exception("scegli una cartella diversa da quella controllata");
+                copiaFile(Uri.parse(e.s("documento")), cartella, e.s("testo"), "spostalo".equals(b.s("cosa")));
+                break;
+            }
+            case "TRASCRIVI": {
+                Uri voce;
+                if (b.s("da").startsWith("l'ultima")) voce = ultimaRegistrazione();
+                else if (b.s("da").equals("il file scelto")) voce = scelto(b.s("file"), "il file");
+                else {
+                    if (!FileRicevuto.copiato(c).exists()) throw new Exception("prima condividi un audio con Scorciatoie");
+                    voce = Uri.fromFile(FileRicevuto.copiato(c));
+                }
+                String lingua = "inglese".equals(b.s("lingua")) ? "en" : b.s("lingua").startsWith("riconosci") ? "auto" : "it";
+                String testo = Trascrivi.esegui(c, voce, Lingue.di(b.s("modello")), lingua, "tradotto in inglese".equals(b.s("uscita")));
+                if (testo.isEmpty()) throw new Exception("non ho sentito parole");
+                Variabili.scrivi(c, b.s("nome").trim().isEmpty() ? "trascrizione" : b.s("nome"), testo);   // la variabile tiene l'inizio
+                if (b.s("anche").startsWith("copialo"))
+                    new Handler(Looper.getMainLooper()).post(() -> c.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Trascrizione", testo)));
+                else if (b.s("anche").startsWith("salvalo")) salva("trascrizione.txt", testo);
+                break;
+            }
+            case "APP_ATTIVA": Shz.esegui(c, Comandi.app(b.s("app"), "riattiva".equals(b.s("stato")), c.getPackageName()), new String[0]); break;
+            case "RIAVVIA": Shz.esegui(c, "spegni".equals(b.s("cosa")) ? "svc power shutdown" : "svc power reboot", new String[0]); break;
+            case "DENSITA": Shz.esegui(c, Comandi.densita(b.s("cosa"), b.n("dpi", 420)), new String[0]); break;
+            case "CARATTERE": Shz.esegui(c, Comandi.carattere(b.s("quanto")), new String[0]); break;
+            case "PING": {
+                String host = riempi(b.s("host"), e).trim();
+                if (!host.matches("[A-Za-z0-9][A-Za-z0-9.-]{0,252}")) throw new Exception("indirizzo non valido");
+                Process p = new ProcessBuilder("/system/bin/ping", "-c", "1", "-W", "3", host).redirectErrorStream(true)
+                        .redirectOutput(new java.io.File("/dev/null")).start();
+                boolean si = p.waitFor(8, java.util.concurrent.TimeUnit.SECONDS) && p.exitValue() == 0;
+                p.destroy();
+                Variabili.scrivi(c, b.s("nome").trim().isEmpty() ? "risponde" : b.s("nome"), si ? "sì" : "no");
+                break;
+            }
+            case "UDP": {
+                byte[] dati = riempi(b.s("testo"), e).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                if (b.s("host").trim().isEmpty() || dati.length == 0 || dati.length > 1400) throw new Exception("servono indirizzo e testo (breve)");
+                try (java.net.DatagramSocket s = new java.net.DatagramSocket()) {
+                    s.setBroadcast(true);
+                    s.send(new java.net.DatagramPacket(dati, dati.length, java.net.InetAddress.getByName(b.s("host").trim()), Math.max(1, Math.min(65535, b.n("porta", 9000)))));
+                }
+                break;
+            }
+            case "ESPORTA_DIARIO": salva("Diario Scorciatoie", String.join("\n", App.diario())); break;
+            case "NOTIFICA_PULSANTI": {
+                int nid = (int) (System.nanoTime() & 0x7fffffff);
+                boolean alto = b.s("come").startsWith("scende");
+                if (alto) nm.createNotificationChannel(new android.app.NotificationChannel("alto", "Avvisi che scendono dall'alto", NotificationManager.IMPORTANCE_HIGH));
+                Notification.Builder n = new Notification.Builder(c, alto ? "alto" : App.CANALE_AVVISI).setSmallIcon(R.drawable.ic_tasto)
+                        .setContentTitle(riempi(b.s("titolo"), e)).setContentText(riempi(b.s("testo"), e)).setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true);
+                for (int k = 1; k <= 3; k++) {
+                    String scritta = b.s("p" + k).trim();
+                    if (scritta.isEmpty()) continue;
+                    Intent x = new Intent(c, Motore.class).setAction(Motore.EVENTO).setData(Uri.parse("pulsante://" + nid + "/" + k))
+                            .putExtra("tipo", "NOTIFICA_PULSANTE").putExtra("d_testo", scritta).putExtra("notifica", nid);
+                    n.addAction(new Notification.Action.Builder(null, scritta,
+                            android.app.PendingIntent.getForegroundService(c, 0, x, android.app.PendingIntent.FLAG_IMMUTABLE)).build());
+                }
+                nm.notify(nid, n.build());
+                break;
+            }
+            case "LUCE_BORDO":
+                esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
+                Schermi.bordo(c, b.s("colore"), Math.max(1, Math.min(60, b.n("secondi", 5))));
+                break;
+            case "OSCURA":
+                esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
+                Schermi.oscura(c, "togli".equals(b.s("cosa")) ? 0 : Math.max(10, b.n("percento", 50)));
+                break;
+            case "BLOCCA_TOCCHI":
+                esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
+                Schermi.blocca(c, Math.max(5, Math.min(600, b.n("secondi", 30))));
+                break;
+            case "ROTAZIONE_BLOCCA": {
+                esigi(Settings.System.canWrite(c), "Modifica impostazioni");
+                boolean libera = "libera".equals(b.s("verso"));
+                if (!libera) Settings.System.putInt(c.getContentResolver(), Settings.System.USER_ROTATION, "orizzontale".equals(b.s("verso")) ? 1 : 0);
+                Settings.System.putInt(c.getContentResolver(), Settings.System.ACCELEROMETER_ROTATION, libera ? 1 : 0);
+                break;
+            }
+            case "SUONERIA_IMPOSTA": {
+                esigi(Settings.System.canWrite(c), "Modifica impostazioni");
+                int tipo = "notifiche".equals(b.s("tipo")) ? android.media.RingtoneManager.TYPE_NOTIFICATION
+                        : "sveglia".equals(b.s("tipo")) ? android.media.RingtoneManager.TYPE_ALARM : android.media.RingtoneManager.TYPE_RINGTONE;
+                Uri suono = Uri.parse(b.s("suono"));
+                if (!"content".equals(suono.getScheme())) throw new Exception("scegli il suono");
+                android.media.RingtoneManager.setActualDefaultRingtoneUri(c, tipo, suono);
+                break;
+            }
+            case "NOTIFICHE_POSTICIPA": Notifiche.posticipa(b.s("app"), Math.max(1, Math.min(1440, b.n("minuti", 30)))); break;
+            case "ASSISTENTE_VOCALE": mostra(new Intent(Intent.ACTION_VOICE_COMMAND)); break;
+            case "SCANSIONE_WIFI": {
+                esigi(c.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == 0, "Posizione");
+                java.util.TreeSet<String> reti = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+                for (android.net.wifi.ScanResult x : c.getSystemService(android.net.wifi.WifiManager.class).getScanResults())
+                    if (x.SSID != null && !x.SSID.isEmpty()) reti.add(x.SSID);
+                Variabili.scrivi(c, b.s("nome").trim().isEmpty() ? "reti" : b.s("nome"), reti.isEmpty() ? "nessuna" : String.join(", ", reti));
+                break;
+            }
+            case "IMPOSTAZIONE": Shz.esegui(c, Comandi.impostazione(b.s("tabella"), b.s("nome").trim(), riempi(b.s("valore"), e).trim()), new String[0]); break;
+            case "MODO_AUTO": Shz.esegui(c, "cmd uimode car " + ("spegni".equals(b.s("stato")) ? "no" : "yes"), new String[0]); break;
+            case "TRADUCI": {
+                String da = riempi(b.s("testo"), e).trim();
+                if (da.isEmpty()) throw new Exception("non c'è niente da tradurre");
+                if (da.length() > 5000) da = da.substring(0, 5000);
+                String tradotto = Traduci.esegui(c, da, b.s("verso").startsWith("italiano"));
+                Variabili.scrivi(c, b.s("nome").trim().isEmpty() ? "traduzione" : b.s("nome"), tradotto);
+                if (b.s("anche").startsWith("copialo"))
+                    new Handler(Looper.getMainLooper()).post(() -> c.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Traduzione", tradotto)));
+                else if (b.s("anche").startsWith("leggilo")) parla(tradotto);
+                break;
+            }
+            case "SCORCIATOIA_APRI": mostra(scorciatoia(b.s("scorciatoia"))); break;
+            case "HOTSPOT_SHIZUKU":
+                Shz.esegui(c, Comandi.hotspot("accendi".equals(b.s("stato")), b.s("nome"), b.s("password")), new String[0]);
+                break;
             case "CALENDARIO_PREPARA": {
                 long inizio = System.currentTimeMillis() + b.n("ore", 1) * 3600_000L;
                 mostra(new Intent(Intent.ACTION_INSERT, android.provider.CalendarContract.Events.CONTENT_URI)
@@ -720,6 +842,30 @@ final class Esecutore {
         }
     }
 
+    /** La scorciatoia scelta. Niente chiamate dirette, niente Scorciatoie stessa, nessun accesso ai nostri file. */
+    private Intent scorciatoia(String salvata) throws Exception {
+        if (salvata.isEmpty()) throw new Exception("scegli la scorciatoia");
+        Intent i = Intent.parseUri(salvata, Intent.URI_INTENT_SCHEME);
+        i.setSelector(null);
+        i.setFlags((i.getFlags() & ~(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)) | Intent.FLAG_ACTIVITY_NEW_TASK);
+        String azione = String.valueOf(i.getAction());
+        if (azione.contains("CALL") || c.getPackageName().equals(i.getPackage())
+                || i.getComponent() != null && c.getPackageName().equals(i.getComponent().getPackageName()))
+            throw new Exception("questa scorciatoia non si può avviare");
+        return i;
+    }
+
+    /** L'ultimo audio registrato da un'automazione (Android ci fa vedere solo i nostri, senza permessi). */
+    private Uri ultimaRegistrazione() throws Exception {
+        Uri tutti = android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
+        try (android.database.Cursor q = c.getContentResolver().query(tutti, new String[]{"_id"},
+                "relative_path LIKE ?", new String[]{"Music/Scorciatoie%"}, "date_added DESC, _id DESC")) {
+            if (q != null && q.moveToFirst()) return android.content.ContentUris.withAppendedId(tutti, q.getLong(0));
+        }
+        throw new Exception("non c'è ancora nessuna registrazione");
+    }
+
     private static Uri scelto(String u, String cosa) throws Exception {
         if (!u.startsWith("content://")) throw new Exception("scegli " + cosa);
         return Uri.parse(u);
@@ -736,7 +882,7 @@ final class Esecutore {
     }
 
     /** Copia senza mai sovrascrivere: se il nome c'è già, Android ne dà uno nuovo. */
-    private void copiaFile(Uri file, Uri cartella, String nome) throws Exception {
+    private void copiaFile(Uri file, Uri cartella, String nome, boolean sposta) throws Exception {
         ContentResolver r = c.getContentResolver();
         try (java.io.InputStream in = r.openInputStream(file)) {
             Uri dentro = android.provider.DocumentsContract.buildDocumentUriUsingTree(cartella, android.provider.DocumentsContract.getTreeDocumentId(cartella));
@@ -744,10 +890,24 @@ final class Esecutore {
             Uri nuovo = android.provider.DocumentsContract.createDocument(r, dentro, tipo == null ? "application/octet-stream" : tipo,
                     nome.isEmpty() ? "copia" : nome);
             if (nuovo == null) throw new Exception("in quella cartella non riesco a scrivere");
+            java.security.MessageDigest letto = java.security.MessageDigest.getInstance("SHA-256");
             try (OutputStream out = r.openOutputStream(nuovo, "w")) {
                 byte[] buf = new byte[65536];
-                for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+                for (int n; (n = in.read(buf)) > 0; ) { out.write(buf, 0, n); letto.update(buf, 0, n); }
             }
+            if (!sposta) return;
+            // l'originale si toglie solo dopo aver riletto la copia e visto che è identica
+            java.security.MessageDigest copia = java.security.MessageDigest.getInstance("SHA-256");
+            try (java.io.InputStream c2 = r.openInputStream(nuovo)) {
+                byte[] buf = new byte[65536];
+                for (int n; (n = c2.read(buf)) > 0; ) copia.update(buf, 0, n);
+            }
+            if (!java.security.MessageDigest.isEqual(letto.digest(), copia.digest()))
+                throw new Exception("la copia non è identica: l'originale resta dov'è");
+            boolean tolto;
+            try { tolto = android.provider.DocumentsContract.deleteDocument(r, file); }
+            catch (Exception x) { tolto = false; }
+            if (!tolto) throw new Exception("copiato, ma l'originale non si lascia togliere");
         } catch (SecurityException | java.io.FileNotFoundException x) { throw new Exception("file o cartella non più disponibili: sceglili di nuovo"); }
     }
 

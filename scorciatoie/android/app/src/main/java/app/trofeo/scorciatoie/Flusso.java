@@ -12,8 +12,20 @@ final class Flusso {
     interface Condizione { boolean vale(Blocco se); }
     interface Azione { void fai(Blocco b) throws InterruptedException; }
 
-    static void esegui(List<Blocco> fai, Condizione c, Azione a) throws InterruptedException {
-        Deque<int[]> cicli = new ArrayDeque<>();   // {dove comincia, quanti giri restano}
+    /** Gli elementi di «Per ogni voce»: da dove vengono e dove si mettono, uno per giro. */
+    interface Elenco { List<String> voci(Blocco b); void metti(Blocco b, String voce); }
+
+    private static final class Giro {
+        final int da;
+        int restano, fatto;
+        List<String> voci;
+        Giro(int da, int restano) { this.da = da; this.restano = restano; }
+    }
+
+    static void esegui(List<Blocco> fai, Condizione c, Azione a) throws InterruptedException { esegui(fai, c, a, null); }
+
+    static void esegui(List<Blocco> fai, Condizione c, Azione a, Elenco el) throws InterruptedException {
+        Deque<Giro> cicli = new ArrayDeque<>();
         int passi = 0;
         for (int i = 0; i < fai.size(); i++) {
             if (++passi > MAX_PASSI) return;      // mai all'infinito
@@ -24,25 +36,43 @@ final class Flusso {
                 case "FINE_SE": break;
                 case "RIPETI": {
                     int volte = Math.min(MAX_RIPETIZIONI, b.n("volte", 0));
-                    if (volte <= 0) i = fine(fai, i, "RIPETI", "FINE_RIPETI", null);
-                    else cicli.push(new int[]{i, volte});
+                    if (volte <= 0) i = chiusura(fai, i);
+                    else cicli.push(new Giro(i, volte));
                     break;
                 }
-                case "FINE_RIPETI":
-                    if (cicli.isEmpty()) break;
-                    if (--cicli.peek()[1] > 0) i = cicli.peek()[0];
-                    else cicli.pop();
+                case "PER_OGNI": {
+                    List<String> voci = el == null ? null : el.voci(b);
+                    if (voci == null || voci.isEmpty()) { i = chiusura(fai, i); break; }
+                    Giro g = new Giro(i, Math.min(MAX_RIPETIZIONI, voci.size()));
+                    g.voci = voci;
+                    cicli.push(g);
+                    el.metti(b, voci.get(0));
                     break;
+                }
+                case "FINE_RIPETI": case "FINE_PER": {
+                    Giro g = cicli.peek();
+                    if (g == null) break;
+                    if (--g.restano > 0) {
+                        i = g.da;
+                        if (g.voci != null) el.metti(fai.get(g.da), g.voci.get(++g.fatto));
+                    } else cicli.pop();
+                    break;
+                }
                 case "CONTINUA":            // salta alla fine del giro, che decide se ripartire
-                    if (!cicli.isEmpty()) i = fine(fai, cicli.peek()[0], "RIPETI", "FINE_RIPETI", null) - 1;
+                    if (!cicli.isEmpty()) i = chiusura(fai, cicli.peek().da) - 1;
                     break;
                 case "INTERROMPI":
-                    if (!cicli.isEmpty()) i = fine(fai, cicli.pop()[0], "RIPETI", "FINE_RIPETI", null);
+                    if (!cicli.isEmpty()) i = chiusura(fai, cicli.pop().da);
                     break;
                 case "ESCI": return;
                 default: a.fai(b);
             }
         }
+    }
+
+    private static int chiusura(List<Blocco> l, int da) {
+        String apre = l.get(da).tipo;
+        return fine(l, da, apre, apre.equals("PER_OGNI") ? "FINE_PER" : "FINE_RIPETI", null);
     }
 
     /** Dove finisce il pezzo aperto in «da», contando quelli annidati. Se manca la chiusura: in fondo. */
@@ -63,9 +93,9 @@ final class Flusso {
         int livello = 0;
         for (int i = 0; i < r.length; i++) {
             String t = l.get(i).tipo;
-            if (t.equals("FINE_SE") || t.equals("FINE_RIPETI")) livello = Math.max(0, livello - 1);
+            if (t.equals("FINE_SE") || t.equals("FINE_RIPETI") || t.equals("FINE_PER")) livello = Math.max(0, livello - 1);
             r[i] = t.equals("ALTRIMENTI") ? Math.max(0, livello - 1) : livello;
-            if (t.equals("SE") || t.equals("RIPETI")) livello++;
+            if (t.equals("SE") || t.equals("RIPETI") || t.equals("PER_OGNI")) livello++;
         }
         return r;
     }
