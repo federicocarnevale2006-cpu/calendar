@@ -243,6 +243,17 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   for (let i = 1; i <= 12; i++) await pg.mouse.move(q.x + 30 + i * 18, q.y + q.height * (i % 2 ? 0.3 : 0.7), { steps: 3 });
   await pg.mouse.up();
   ok(q.width > 600 && q.width / q.height > 2.9 && q.width / q.height < 3.1 && q.y + q.height < 320, "di lato il riquadro è largo e non deformato " + JSON.stringify(q));
+  const tela = firma.getByLabel("Riquadro per la firma");
+  const inchiostro = () => tela.evaluate((c) => c.getContext("2d").getImageData(0, 0, c.width, c.height).data.filter((v, i) => i % 4 === 3 && v > 0).length);
+  const uno = await inchiostro();
+  await pg.mouse.move(q.x + q.width - 150, q.y + 40); await pg.mouse.down(); await pg.mouse.move(q.x + q.width - 40, q.y + q.height - 40, { steps: 5 }); await pg.mouse.up();
+  const due = await inchiostro();
+  await firma.getByRole("button", { name: "Cancella ultimo" }).click();
+  ok(due > uno && await inchiostro() === uno, `toglie solo l'ultimo tratto (${uno}, ${due})`);
+  await firma.getByRole("button", { name: "Cancella tutto" }).click();
+  ok(await inchiostro() === 0, "cancella tutto");
+  await firma.getByRole("button", { name: "Cancella ultimo" }).click();
+  ok(await inchiostro() === uno, "dopo «cancella tutto» si può tornare indietro");
   await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-firma-disegno.png") });
   await firma.getByRole("button", { name: "Salva la firma" }).click();
   await pg.setViewportSize(inPiedi);

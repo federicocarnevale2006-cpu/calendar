@@ -38,7 +38,7 @@ input[type=text],input[type=password]{width:100%;padding:12px;border-radius:12px
 .firma-titolo{color:var(--muto)}.firma-piena p{margin:0;text-align:center}
 .firma-spazio{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;container-type:size}
 .firma-tela{width:min(100cqw,300cqh);aspect-ratio:3;background:#fff;border-radius:16px;touch-action:none}
-.firma-tasti{display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:8px}
+.firma-tasti{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}@media (orientation:landscape){.firma-tasti{grid-template-columns:1fr 1.2fr 1.2fr 1.6fr}}
 .firma-vista{background:#fff;border-radius:14px;padding:10px;display:flex;justify-content:center}.firma-vista canvas{max-width:100%;max-height:70px}
 .velo{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;z-index:5}
 .foglio{background:var(--carta);width:100%;max-width:520px;margin:0 auto;max-height:90vh;overflow:auto;border-radius:26px 26px 0 0;padding:18px;display:flex;flex-direction:column;gap:10px}

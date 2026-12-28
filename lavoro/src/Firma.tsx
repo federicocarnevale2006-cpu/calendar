@@ -20,6 +20,10 @@ function ritaglia(tela: HTMLCanvasElement): string {
 export function DisegnaFirma({ salva, chiudi }: { salva: (png: string) => void; chiudi: () => void }) {
   const tela = useRef<HTMLCanvasElement>(null);
   const [err, setErr] = useState("");
+  const prima = useRef<ImageData[]>([]);                     // com'era il riquadro prima di ogni tratto
+  const ricorda = () => { const p = prima.current; p.push(tela.current!.getContext("2d")!.getImageData(0, 0, L, A)); if (p.length > 40) p.shift(); };
+  const ultimo = () => { const v = prima.current.pop(); if (v) tela.current!.getContext("2d")!.putImageData(v, 0, 0); setErr(""); };
+  const tutto = () => { if (prima.current.length) ricorda(); tela.current!.getContext("2d")!.clearRect(0, 0, L, A); setErr(""); };
   useIndietro(chiudi);
   useEffect(() => { orizzontale(true); return () => { orizzontale(false); }; }, []);   // di lato c'e' molto piu' spazio
   useEffect(() => {
@@ -30,6 +34,7 @@ export function DisegnaFirma({ salva, chiudi }: { salva: (png: string) => void; 
     const giu = (e: PointerEvent) => {
       if (dito !== null) return;
       dito = e.pointerId; try { c.setPointerCapture(dito); } catch { /* dito gia' alzato */ }
+      ricorda();
       [px, py] = qui(e); g.beginPath(); g.arc(px, py, 3, 0, 7); g.fill(); setErr("");
     };
     const muovi = (e: PointerEvent) => {
@@ -45,7 +50,8 @@ export function DisegnaFirma({ salva, chiudi }: { salva: (png: string) => void; 
     <div class="firma-spazio"><canvas ref={tela} class="firma-tela" width={L} height={A} aria-label="Riquadro per la firma" /></div>
     <div class="firma-tasti">
       <button onClick={chiudi}>Chiudi</button>
-      <button onClick={() => { tela.current!.getContext("2d")!.clearRect(0, 0, L, A); setErr(""); }}>Cancella</button>
+      <button onClick={tutto}>Cancella tutto</button>
+      <button onClick={ultimo}>Cancella ultimo</button>
       <button class="pieno" onClick={() => { const f = ritaglia(tela.current!); if (f) salva(f); else setErr("Scrivi la firma nel riquadro."); }}>Salva la firma</button>
     </div>
   </div>;
