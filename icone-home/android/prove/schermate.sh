@@ -73,7 +73,7 @@ adb logcat -d -s IconeHome:I
 adb shell dumpsys appwidget | grep -A3 'pkg:app.trofeo.icone'
 adb shell dumpsys appwidget | grep -A6 'pkg:app.trofeo.icone' | grep -q 'widgets.size=[1-9]' || { echo "::error::il widget non si aggancia"; foto errore; exit 1; }
 # cartella in un posto vuoto
-premi "Posto 0"; tocca "Una cartella"; sleep 1; adb shell input text Google; tocca "AVANTI"; tocca "Chrome"; tocca "Drive"; tocca "Gmail"; tocca "Maps"; tocca "FATTO"; vedo "Google"
+premi "Posto 0"; tocca "Una cartella"; sleep 1; adb shell input text Google; sleep 4; tocca "AVANTI"; sleep 3; tocca "Chrome"; tocca "Drive"; tocca "Gmail"; tocca "Maps"; tocca "FATTO"; vedo "Google"
 foto 4-cartella
 tocca "Google"; sleep 2; vedo "Gmail"; foto 5-cartella-aperta; adb shell input keyevent BACK; sleep 1
 # elenco delle app con ricerca
