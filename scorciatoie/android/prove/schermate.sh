@@ -275,8 +275,8 @@ PY
 while read -r url h nome; do
   curl -sSfL --retry 3 -o "/tmp/$nome" "$url"; echo "$h  /tmp/$nome" | sha256sum -c
   adb push "/tmp/$nome" "/data/local/tmp/$nome" >/dev/null
-  adb shell "run-as $P sh -c 'mkdir -p files/modelli && cp /data/local/tmp/$nome files/modelli/$nome'"
-  adb shell rm /data/local/tmp/$nome; rm "/tmp/$nome"
+  adb shell "run-as $P sh -c 'mkdir -p files/modelli && cp /data/local/tmp/$nome files/modelli/$nome'" </dev/null     # senza, adb si mangia l'elenco
+  adb shell rm /data/local/tmp/$nome </dev/null; rm "/tmp/$nome"
 done < /tmp/file.txt
 cat > /tmp/traduci.json <<'J'
 {"automazioni":[{"id":"t1","nome":"Prova lingue","attiva":true,"quando":[{"tipo":"WIFIRADIO_OFF","p":{}}],"se":[],"fai":[
