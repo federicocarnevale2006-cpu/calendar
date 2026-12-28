@@ -1,9 +1,0 @@
-<resources>
-    <style name="Telecomando" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/sfondo</item>
-        <item name="android:statusBarColor">#1F2A4A</item>
-        <item name="android:navigationBarColor">@color/sfondo</item>
-        <item name="android:colorAccent">#8FF0BD</item>
-    </style>
-    <color name="sfondo">#0B0D1A</color>
-</resources>

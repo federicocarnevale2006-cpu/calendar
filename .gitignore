@@ -29,7 +29,3 @@ note/android/app/build/
 note/android/build/
 note/android/.gradle/
 
-# build Android di Telecomando
-telecomando/android/app/build/
-telecomando/android/build/
-telecomando/android/.gradle/
