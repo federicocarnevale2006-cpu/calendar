@@ -8,7 +8,7 @@ if [ ! -d "$w" ]; then git clone -q --depth 1 --branch v1.9.6 https://github.com
 d="$(dirname "$0")/app/src/main/assets/tessdata"
 mkdir -p "$d"
 for l in ita eng; do
-  curl -sSfL --retry 3 -o "$d/$l.traineddata" "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/$l.traineddata"
+  curl -sSfL --retry 8 --retry-delay 15 --retry-all-errors -o "$d/$l.traineddata" "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/$l.traineddata"
 done
 cd "$d" && sha256sum -c <<'IMPRONTE'
 b8f89e1e785118dac4d51ae042c029a64edb5c3ee42ef73027a6d412748d8827  ita.traineddata
