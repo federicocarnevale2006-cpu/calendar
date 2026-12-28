@@ -146,6 +146,8 @@ public final class Motore extends Service implements Regole.Stato {
                             "testo", d == null ? "" : String.valueOf(d.getProductName())));
                     break;
                 }
+                case Intent.ACTION_MANAGED_PROFILE_AVAILABLE: arriva(new Regole.Evento("LAVORO_ON")); break;
+                case Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE: arriva(new Regole.Evento("LAVORO_OFF")); break;
                 case Intent.ACTION_USER_PRESENT: arriva(new Regole.Evento("SBLOCCO")); break;
                 case Intent.ACTION_BATTERY_CHANGED: {
                     int livello = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) * 100 / Math.max(1, i.getIntExtra(BatteryManager.EXTRA_SCALE, 100));
@@ -411,6 +413,11 @@ public final class Motore extends Service implements Regole.Stato {
             return p.length < 3 ? "" : Extra.impostazione(this, p[1], p[2]);
         }
         switch (cosa) {
+            case "cella": return Sentinelle.cella(this);
+            case "reteMobile": return Sentinelle.reteMobile(this);
+            case "segnale": { int t = Sentinelle.segnale(this); return t < 0 ? "" : String.valueOf(t); }
+            case "lavoro": return Sentinelle.profiloLavoro(this);
+            case "root": return new java.io.File("/system/bin/su").exists() || new java.io.File("/system/xbin/su").exists() ? "esserci" : "non esserci";
             case "auto": return Extra.inAuto(this) ? "collegato" : "scollegato";
             case "aod": return Settings.Secure.getInt(getContentResolver(), "doze_always_on", 0) == 1 ? "acceso" : "spento";
             case "tetherUsb": return Extra.tetherUsb(registerReceiver(null, new IntentFilter(Extra.TETHER), RECEIVER_NOT_EXPORTED)) ? "acceso" : "spento";
@@ -537,7 +544,7 @@ public final class Motore extends Service implements Regole.Stato {
                 AudioManager.RINGER_MODE_CHANGED_ACTION, LocationManager.MODE_CHANGED_ACTION, NFC, HOTSPOT, USB,
                 Intent.ACTION_DOCK_EVENT, Intent.ACTION_DREAMING_STARTED, Intent.ACTION_DREAMING_STOPPED, SIM,
                 android.bluetooth.BluetoothAdapter.ACTION_STATE_CHANGED, android.net.wifi.WifiManager.WIFI_STATE_CHANGED_ACTION,
-                Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED,
+                Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_MANAGED_PROFILE_AVAILABLE, Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE,
                 android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED, android.hardware.usb.UsbManager.ACTION_USB_DEVICE_DETACHED}) f.addAction(a);
         android.bluetooth.BluetoothAdapter bt = android.bluetooth.BluetoothAdapter.getDefaultAdapter();
         acceso.put("BLUETOOTH", bt != null && bt.isEnabled());

@@ -50,7 +50,13 @@ final class Extra {
     private final ServerLocale server;
     Extra(Context c, Consumer<Regole.Evento> arriva) { this.c = c; this.arriva = arriva; server = new ServerLocale(c); }
 
+    private Sentinelle sentinelle;
+
     void aggiorna() {
+        if (sentinelle == null) sentinelle = new Sentinelle(c, arriva);
+        sentinelle.aggiorna();
+        componente(Assistente.class, usa("ASSISTENTE"));
+        Accesso.ascoltaCuffie(usa("TASTO_CUFFIE"));
         posizione(usa("ZONA_ENTRA", "ZONA_ESCI", "S_ZONA"));
         wifi(usa("WIFI_NOME_ON", "WIFI_NOME_OFF", "S_WIFI_NOME"));
         sms(usa("SMS_ARRIVA"));
@@ -77,6 +83,8 @@ final class Extra {
     }
 
     void ferma() {
+        if (sentinelle != null) sentinelle.ferma();
+        Accesso.ascoltaCuffie(false);
         posizione(false); wifi(false); sms(false); calendario(false);
         Accesso.ascoltaVolume(false);
         Accesso.ascoltaSchermo(false, false, false);

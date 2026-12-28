@@ -59,6 +59,18 @@ final class Comandi {
         return "settings put " + tabella + " " + nome + " '" + valore + "'";
     }
 
+    static String tastiera(String id) throws Exception {
+        if (!id.matches("[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+")) throw new Exception("scegli la tastiera");
+        return "ime set '" + id + "'";
+    }
+
+    /** Cancella i dati di un'app. Le parti del telefono e Scorciatoie non si toccano. */
+    static String cancellaDati(String pacchetto, String io) throws Exception {
+        app(pacchetto, false, io);      // stesse esclusioni di «disattiva»
+        if (pacchetto.startsWith("com.android.") || pacchetto.equals("com.google.android.gms")) throw new Exception("questa app non si tocca");
+        return "pm clear " + pacchetto;
+    }
+
     /**
      * I testi che arrivano da fuori (SMS, notifiche, rete) NON finiscono mai dentro il comando: il comando li legge
      * come variabili ($TESTO, $V_nome), così non possono trasformarsi in altri comandi.

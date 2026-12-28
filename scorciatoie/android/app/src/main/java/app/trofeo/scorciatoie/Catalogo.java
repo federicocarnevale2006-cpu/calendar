@@ -12,7 +12,7 @@ final class Catalogo {
     static final int QUANDO = 0, SE = 1, FAI = 2;
 
     /** Come si sceglie un valore. */
-    enum Come { SCELTA, NUMERO, TESTO, ORA, GIORNI, BLUETOOTH, APP, APP_O_TUTTE, AUTOMAZIONE, VARIABILE, CONDIZIONE, ZONA, IMMAGINE, TAG, CODICE, FILE, CARTELLA, SCORCIATOIA, SUONERIA }
+    enum Come { SCELTA, NUMERO, TESTO, ORA, GIORNI, BLUETOOTH, APP, APP_O_TUTTE, AUTOMAZIONE, VARIABILE, CONDIZIONE, ZONA, IMMAGINE, TAG, CODICE, FILE, CARTELLA, SCORCIATOIA, SUONERIA, CELLA, TASTIERA }
 
     static final class Campo {
         final String chiave, nome, iniziale; final Come come; final String[] scelte; final int min, max;
@@ -466,6 +466,42 @@ final class Catalogo {
         f("IMPOSTAZIONE", "Azioni del dispositivo", "⚙️", "Cambia un'impostazione di Android (Shizuku)", "shizuku", scelta("tabella", "Dove", "system", "secure", "global"), testo("nome", "Nome dell'impostazione", "screen_off_timeout"), testo("valore", "Valore", ""));
         f("MODO_AUTO", "Azioni del dispositivo", "🚘", "Modalità auto (Shizuku)", "shizuku", scelta("stato", "Cosa fare", "accendi", "spegni"));
         f("SOLO_UNO", "Condizioni/Loop", "1️⃣", "Se sta già girando, fermati", "");
+        q("TASTO_CUFFIE", "Input utente", "🎧", "Premi un tasto delle cuffie", "accessibilita", scelta("quale", "Quale", "qualsiasi", "play/pausa", "avanti", "indietro"));
+        q("MOVIMENTO", "Sensori", "🚶", "Il telefono comincia a spostarsi", "");
+        q("SENSORE_VALORE", "Sensori", "🌡️", "Un sensore passa un valore", "", scelta("sensore", "Sensore", "pressione (hPa)", "umidità (%)", "temperatura (°C)", "campo magnetico (µT)"), scelta("verso", "Quando è", "sopra", "sotto"), numero("valore", "Valore", 1000, 0, 100000));
+        q("METEO_CAMBIA", "Data/Orario", "⛅", "Il meteo cambia", "", di("zona", "Posto", Come.ZONA, ""), scelta("cosa", "Quando", "fa più caldo di", "fa più freddo di", "comincia a piovere"), numero("gradi", "Gradi (non serve per la pioggia)", 10, 0, 50));
+        q("CELLA_ENTRA", "Località", "🗼", "Entri in una cella telefonica", "posizione", di("cella", "Quale cella", Come.CELLA, ""));
+        q("RETE_MOBILE", "Connettività", "📱", "La rete mobile diventa", "rete_tel", scelta("tipo", "Tipo", "5G", "4G", "3G", "2G"));
+        q("SEGNALE", "Connettività", "📶", "Il segnale passa una soglia", "", scelta("verso", "Quando è", "sotto", "sopra"), numero("tacche", "Tacche", 2, 0, 4));
+        q("LAVORO_ON", "Eventi del dispositivo", "💼", "Profilo lavoro attivato", "");
+        q("LAVORO_OFF", "Eventi del dispositivo", "🏖️", "Profilo lavoro in pausa", "");
+        q("SMS_DATI", "Chiamata/SMS", "📦", "Arriva un SMS di dati", "sms_ricevi", numero("porta", "Porta", 6000, 1, 65535), testo("contiene", "Nel testo (vuoto = tutti)", ""));
+        q("ASSISTENTE", "Input utente", "🎙️", "Chiami l'assistente (se è Scorciatoie)", "assistente");
+        q("ACCESSO_FALLITO", "Eventi del dispositivo", "🚨", "Sblocco sbagliato", "admin");
+        q("REGISTRO_SISTEMA", "Eventi del dispositivo", "📜", "Una scritta nel registro di sistema (Shizuku)", "shizuku", testo("contiene", "Che scritta (almeno 4 lettere)", ""));
+        s("S_CELLA", "Località", "🗼", "Cella telefonica", "posizione", di("cella", "Quale cella", Come.CELLA, ""));
+        s("S_RETE_MOBILE", "Connettività", "📱", "Tipo di rete mobile", "rete_tel", scelta("tipo", "Deve essere", "5G", "4G", "3G", "2G"));
+        s("S_SEGNALE", "Connettività", "📶", "Segnale mobile", "", scelta("verso", "Quando è", "sotto", "sopra"), numero("tacche", "Tacche", 2, 0, 4));
+        s("S_LAVORO", "Stato del dispositivo", "💼", "Profilo lavoro", "", scelta("stato", "Deve essere", "attivo", "in pausa", "assente"));
+        s("S_ROOT", "Stato del dispositivo", "🌳", "Telefono con root", "", scelta("stato", "Deve", "esserci", "non esserci"));
+        f("ETICHETTA", "Condizioni/Loop", "🏷️", "Punto con un nome", "", testo("nome", "Nome del punto", "inizio"));
+        f("VAI_A", "Condizioni/Loop", "⤵️", "Vai a un punto", "", testo("nome", "Nome del punto", "inizio"));
+        f("CANCELLA_AUTOMAZIONE", "Lista Macro", "🗑️", "Cancella un'automazione (chiede conferma)", "sopra", di("quale", "Quale automazione", Come.AUTOMAZIONE, ""));
+        f("CANCELLA_DATI_APP", "Applicazioni", "🧹", "Cancella i dati di un'app (chiede conferma, Shizuku)", "shizuku", di("app", "Quale app", Come.APP, ""));
+        f("CANCELLA_CHIAMATE", "Telefono", "🧽", "Cancella il registro chiamate (chiede conferma)", "registro", scelta("cosa", "Cosa", "le perse", "di un numero", "tutto"), testo("numero", "Numero (solo «di un numero»)", ""));
+        f("TASTIERA_SCEGLI", "Azioni del dispositivo", "🔡", "Cambia tastiera (Shizuku)", "shizuku", di("tastiera", "Quale tastiera", Come.TASTIERA, ""));
+        f("ASSISTENTE_SCEGLI", "Azioni del dispositivo", "🤖", "Cambia assistente (Shizuku)", "shizuku", di("app", "Quale app", Come.APP, ""));
+        f("DEMO", "Azioni del dispositivo", "🎬", "Barra pulita per le schermate (Shizuku)", "shizuku", scelta("stato", "Cosa fare", "accendi", "spegni"));
+        f("ANIMAZIONI", "Schermo", "🎞️", "Velocità delle animazioni (Shizuku)", "shizuku", scelta("quanto", "Animazioni", "normali", "veloci", "spente"));
+        f("COLORE_PUNTO", "Schermo", "🎨", "Leggi il colore di un punto", "accessibilita", numero("x", "Da sinistra (%)", 50, 0, 100), numero("y", "Dall'alto (%)", 50, 0, 100), di("nome", "Salva nella variabile", Come.VARIABILE, ""));
+        f("CERCA_IMMAGINE", "Schermo", "🔎", "Cerca un'immagine sullo schermo", "accessibilita", di("immagine", "Ritaglio di una schermata", Come.IMMAGINE, ""), di("nome", "Variabile (poi nome_x e nome_y)", Come.VARIABILE, ""));
+        f("LEGGI_SCHERMATA", "Schermo", "👓", "Leggi tutto lo schermo come foto", "accessibilita", scelta("lingua", "Lingua", "italiano", "inglese"), di("nome", "Salva nella variabile", Come.VARIABILE, ""));
+        f("COORDINATE_TOCCO", "Schermo", "📍", "Chiedi di toccare un punto e salva dove", "sopra", di("nome", "Variabile (poi nome_x e nome_y)", Come.VARIABILE, ""));
+        f("RUMORE", "Azioni del dispositivo", "🔉", "Misura il rumore intorno", "microfono", di("nome", "Salva nella variabile (0-90)", Come.VARIABILE, ""));
+        f("CONTATTA", "Applicazioni", "✉️", "Manda un testo a un'app", "sopra", di("app", "Quale app", Come.APP, ""), testo("testo", "Testo", ""));
+        f("GRAFICO", "Schermo", "📈", "Mostra un grafico", "sopra", testo("titolo", "Titolo", "Grafico"), testo("numeri", "Numeri separati da virgola", "{v:numeri}"));
+        f("WIDGET_TESTO", "Schermo", "🔤", "Cambia la scritta di un widget", "", di("quale", "Widget di quale automazione", Come.AUTOMAZIONE, ""), testo("testo", "Scritta", "{ora}"));
+        f("SMS_DATI_INVIA", "Telefono", "📤", "Manda un SMS di dati", "sms_invia", testo("numero", "Numero", ""), numero("porta", "Porta", 6000, 1, 65535), testo("testo", "Testo", ""));
         f("TRASCRIVI", "File", "📝", "Trascrivi un audio (sul telefono)", "",
                 scelta("da", "Quale audio", "il file condiviso o aperto", "l'ultima registrazione", "il file scelto"),
                 di("file", "Il file (solo con «il file scelto»)", Come.FILE, ""),
@@ -526,6 +562,8 @@ final class Catalogo {
             else if (c.come == Come.CODICE) v = "codice " + (v.length() < 4 ? "?" : v.substring(0, 4) + "…");
             else if (c.come == Come.TAG) v = v.isEmpty() ? "prepara il tag" : "tag preparato";
             else if (c.come == Come.IMMAGINE) v = v.isEmpty() ? "scegli l'immagine" : "immagine scelta";
+            else if (c.come == Come.CELLA) v = v.isEmpty() ? "scegli la cella" : "la cella scelta";
+            else if (c.come == Come.TASTIERA) v = v.isEmpty() ? "scegli la tastiera" : b.s(c.chiave + "_nome");
             else if (c.come == Come.SUONERIA) v = v.isEmpty() ? "scegli il suono" : b.s(c.chiave + "_nome");
             else if (c.come == Come.SCORCIATOIA) v = v.isEmpty() ? "scegli la scorciatoia" : b.s(c.chiave + "_nome");
             else if (c.chiave.equals("password")) v = v.isEmpty() ? "" : "password nascosta";

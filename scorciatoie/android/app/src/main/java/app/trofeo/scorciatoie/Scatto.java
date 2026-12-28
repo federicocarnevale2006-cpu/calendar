@@ -57,6 +57,8 @@ public final class Scatto extends Activity {
     private Uri registrato;
     private boolean partito, finito;
 
+    static volatile int rumore;
+
     /** Aspetta che sia finito. null = riuscito, altrimenti cosa è andato storto. */
     static String fai(Context c, String tipo, boolean davanti, int secondi) throws InterruptedException {
         String k = UUID.randomUUID().toString();
@@ -85,7 +87,7 @@ public final class Scatto extends Activity {
         // se nel frattempo l'automazione ha smesso di aspettare, non si fa niente
         if (!aperti.containsKey(chiave)) { finito = true; finish(); return; }
         partito = true;
-        try { if (tipo.equals("audio")) registra(); else fotografa(); }
+        try { if (tipo.equals("audio")) registra(); else if (tipo.equals("rumore")) ascolta(); else fotografa(); }
         catch (Exception x) { chiudi("non riuscito"); }
     }
 
@@ -248,6 +250,25 @@ public final class Scatto extends Activity {
         registratore.prepare();
         registratore.start();
         qui.postDelayed(() -> chiudi(""), secondi * 1000L);
+    }
+
+    /** Tre secondi di ascolto per sapere quanto rumore c'è. Non si salva niente. */
+    private void ascolta() throws Exception {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != 0) { chiudi("manca il permesso: microfono"); return; }
+        riquadro(new Stile(this), "Ascolto il rumore…");
+        registratore = new MediaRecorder();
+        registratore.setAudioSource(MediaRecorder.AudioSource.MIC);
+        registratore.setOutputFormat(MediaRecorder.OutputFormat.AAC_ADTS);
+        registratore.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+        registratore.setOutputFile(new java.io.File("/dev/null"));
+        registratore.prepare();
+        registratore.start();
+        registratore.getMaxAmplitude();
+        qui.postDelayed(() -> {
+            int max = registratore.getMaxAmplitude();
+            rumore = max <= 1 ? 0 : (int) Math.round(20 * Math.log10(max));
+            chiudi("");
+        }, 3000);
     }
 
     private void chiudi(String problema) {

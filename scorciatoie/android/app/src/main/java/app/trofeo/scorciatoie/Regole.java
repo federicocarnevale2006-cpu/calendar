@@ -60,6 +60,14 @@ final class Regole {
             case "IMPOSTAZIONE_CAMBIATA": return b.s("tabella").equals(e.s("tabella")) && b.s("nome").trim().equals(e.s("nome"));
             case "CRONO_SUPERA": return b.s("crono").trim().equals(e.s("crono")) && b.s("secondi").equals(e.s("secondi"));
             case "DATI_SUPERA": return b.s("mb").equals(e.s("mb"));
+            case "TASTO_CUFFIE": return b.s("quale").equals("qualsiasi") || b.s("quale").equals(e.s("quale"));
+            case "SENSORE_VALORE": return b.s("sensore").equals(e.s("sensore")) && b.s("verso").equals(e.s("verso")) && b.s("valore").equals(e.s("valore"));
+            case "METEO_CAMBIA": return b.s("zona").equals(e.s("zona")) && b.s("cosa").equals(e.s("cosa")) && b.s("gradi").equals(e.s("gradi"));
+            case "CELLA_ENTRA": return !b.s("cella").isEmpty() && b.s("cella").equals(e.s("testo"));
+            case "RETE_MOBILE": return b.s("tipo").equals(e.s("testo"));
+            case "SEGNALE": return b.s("verso").equals(e.s("verso")) && b.s("tacche").equals(e.s("tacche"));
+            case "SMS_DATI": return b.s("porta").equals(e.s("porta")) && dentro(e.s("testo"), b.s("contiene"));
+            case "REGISTRO_SISTEMA": return b.s("contiene").trim().equals(e.s("cercato"));
             case "FILE_NUOVO":
                 return !b.s("cartella").isEmpty() && b.s("cartella").equals(e.s("cartella")) && dentro(e.s("testo"), b.s("contiene"));
             case "ZONA_ENTRA": case "ZONA_ESCI":
@@ -203,6 +211,15 @@ final class Regole {
             case "S_MIC_MUTO": return uguale(s, "micMuto", b.s("stato"));
             case "S_HOTSPOT": return uguale(s, "hotspot", b.s("stato"));
             case "S_NFC": return uguale(s, "nfc", b.s("stato"));
+            case "S_CELLA": return !b.s("cella").isEmpty() && b.s("cella").equals(s.info("cella"));
+            case "S_RETE_MOBILE": return uguale(s, "reteMobile", b.s("tipo"));
+            case "S_SEGNALE": {
+                int v = numero(s.info("segnale")), soglia = b.n("tacche", -1);
+                if (v < 0 || soglia < 0) return false;
+                return "sotto".equals(b.s("verso")) ? v < soglia : v > soglia;
+            }
+            case "S_LAVORO": return uguale(s, "lavoro", b.s("stato"));
+            case "S_ROOT": return uguale(s, "root", b.s("stato"));
             case "S_AUTO": return uguale(s, "auto", b.s("stato"));
             case "S_AOD": return uguale(s, "aod", b.s("stato"));
             case "S_TETHER_USB": return uguale(s, "tetherUsb", b.s("stato"));

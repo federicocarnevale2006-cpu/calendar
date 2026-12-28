@@ -792,6 +792,112 @@ final class Esecutore {
             }
             case "IMPOSTAZIONE": Shz.esegui(c, Comandi.impostazione(b.s("tabella"), b.s("nome").trim(), riempi(b.s("valore"), e).trim()), new String[0]); break;
             case "MODO_AUTO": Shz.esegui(c, "cmd uimode car " + ("spegni".equals(b.s("stato")) ? "no" : "yes"), new String[0]); break;
+            case "CANCELLA_AUTOMAZIONE": {
+                Automazione x = App.trova(c, b.s("quale"), b.s("quale_nome"));
+                if (x == null) throw new Exception("scegli l'automazione");
+                conferma("Cancello l'automazione «" + x.nome + "»? Non si può annullare.");
+                App.togli(c, x.id);
+                break;
+            }
+            case "CANCELLA_DATI_APP": {
+                String comando = Comandi.cancellaDati(b.s("app"), c.getPackageName());
+                conferma("Cancello TUTTI i dati dell'app «" + b.s("app_nome") + "»? Non si può annullare.");
+                Shz.esegui(c, comando, new String[0]);
+                break;
+            }
+            case "CANCELLA_CHIAMATE": {
+                esigi(c.checkSelfPermission(android.Manifest.permission.WRITE_CALL_LOG) == 0, "Registro chiamate");
+                String dove = null;
+                String[] con = null;
+                if ("le perse".equals(b.s("cosa"))) dove = android.provider.CallLog.Calls.TYPE + "=" + android.provider.CallLog.Calls.MISSED_TYPE;
+                else if ("di un numero".equals(b.s("cosa"))) {
+                    dove = android.provider.CallLog.Calls.NUMBER + "=?";
+                    con = new String[]{numeroTelefono(b.s("numero"))};
+                } else if (!"tutto".equals(b.s("cosa"))) throw new Exception("scegli cosa cancellare");
+                conferma("Cancello dal registro chiamate: " + b.s("cosa") + (con == null ? "" : " " + con[0]) + "? Non si può annullare.");
+                c.getContentResolver().delete(android.provider.CallLog.Calls.CONTENT_URI, dove, con);
+                break;
+            }
+            case "TASTIERA_SCEGLI": Shz.esegui(c, Comandi.tastiera(b.s("tastiera")), new String[0]); break;
+            case "ASSISTENTE_SCEGLI": {
+                Comandi.app(b.s("app"), true, c.getPackageName());
+                Shz.esegui(c, "cmd role add-role-holder android.app.role.ASSISTANT " + b.s("app"), new String[0]);
+                break;
+            }
+            case "DEMO": Shz.esegui(c, "spegni".equals(b.s("stato")) ? "am broadcast -a com.android.systemui.demo -e command exit"
+                    : "settings put global sysui_demo_allowed 1; am broadcast -a com.android.systemui.demo -e command clock -e hhmm 1200", new String[0]); break;
+            case "ANIMAZIONI": {
+                String v = "spente".equals(b.s("quanto")) ? "0" : "veloci".equals(b.s("quanto")) ? "0.5" : "1";
+                Shz.esegui(c, "settings put global window_animation_scale " + v + "; settings put global transition_animation_scale " + v
+                        + "; settings put global animator_duration_scale " + v, new String[0]);
+                break;
+            }
+            case "COLORE_PUNTO": {
+                android.graphics.Bitmap f = Accesso.scatta();
+                int px = f.getPixel(Math.min(f.getWidth() - 1, b.n("x", 50) * f.getWidth() / 100), Math.min(f.getHeight() - 1, b.n("y", 50) * f.getHeight() / 100));
+                Variabili.scrivi(c, b.s("nome").trim().isEmpty() ? "colore" : b.s("nome"), String.format(Locale.ROOT, "#%06X", px & 0xFFFFFF));
+                break;
+            }
+            case "CERCA_IMMAGINE": {
+                if (b.s("immagine").isEmpty()) throw new Exception("scegli l'immagine da cercare");
+                android.graphics.Bitmap ritaglio = immagine(Uri.parse(b.s("immagine")), 4000);
+                if (ritaglio.getWidth() * ritaglio.getHeight() > 600_000) throw new Exception("il ritaglio è troppo grande: ritaglia solo il pulsante o l'icona");
+                int[] p = Strumenti.cerca(Accesso.scatta(), ritaglio);
+                String nome = b.s("nome").trim().isEmpty() ? "trovata" : b.s("nome").trim();
+                Variabili.scrivi(c, nome, p == null ? "no" : "sì");
+                if (p != null) { Variabili.scrivi(c, nome + "_x", String.valueOf(p[0])); Variabili.scrivi(c, nome + "_y", String.valueOf(p[1])); }
+                break;
+            }
+            case "LEGGI_SCHERMATA": {
+                String letto = Tess.leggi(c, Accesso.scatta(), "inglese".equals(b.s("lingua")) ? "eng" : "ita");
+                Variabili.scrivi(c, b.s("nome").trim().isEmpty() ? "schermata" : b.s("nome"), letto.length() > 500 ? letto.substring(0, 500) : letto);
+                break;
+            }
+            case "COORDINATE_TOCCO": {
+                esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
+                int[] p = Strumenti.punto(c);
+                if (p == null) throw new Exception("nessun tocco");
+                String nome = b.s("nome").trim().isEmpty() ? "punto" : b.s("nome").trim();
+                Variabili.scrivi(c, nome + "_x", String.valueOf(p[0]));
+                Variabili.scrivi(c, nome + "_y", String.valueOf(p[1]));
+                break;
+            }
+            case "RUMORE": {
+                esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
+                String problema = Scatto.fai(c, "rumore", false, 3);
+                if (problema != null) throw new Exception(problema);
+                Variabili.scrivi(c, b.s("nome").trim().isEmpty() ? "rumore" : b.s("nome"), String.valueOf(Scatto.rumore));
+                break;
+            }
+            case "CONTATTA": {
+                if (b.s("app").isEmpty()) throw new Exception("scegli l'app");
+                mostra(new Intent(Intent.ACTION_SEND).setType("text/plain").setPackage(b.s("app")).putExtra(Intent.EXTRA_TEXT, riempi(b.s("testo"), e)));
+                break;
+            }
+            case "GRAFICO": {
+                esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
+                double[] v = Cerca.numeri(riempi(b.s("numeri"), e));
+                if (v.length == 0) throw new Exception("non ci sono numeri da disegnare");
+                Strumenti.grafico(c, riempi(b.s("titolo"), e), v);
+                break;
+            }
+            case "WIDGET_TESTO": {
+                Automazione x = App.trova(c, b.s("quale"), b.s("quale_nome"));
+                if (x == null) throw new Exception("scegli l'automazione");
+                Riquadro.scritta(c, x.id, riempi(b.s("testo"), e));
+                break;
+            }
+            case "SMS_DATI_INVIA": {
+                esigi(c.checkSelfPermission(android.Manifest.permission.SEND_SMS) == 0, "SMS");
+                byte[] dati = riempi(b.s("testo"), e).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                if (dati.length == 0 || dati.length > 130) throw new Exception("serve un testo breve");
+                String numero = numeroTelefono(b.s("numero"));
+                if (!frenoSms()) throw new Exception("troppi SMS: al massimo 5 in un'ora");
+                android.telephony.SmsManager sm = Build.VERSION.SDK_INT >= 31 ? c.getSystemService(android.telephony.SmsManager.class)
+                        : android.telephony.SmsManager.getDefault();
+                sm.sendDataMessage(numero, null, (short) Math.max(1, Math.min(65535, b.n("porta", 6000))), dati, null, null);
+                break;
+            }
             case "TRADUCI": {
                 String da = riempi(b.s("testo"), e).trim();
                 if (da.isEmpty()) throw new Exception("non c'è niente da tradurre");
@@ -864,6 +970,12 @@ final class Esecutore {
             if (q != null && q.moveToFirst()) return android.content.ContentUris.withAppendedId(tutti, q.getLong(0));
         }
         throw new Exception("non c'è ancora nessuna registrazione");
+    }
+
+    /** Le azioni che cancellano chiedono ogni volta: senza il «sì» sullo schermo non succede niente. */
+    private void conferma(String domanda) throws Exception {
+        esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
+        if (Domanda.chiedi(c, domanda, new String[]{"Sì, cancella"}, "") == null) throw new InterruptedException();
     }
 
     private static Uri scelto(String u, String cosa) throws Exception {

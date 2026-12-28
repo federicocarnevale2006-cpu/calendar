@@ -64,10 +64,24 @@ final class Flusso {
                 case "INTERROMPI":
                     if (!cicli.isEmpty()) i = chiusura(fai, cicli.pop().da);
                     break;
+                case "ETICHETTA": break;
+                case "VAI_A": {
+                    int dove = etichetta(fai, b.s("nome"));
+                    if (dove < 0) break;
+                    cicli.removeIf(g -> dove <= g.da || dove > chiusura(fai, g.da));   // i giri che si lasciano si chiudono
+                    i = dove;
+                    break;
+                }
                 case "ESCI": return;
                 default: a.fai(b);
             }
         }
+    }
+
+    private static int etichetta(List<Blocco> l, String nome) {
+        for (int i = 0; i < l.size(); i++)
+            if (l.get(i).tipo.equals("ETICHETTA") && l.get(i).s("nome").trim().equalsIgnoreCase(nome.trim())) return i;
+        return -1;
     }
 
     private static int chiusura(List<Blocco> l, int da) {

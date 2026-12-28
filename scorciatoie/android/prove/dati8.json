@@ -1,0 +1,248 @@
+{
+ "automazioni": [
+  {
+   "id": "u1",
+   "nome": "U1",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "WIFIRADIO_OFF",
+     "p": {}
+    }
+   ],
+   "se": [],
+   "fai": [
+    {
+     "tipo": "ETICHETTA",
+     "p": {
+      "nome": "su"
+     }
+    },
+    {
+     "tipo": "VAR_SOMMA",
+     "p": {
+      "nome": "giri",
+      "quanto": "1"
+     }
+    },
+    {
+     "tipo": "SE",
+     "p": {
+      "c_tipo": "S_VAR",
+      "c_nome": "giri",
+      "c_confronto": "minore di",
+      "c_valore": "3"
+     }
+    },
+    {
+     "tipo": "VAI_A",
+     "p": {
+      "nome": "su"
+     }
+    },
+    {
+     "tipo": "FINE_SE",
+     "p": {}
+    },
+    {
+     "tipo": "REGISTRO",
+     "p": {
+      "testo": "g-giri-{v:giri}"
+     }
+    }
+   ]
+  },
+  {
+   "id": "u2",
+   "nome": "U2",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "WIFIRADIO_OFF",
+     "p": {}
+    }
+   ],
+   "se": [],
+   "fai": [
+    {
+     "tipo": "ATTENDI",
+     "p": {
+      "secondi": "3"
+     }
+    },
+    {
+     "tipo": "COLORE_PUNTO",
+     "p": {
+      "x": "50",
+      "y": "50",
+      "nome": "col"
+     }
+    },
+    {
+     "tipo": "REGISTRO",
+     "p": {
+      "testo": "g-colore-{v:col}"
+     }
+    },
+    {
+     "tipo": "ATTENDI",
+     "p": {
+      "secondi": "2"
+     }
+    },
+    {
+     "tipo": "LEGGI_SCHERMATA",
+     "p": {
+      "lingua": "italiano",
+      "nome": "sch"
+     }
+    },
+    {
+     "tipo": "REGISTRO",
+     "p": {
+      "testo": "g-schermata-ok"
+     }
+    }
+   ]
+  },
+  {
+   "id": "u3",
+   "nome": "U3",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "WIFIRADIO_OFF",
+     "p": {}
+    }
+   ],
+   "se": [],
+   "fai": [
+    {
+     "tipo": "RUMORE",
+     "p": {
+      "nome": "db"
+     }
+    },
+    {
+     "tipo": "REGISTRO",
+     "p": {
+      "testo": "g-rumore-ok {v:db}"
+     }
+    }
+   ]
+  },
+  {
+   "id": "u4",
+   "nome": "U4",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "WIFIRADIO_OFF",
+     "p": {}
+    }
+   ],
+   "se": [
+    {
+     "tipo": "S_ROOT",
+     "p": {
+      "stato": "non esserci"
+     }
+    }
+   ],
+   "fai": [
+    {
+     "tipo": "CANCELLA_AUTOMAZIONE",
+     "p": {
+      "quale": "u9",
+      "quale_nome": "U9"
+     }
+    },
+    {
+     "tipo": "REGISTRO",
+     "p": {
+      "testo": "g-cancellata"
+     }
+    }
+   ]
+  },
+  {
+   "id": "u5",
+   "nome": "U5",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "SENSORE_VALORE",
+     "p": {
+      "sensore": "pressione (hPa)",
+      "verso": "sopra",
+      "valore": "1050"
+     }
+    }
+   ],
+   "se": [],
+   "fai": [
+    {
+     "tipo": "REGISTRO",
+     "p": {
+      "testo": "g-pressione"
+     }
+    }
+   ]
+  },
+  {
+   "id": "u6",
+   "nome": "U6",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "ASSISTENTE",
+     "p": {}
+    }
+   ],
+   "se": [],
+   "fai": [
+    {
+     "tipo": "REGISTRO",
+     "p": {
+      "testo": "g-assistente"
+     }
+    },
+    {
+     "tipo": "GRAFICO",
+     "p": {
+      "titolo": "Prova",
+      "numeri": "3, 7, 5, 9"
+     }
+    },
+    {
+     "tipo": "WIDGET_TESTO",
+     "p": {
+      "quale": "u9",
+      "quale_nome": "U9",
+      "testo": "x"
+     }
+    }
+   ]
+  },
+  {
+   "id": "u9",
+   "nome": "U9",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "WIDGET",
+     "p": {}
+    }
+   ],
+   "se": [],
+   "fai": [
+    {
+     "tipo": "REGISTRO",
+     "p": {
+      "testo": "mai"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -676,6 +676,20 @@ public final class MainActivity extends Activity {
                 break;
             }
             case SCORCIATOIA: scorciatoiaAltraApp(c, avanti); break;
+            case CELLA: {
+                if (!ha("posizione")) { chiedi("posizione"); break; }
+                String qui = Sentinelle.cella(this);
+                if (qui.isEmpty()) { Toast.makeText(this, "Non vedo nessuna cella: accendi la posizione e riprova", Toast.LENGTH_LONG).show(); break; }
+                Foglio.scegli(st, "Uso la cella a cui sei agganciato adesso?", new String[]{"Sì, questa"}, "", i -> avanti.con(qui, null));
+                break;
+            }
+            case TASTIERA: {
+                java.util.List<android.view.inputmethod.InputMethodInfo> l = getSystemService(android.view.inputmethod.InputMethodManager.class).getEnabledInputMethodList();
+                String[] nomi = new String[l.size()];
+                for (int i = 0; i < nomi.length; i++) nomi[i] = l.get(i).loadLabel(getPackageManager()).toString();
+                Foglio.scegli(st, c.nome, nomi, "", i -> avanti.con(l.get(i).getId(), nomi[i]));
+                break;
+            }
             case SUONERIA: {
                 sceltaImmagine = avanti;
                 int tipo = "notifiche".equals(b.s("tipo")) ? android.media.RingtoneManager.TYPE_NOTIFICATION
@@ -785,6 +799,10 @@ public final class MainActivity extends Activity {
             case "sms_ricevi": return checkSelfPermission(Manifest.permission.RECEIVE_SMS) == 0;
             case "sms_invia": return checkSelfPermission(Manifest.permission.SEND_SMS) == 0;
             case "telefono": return checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) == 0;
+            case "registro": return checkSelfPermission(Manifest.permission.WRITE_CALL_LOG) == 0;
+            case "rete_tel": return checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == 0;
+            case "admin": return getSystemService(android.app.admin.DevicePolicyManager.class).isAdminActive(new android.content.ComponentName(this, Guardia.class));
+            case "assistente": return String.valueOf(Settings.Secure.getString(getContentResolver(), "assistant")).contains(getPackageName() + "/");
             case "accessibilita": {
                 String s = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
                 return s != null && s.contains(getPackageName() + "/");
@@ -842,6 +860,14 @@ public final class MainActivity extends Activity {
                 case "sms_ricevi": requestPermissions(new String[]{Manifest.permission.RECEIVE_SMS}, 1); break;
                 case "sms_invia": requestPermissions(new String[]{Manifest.permission.SEND_SMS}, 1); break;
                 case "telefono": requestPermissions(new String[]{Manifest.permission.ANSWER_PHONE_CALLS}, 1); break;
+                case "registro": requestPermissions(new String[]{Manifest.permission.WRITE_CALL_LOG}, 1); break;
+                case "rete_tel": requestPermissions(new String[]{Manifest.permission.READ_PHONE_STATE}, 1); break;
+                case "admin": startActivity(new Intent(android.app.admin.DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+                        .putExtra(android.app.admin.DevicePolicyManager.EXTRA_DEVICE_ADMIN, new android.content.ComponentName(this, Guardia.class))
+                        .putExtra(android.app.admin.DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Serve solo per sapere quando uno sblocco è sbagliato. Per disinstallare Scorciatoie dovrai prima toglierlo.")); break;
+                case "assistente":
+                    Toast.makeText(this, "Scegli Scorciatoie come app assistente", Toast.LENGTH_LONG).show();
+                    startActivity(new Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)); break;
                 case "accessibilita":
                     new Foglio(st, "Accessibilità")
                             .testo("Serve per sapere quale app hai davanti e, solo quando lo chiede una tua automazione, premere tasti, toccare o scrivere sullo schermo. Non salva e non manda niente.\n\nSe la voce è grigia: Impostazioni → App → Scorciatoie → i tre puntini → «Consenti impostazioni limitate», poi riprova. Alcune app della banca si lamentano quando c'è un servizio di accessibilità acceso.")
@@ -881,6 +907,10 @@ public final class MainActivity extends Activity {
                 case "sms_ricevi": n = new String[]{"Ricevere SMS", "Per reagire agli SMS"}; break;
                 case "sms_invia": n = new String[]{"Inviare SMS", "Per mandare gli SMS delle tue automazioni"}; break;
                 case "telefono": n = new String[]{"Rispondere alle chiamate", "Per rispondere o chiudere"}; break;
+                case "registro": n = new String[]{"Registro chiamate", "Per cancellare le voci, sempre con conferma"}; break;
+                case "rete_tel": n = new String[]{"Stato del telefono", "Per sapere se sei in 4G o 5G"}; break;
+                case "admin": n = new String[]{"Amministratore (solo sblocchi)", "Per sapere quando uno sblocco è sbagliato"}; break;
+                case "assistente": n = new String[]{"App assistente", "Scegli Scorciatoie come assistente"}; break;
                 case "vpn": n = new String[]{"VPN locale", "Per il tasto VPN. Passano da qui solo le richieste DNS, cifrate"}; break;
                 default: n = new String[]{"Accesso alle notifiche", "Per reagire alle notifiche. Il testo non viene salvato"};
             }
@@ -992,7 +1022,7 @@ public final class MainActivity extends Activity {
                 try (InputStream in = getContentResolver().openInputStream(dati.getData())) { b = App.leggi(in, 1_000_000); }
                 List<Automazione> nuove = Automazione.leggiTutte(new String(b, StandardCharsets.UTF_8));
                 new Foglio(st, "Aggiungere " + nuove.size() + " automazioni?")
-                        .testo("Arrivano spente: controllale e accendile." + (nuove.stream().anyMatch(x -> x.quando.stream().anyMatch(y -> y.tipo.equals("WEBHOOK") || y.tipo.equals("INTENT_RICEVUTO"))) || nuove.stream().anyMatch(x -> x.fai.stream().anyMatch(y -> y.tipo.equals("WEB") || y.tipo.equals("SMS_INVIA") || y.tipo.equals("WHATSAPP") || y.tipo.equals("CHIAMA_SUBITO") || y.tipo.equals("NOTIFICA_RISPONDI") || y.tipo.equals("VIDEO") || y.tipo.equals("METEO") || y.tipo.equals("INTENT_INVIA") || y.tipo.equals("SHELL") || y.tipo.equals("INTERRUTTORE_SHIZUKU") || y.tipo.equals("CHIUDI_APP") || y.tipo.equals("OCR_LEGGI") || y.tipo.equals("JAVASCRIPT") || y.tipo.equals("AI_CHIEDI") || y.tipo.equals("IMPOSTAZIONE") || y.tipo.equals("MODO_AUTO") || y.tipo.equals("BLOCCA_TOCCHI") || y.tipo.equals("APP_ATTIVA") || y.tipo.equals("RIAVVIA") || y.tipo.equals("UDP") || y.tipo.equals("PING") || y.tipo.equals("FILE_SPOSTA") || y.tipo.equals("FILE_NUOVO_METTI") || y.tipo.equals("HOTSPOT_SHIZUKU") || y.tipo.equals("SCHERMO_LEGGI") || y.tipo.equals("NOTIFICHE_ELENCO") || y.tipo.equals("FOTO") || y.tipo.equals("REGISTRA") || y.tipo.startsWith("TOCCA") || y.tipo.equals("SCRIVI_CAMPO")))
+                        .testo("Arrivano spente: controllale e accendile." + (nuove.stream().anyMatch(x -> x.quando.stream().anyMatch(y -> y.tipo.equals("WEBHOOK") || y.tipo.equals("INTENT_RICEVUTO"))) || nuove.stream().anyMatch(x -> x.fai.stream().anyMatch(y -> y.tipo.equals("WEB") || y.tipo.equals("SMS_INVIA") || y.tipo.equals("WHATSAPP") || y.tipo.equals("CHIAMA_SUBITO") || y.tipo.equals("NOTIFICA_RISPONDI") || y.tipo.equals("VIDEO") || y.tipo.equals("METEO") || y.tipo.equals("INTENT_INVIA") || y.tipo.equals("SHELL") || y.tipo.equals("INTERRUTTORE_SHIZUKU") || y.tipo.equals("CHIUDI_APP") || y.tipo.equals("OCR_LEGGI") || y.tipo.equals("JAVASCRIPT") || y.tipo.equals("AI_CHIEDI") || y.tipo.startsWith("CANCELLA_") || y.tipo.equals("SMS_DATI_INVIA") || y.tipo.equals("CONTATTA") || y.tipo.equals("RUMORE") || y.tipo.equals("TASTIERA_SCEGLI") || y.tipo.equals("ASSISTENTE_SCEGLI") || y.tipo.equals("LEGGI_SCHERMATA") || y.tipo.equals("COLORE_PUNTO") || y.tipo.equals("CERCA_IMMAGINE") || y.tipo.equals("IMPOSTAZIONE") || y.tipo.equals("MODO_AUTO") || y.tipo.equals("BLOCCA_TOCCHI") || y.tipo.equals("APP_ATTIVA") || y.tipo.equals("RIAVVIA") || y.tipo.equals("UDP") || y.tipo.equals("PING") || y.tipo.equals("FILE_SPOSTA") || y.tipo.equals("FILE_NUOVO_METTI") || y.tipo.equals("HOTSPOT_SHIZUKU") || y.tipo.equals("SCHERMO_LEGGI") || y.tipo.equals("NOTIFICHE_ELENCO") || y.tipo.equals("FOTO") || y.tipo.equals("REGISTRA") || y.tipo.startsWith("TOCCA") || y.tipo.equals("SCRIVI_CAMPO")))
                                 ? "\n\nAttenzione: alcune mandano dati o SMS, toccano lo schermo, scattano o registrano da sole. Controllale bene prima di accenderle." : ""))
                         .pulsante("Aggiungi", true, 0, () -> {
                             for (Automazione a : nuove) { a.id = ""; a.attiva = false;

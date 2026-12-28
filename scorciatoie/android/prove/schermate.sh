@@ -341,6 +341,24 @@ if adb exec-out cat /sdcard/u.xml | grep -qF "✖"; then adb exec-out cat /sdcar
 adb shell settings put system screen_off_timeout 600000
 adb shell settings put secure enabled_accessibility_services none
 
+# ultimo gruppo
+adb shell am force-stop $P
+adb shell "run-as $P sh -c 'cat > files/automazioni.json'" < prove/dati8.json
+adb shell settings put secure enabled_accessibility_services none; sleep 2
+adb shell settings put secure enabled_accessibility_services $P/$P.Accesso
+adb emu sensor set pressure 1000
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 6
+adb emu sensor set pressure 1090; sleep 3
+adb shell svc wifi disable; sleep 4; foto 29-conferma
+tocca "Sì, cancella" || adb exec-out cat /sdcard/u.xml | grep -o 'text="[^"]\+"' | tr '\n' ' '
+sleep 25
+adb shell svc wifi enable; sleep 3
+adb shell am start -W -a android.intent.action.ASSIST -n $P/.Assistente >/dev/null || true; sleep 5; foto 30-grafico
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3
+tocca "Diario" || { indietro; tocca "Diario"; }; sleep 2; foto 31-ultimo-gruppo
+for v in g-giri-3 "g-colore-#" g-schermata-ok "g-rumore-ok" g-cancellata g-pressione g-assistente; do vedo "$v"; done
+adb shell settings put secure enabled_accessibility_services none
+
 # popup dell'aggiornamento: app vecchia, senza rete all'apertura, e poi la rete torna mentre si è in un'altra schermata
 adb shell am force-stop $P
 adb install -r -d -g "$RUNNER_TEMP/vecchia.apk" >/dev/null

@@ -78,12 +78,19 @@ final class Icone {
         + "TETHER_USB_OFF=e16f|S_AUTO=e940|S_AOD=f03d|S_TETHER_USB=e8be|S_IMPOSTAZIONE=e429|"
         + "NOTIFICA_PULSANTI=e172|LUCE_BORDO=e518|OSCURA=e3a7|BLOCCA_TOCCHI=f1b0|ROTAZIONE_BLOCCA=e1c0|"
         + "SUONERIA_IMPOSTA=e405|NOTIFICHE_POSTICIPA=e046|ASSISTENTE_VOCALE=e31d|SCANSIONE_WIFI=eb31|IMPOSTAZIONE=ea3c|"
-        + "MODO_AUTO=e62c|SOLO_UNO=e400|Applicazioni=e5c3|Batteria/Energia=e1a3|Chiamata/SMS=e0b0|"
-        + "Connettività=e63e|Data/Orario=e8b5|Eventi del dispositivo=e1b1|Input utente=e913|Località=e55f|"
-        + "Sensori=e51e|Specifiche di Scorciatoie=ea0b|Media=e038|Notifiche=e7f4|Schermo=e32c|"
-        + "Stato del dispositivo=e0de|Telefono=e0cd|Volume=e050|Azioni del dispositivo=e037|Camera/Cartella=e412|"
-        + "Condizioni/Loop=e028|File=e2c7|Impostazioni del dispositivo=e8b8|Interazioni web=e894|Lista Macro=e896|"
-        + "Messaggistica=e0c9|Registro=ef42|Variabili=ead3|";
+        + "MODO_AUTO=e62c|SOLO_UNO=e400|TASTO_CUFFIE=e310|MOVIMENTO=e536|SENSORE_VALORE=e9e4|"
+        + "METEO_CAMBIA=e42d|CELLA_ENTRA=ebba|RETE_MOBILE=e1c8|SEGNALE=e1b9|LAVORO_ON=e8f9|"
+        + "LAVORO_OFF=e942|SMS_DATI=f18a|ASSISTENTE=e39f|ACCESSO_FALLITO=f012|REGISTRO_SISTEMA=ef6e|"
+        + "S_CELLA=ebba|S_RETE_MOBILE=e1c8|S_SEGNALE=e1b9|S_LAVORO=e8f9|S_ROOT=ef3d|"
+        + "ETICHETTA=e892|VAI_A=e15a|CANCELLA_AUTOMAZIONE=e16c|CANCELLA_DATI_APP=f0ff|CANCELLA_CHIAMATE=e9cc|"
+        + "TASTIERA_SCEGLI=f028|ASSISTENTE_SCEGLI=f06c|DEMO=e43a|ANIMAZIONI=e71c|COLORE_PUNTO=e3b8|"
+        + "CERCA_IMMAGINE=e43f|LEGGI_SCHERMATA=e86d|COORDINATE_TOCCO=e3ba|RUMORE=e1b8|CONTATTA=e154|"
+        + "GRAFICO=e26b|WIDGET_TESTO=e264|SMS_DATI_INVIA=f187|Applicazioni=e5c3|Batteria/Energia=e1a3|"
+        + "Chiamata/SMS=e0b0|Connettività=e63e|Data/Orario=e8b5|Eventi del dispositivo=e1b1|Input utente=e913|"
+        + "Località=e55f|Sensori=e51e|Specifiche di Scorciatoie=ea0b|Media=e038|Notifiche=e7f4|"
+        + "Schermo=e32c|Stato del dispositivo=e0de|Telefono=e0cd|Volume=e050|Azioni del dispositivo=e037|"
+        + "Camera/Cartella=e412|Condizioni/Loop=e028|File=e2c7|Impostazioni del dispositivo=e8b8|Interazioni web=e894|"
+        + "Lista Macro=e896|Messaggistica=e0c9|Registro=ef42|Variabili=ead3|";
 
     private static final Map<String, String> MAPPA = new HashMap<>();
     static {

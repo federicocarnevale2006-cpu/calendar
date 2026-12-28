@@ -143,7 +143,7 @@ public final class Accesso extends AccessibilityService {
                 | (vuolePopup ? AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED : 0)
                 | (vuoleTastiera ? AccessibilityEvent.TYPE_WINDOWS_CHANGED : 0);
         int f = android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
-        i.flags = vuoleVolume ? i.flags | f : i.flags & ~f;
+        i.flags = vuoleVolume || vuoleCuffie ? i.flags | f : i.flags & ~f;
         int w = android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
         i.flags = vuoleTastiera ? i.flags | w : i.flags & ~w;
         setServiceInfo(i);
@@ -157,6 +157,11 @@ public final class Accesso extends AccessibilityService {
     /** Guarda solo i due tasti del volume e non li blocca: il volume cambia come sempre. */
     @Override protected boolean onKeyEvent(android.view.KeyEvent k) {
         int c = k.getKeyCode();
+        if (vuoleCuffie && k.getAction() == android.view.KeyEvent.ACTION_DOWN && k.getRepeatCount() == 0) {
+            String tasto = c == android.view.KeyEvent.KEYCODE_HEADSETHOOK || c == android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE ? "play/pausa"
+                    : c == android.view.KeyEvent.KEYCODE_MEDIA_NEXT ? "avanti" : c == android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS ? "indietro" : null;
+            if (tasto != null) Motore.manda(this, new Regole.Evento("TASTO_CUFFIE", "quale", tasto));
+        }
         if (!vuoleVolume || (c != android.view.KeyEvent.KEYCODE_VOLUME_UP && c != android.view.KeyEvent.KEYCODE_VOLUME_DOWN)) return false;
         if (k.getAction() == android.view.KeyEvent.ACTION_DOWN && k.getRepeatCount() == 0) {
             String q = c == android.view.KeyEvent.KEYCODE_VOLUME_UP ? "su" : "giù";
@@ -167,6 +172,31 @@ public final class Accesso extends AccessibilityService {
             dopo.postDelayed(conta, 600);
         }
         return false;
+    }
+
+    /** Una foto dello schermo, solo in memoria. Le finestre protette (banca ecc.) vengono nere. */
+    static android.graphics.Bitmap scatta() throws Exception {
+        Accesso a = attivo();
+        java.util.concurrent.ArrayBlockingQueue<Object> q = new java.util.concurrent.ArrayBlockingQueue<>(1);
+        a.takeScreenshot(android.view.Display.DEFAULT_DISPLAY, a.getMainExecutor(), new TakeScreenshotCallback() {
+            @Override public void onSuccess(ScreenshotResult r) {
+                android.hardware.HardwareBuffer h = r.getHardwareBuffer();
+                android.graphics.Bitmap b = android.graphics.Bitmap.wrapHardwareBuffer(h, r.getColorSpace());
+                q.offer(b == null ? "vuota" : b.copy(android.graphics.Bitmap.Config.ARGB_8888, false));
+                h.close();
+            }
+            @Override public void onFailure(int codice) { q.offer("rifiutata"); }
+        });
+        Object x = q.poll(5, java.util.concurrent.TimeUnit.SECONDS);
+        if (x instanceof android.graphics.Bitmap) return (android.graphics.Bitmap) x;
+        throw new Exception("non riesco a guardare lo schermo: spegni e riaccendi l'accessibilità di Scorciatoie");
+    }
+
+    private static volatile boolean vuoleCuffie;
+    static void ascoltaCuffie(boolean si) {
+        if (si == vuoleCuffie) return;
+        vuoleCuffie = si;
+        if (vivo != null) vivo.applica();
     }
 
     static void toccaTesto(String testo) throws Exception {
