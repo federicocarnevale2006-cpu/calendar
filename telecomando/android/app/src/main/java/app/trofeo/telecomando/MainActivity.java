@@ -9,6 +9,7 @@ import android.graphics.Color;
 import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.wifi.WifiManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -59,9 +60,12 @@ public class MainActivity extends Activity {
     private boolean davanti, volumeInMano, tastieraVista, inCorrezione;
     private boolean inAbbinamento, invioMouse, statoInCorso;
     private String scritto = FONDO;
+    private volatile int risposta = -1;           // millisecondi per andare e tornare dal PC
     private float restoX, restoY;
     private int daMuovereX, daMuovereY, daScorrere;
-    private long ultimoControllo;
+    private long ultimoControllo, ultimoTocco;
+    /** Tiene sveglio il Wi-Fi mentre l'app e' davanti: in risparmio energia il mouse va a scatti. */
+    private WifiManager.WifiLock wifiSveglio;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -85,6 +89,11 @@ public class MainActivity extends Activity {
         abbina = colonna();
         radice.addView(principale, new LinearLayout.LayoutParams(-1, -1));
         radice.addView(abbina, new LinearLayout.LayoutParams(-1, -1));
+        WifiManager wifi = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+        if (wifi != null) {
+            wifiSveglio = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "telecomando");
+            wifiSveglio.setReferenceCounted(false);
+        }
         costruisci();
         setContentView(radice);
 
@@ -100,6 +109,7 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         davanti = true;
+        if (wifiSveglio != null) wifiSveglio.acquire();
         if (inAbbinamento) mostraAbbinamento();
         ultimoControllo = 0;
         ui.post(ogniTanto);
@@ -107,6 +117,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onPause() {
         davanti = false;
+        if (wifiSveglio != null) wifiSveglio.release();
         ui.removeCallbacks(ogniTanto);
         if (lettore != null) lettore.chiudi();
         chiudiTastiera();
@@ -124,7 +135,8 @@ public class MainActivity extends Activity {
     private final Runnable ogniTanto = new Runnable() {
         @Override public void run() {
             if (!davanti) return;
-            if (abbinamento != null) manda("stato");
+            // mentre il dito e' sul trackpad non si chiede lo stato: la risposta fermerebbe il mouse
+            if (abbinamento != null && android.os.SystemClock.uptimeMillis() - ultimoTocco > 1500) manda("stato");
             // il nuovo aggiornamento deve comparire anche ad app gia' aperta
             long adesso = android.os.SystemClock.elapsedRealtime();
             if (ultimoControllo == 0 || adesso - ultimoControllo > 5 * 60 * 1000) { ultimoControllo = adesso; aggiornamento.controlla(); }
@@ -146,9 +158,10 @@ public class MainActivity extends Activity {
             boolean nuovo = collegamento == null;
             try {
                 if (nuovo) collegamento = Collegamento.apri(a);
-                String r;
+                long partito = System.nanoTime();
                 collegamento.scrivi(riga);
-                r = muto ? null : collegamento.leggi();
+                String r = muto ? null : collegamento.leggi();
+                if (r != null && riga.equals("stato") && !nuovo) risposta = (int) ((System.nanoTime() - partito) / 1_000_000);
                 if (r != null) ui.post(() -> suRisposta(r));
                 return;
             } catch (Exception e) {
@@ -175,7 +188,7 @@ public class MainActivity extends Activity {
         if (p.length != 5 || !p[0].equals("ok")) return;
         try {
             int vol = Integer.parseInt(p[1]), resta = Integer.parseInt(p[3]);
-            stato.setText("● Collegato · " + (p[4].isEmpty() ? "Desktop" : p[4]));
+            stato.setText("● Collegato" + (risposta < 0 ? "" : " " + risposta + " ms") + " · " + (p[4].isEmpty() ? "Desktop" : p[4]));
             stato.setTextColor(VERDE);
             if (!volumeInMano) {
                 volume.setProgress(vol);
@@ -362,6 +375,7 @@ public class MainActivity extends Activity {
 
         @Override public boolean onTouch(View v, MotionEvent e) {
             float nx = e.getX(), ny = e.getY();
+            ultimoTocco = android.os.SystemClock.uptimeMillis();
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     v.getParent().requestDisallowInterceptTouchEvent(true);

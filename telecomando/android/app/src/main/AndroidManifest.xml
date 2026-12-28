@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- internet: la rete di casa per comandare il PC, e GitHub per gli aggiornamenti -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Wi-Fi reattivo mentre l'app e' aperta (mouse senza scatti) -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- solo per inquadrare il codice del PC: nessuna foto viene salvata -->
     <uses-permission android:name="android.permission.CAMERA" />
