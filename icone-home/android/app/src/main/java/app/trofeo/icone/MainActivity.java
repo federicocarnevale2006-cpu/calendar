@@ -563,8 +563,12 @@ public class MainActivity extends Activity {
     }
 
     private int modo() {
-        int notte = getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
-        return colore.effettivo(notte == android.content.res.Configuration.UI_MODE_NIGHT_YES);
+        return colore.effettivo(notte());
+    }
+
+    private boolean notte() {
+        int tema = getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+        return tema == android.content.res.Configuration.UI_MODE_NIGHT_YES;
     }
 
     private static Bitmap disegna(Voce v, int modo, int tinta, int lato, int vetrosita) {
@@ -1451,7 +1455,7 @@ public class MainActivity extends Activity {
         Voce prova = prova();
         p.corpo.addView(new Personalizza(this, colore, grandi, m -> {
             if (prova == null) return null;
-            int modo = new Colore(m, colore.tono, colore.intensita).effettivo(modo() == Colore.SCURE);
+            int modo = new Colore(m, colore.tono, colore.intensita).effettivo(notte());
             icona(prova);
             return disegna(prova, modo, colore.tinta(), latoStrati(), 0);
         }, new Personalizza.Azioni() {

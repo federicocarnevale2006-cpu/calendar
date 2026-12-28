@@ -139,8 +139,8 @@ final class Personalizza extends LinearLayout {
 
     private void cambia(Colore nuovo) {
         colore = nuovo;
+        azioni.colore(nuovo);   // prima la home, cosi' le anteprime usano il colore nuovo
         segna();
-        azioni.colore(nuovo);
     }
 
     private int[] sfumature() {
