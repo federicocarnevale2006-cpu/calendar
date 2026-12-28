@@ -11,6 +11,13 @@ import android.widget.OverScroller;
 final class Pagine extends ViewGroup {
     /** Una pagina: i figli occupano le caselle indicate nei loro LayoutParams. */
     static final class Foglio extends ViewGroup {
+        /** Se maggiori di zero la griglia sta qui dentro (scheda in modifica: la home intera in piccolo). */
+        int sopra, grigliaAlta;
+
+        private int alta(int tutta) {
+            return grigliaAlta > 0 ? grigliaAlta : tutta;
+        }
+
         Foglio(Context c) {
             super(c);
         }
@@ -32,7 +39,7 @@ final class Pagine extends ViewGroup {
             for (int i = 0; i < getChildCount(); i++) {
                 Casella c = (Casella) getChildAt(i).getLayoutParams();
                 getChildAt(i).measure(MeasureSpec.makeMeasureSpec(larga * c.l / Casa.COLONNE, MeasureSpec.EXACTLY),
-                        MeasureSpec.makeMeasureSpec(alta * c.a / Casa.RIGHE, MeasureSpec.EXACTLY));
+                        MeasureSpec.makeMeasureSpec(alta(alta) * c.a / Casa.RIGHE, MeasureSpec.EXACTLY));
             }
         }
 
@@ -40,7 +47,7 @@ final class Pagine extends ViewGroup {
             for (int i = 0; i < getChildCount(); i++) {
                 View v = getChildAt(i);
                 Casella c = (Casella) v.getLayoutParams();
-                int x = (dx - sx) * c.x / Casa.COLONNE, y = (giu - su) * c.y / Casa.RIGHE;
+                int x = (dx - sx) * c.x / Casa.COLONNE, y = sopra + alta(giu - su) * c.y / Casa.RIGHE;
                 v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight());
             }
         }
@@ -51,6 +58,11 @@ final class Pagine extends ViewGroup {
     private float inizioX, inizioY, ultimoX;
     private boolean inCorso;
     int pagina;
+    int spazio;                     // fra una pagina e l'altra
+
+    private int passo() {
+        return getWidth() + spazio;
+    }
     Runnable cambiata = () -> { };
 
     Pagine(Context c) {
@@ -65,7 +77,7 @@ final class Pagine extends ViewGroup {
             return;
         }
         pagina = Math.max(0, Math.min(getChildCount() - 1, p));
-        int meta = pagina * getWidth();
+        int meta = pagina * passo();
         if (animata) scorri.startScroll(getScrollX(), 0, meta - getScrollX(), 0, 280);
         else {
             scorri.abortAnimation();
@@ -99,8 +111,8 @@ final class Pagine extends ViewGroup {
 
     @Override protected void onLayout(boolean cambiato, int sx, int su, int dx, int giu) {
         int larga = dx - sx;
-        for (int i = 0; i < getChildCount(); i++) getChildAt(i).layout(i * larga, 0, (i + 1) * larga, giu - su);
-        if (scorri.isFinished()) scrollTo(pagina * larga, 0);
+        for (int i = 0; i < getChildCount(); i++) getChildAt(i).layout(i * (larga + spazio), 0, i * (larga + spazio) + larga, giu - su);
+        if (scorri.isFinished()) scrollTo(pagina * (larga + spazio), 0);
     }
 
     @Override public boolean onInterceptTouchEvent(MotionEvent e) {
@@ -127,7 +139,7 @@ final class Pagine extends ViewGroup {
             case MotionEvent.ACTION_MOVE:
                 if (!inCorso && Math.abs(e.getX() - inizioX) > soglia) inCorso = true;
                 if (inCorso) {
-                    int massimo = (getChildCount() - 1) * getWidth();
+                    int massimo = (getChildCount() - 1) * passo();
                     scrollTo(Math.max(0, Math.min(massimo, getScrollX() + Math.round(ultimoX - e.getX()))), 0);
                 }
                 ultimoX = e.getX();

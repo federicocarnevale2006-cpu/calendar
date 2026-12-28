@@ -19,7 +19,6 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.InsetDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -111,6 +110,9 @@ public class MainActivity extends Activity {
 
     // la modifica della home
     private boolean modifica;
+    private FrameLayout palco;                                 // dove stanno le pagine
+    private TextView nuovaPagina;
+    private int sopraScheda, grigliaAlta, altaScheda;          // la home in piccolo dentro la scheda
     private int extra;                                         // pagine vuote aggiunte mentre si modifica
     private int presaPagina = -1;
     private final Set<Casa.Cosa> scelte = new LinkedHashSet<>();
@@ -274,9 +276,7 @@ public class MainActivity extends Activity {
         testata = colonna();
         testata.setGravity(Gravity.CENTER_HORIZONTAL);
         testata.addView(testo("Trascina per cambiare l'ordine delle schermate.", 14));
-        LinearLayout comandi = new LinearLayout(this);
-        comandi.setGravity(Gravity.CENTER);
-        casetta = tondo(Simbolo.CASA, "Pagina principale", 44);
+        casetta = tondo(Simbolo.CASA, "Pagina principale", 30);
         casetta.setOnClickListener(v -> {
             if (pagine.pagina >= casa.pagine()) {
                 dillo("La pagina e' vuota: mettici prima qualcosa");
@@ -286,22 +286,15 @@ public class MainActivity extends Activity {
             salva();
             puntini();
         });
-        comandi.addView(casetta);
-        TextView nuovaPagina = testo("+", 24);
+        nuovaPagina = testo("+", 20);
         nuovaPagina.setContentDescription("Aggiungi una pagina");
-        nuovaPagina.setBackground(forma(0x99101014, 22));
         nuovaPagina.setOnClickListener(v -> {
             if (totale() > casa.pagine()) return;   // ce n'e' gia' una vuota
             extra = 1;
             mostra();
             pagine.post(() -> pagine.vai(totale() - 1, true));
         });
-        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(dp(44), dp(44));
-        np.leftMargin = dp(16);
-        comandi.addView(nuovaPagina, np);
-        LinearLayout.LayoutParams c = new LinearLayout.LayoutParams(-2, -2);
-        c.topMargin = dp(10);
-        testata.addView(comandi, c);
+        nuovaPagina.setVisibility(View.GONE);
         testata.setVisibility(View.GONE);
         pagina.addView(testata);
 
@@ -312,11 +305,22 @@ public class MainActivity extends Activity {
         pagina.setClipToPadding(false);
         radice.setClipChildren(false);
         pagine.cambiata = this::puntini;
-        pagina.addView(pagine, new LinearLayout.LayoutParams(-1, 0, 1));
+        palco = new FrameLayout(this);
+        palco.setClipChildren(false);
+        palco.setClipToPadding(false);
+        palco.addView(pagine, new FrameLayout.LayoutParams(-1, -1));
+        casetta.setVisibility(View.GONE);
+        palco.addView(casetta, new FrameLayout.LayoutParams(dp(30), dp(30), Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+        pagina.addView(palco, new LinearLayout.LayoutParams(-1, 0, 1));
         puntini = testo("", 12);
         LinearLayout.LayoutParams sotto = new LinearLayout.LayoutParams(-1, dp(18));
         sotto.topMargin = Math.round(getResources().getDisplayMetrics().widthPixels * 0.046f);
-        pagina.addView(puntini, sotto);
+        puntini.setGravity(Gravity.CENTER);
+        LinearLayout riga = new LinearLayout(this);
+        riga.setGravity(Gravity.CENTER);
+        riga.addView(puntini, new LinearLayout.LayoutParams(-2, -1));
+        riga.addView(nuovaPagina, new LinearLayout.LayoutParams(dp(36), -1));
+        pagina.addView(riga, sotto);
 
         tastoNuova = testo("", 14);
         tastoNuova.setTextColor(0xFFFFD166);
@@ -347,7 +351,7 @@ public class MainActivity extends Activity {
         azioni = new LinearLayout(this);
         azioni.setVisibility(View.GONE);
         LinearLayout.LayoutParams az = new LinearLayout.LayoutParams(-1, -2);
-        az.setMargins(dp(8), dp(4), dp(8), dp(20));
+        az.setMargins(Math.round(largo * 0.064f), dp(12), Math.round(largo * 0.064f), dp(20));
         pagina.addView(azioni, az);
         radice.addView(pagina);
 
@@ -404,9 +408,9 @@ public class MainActivity extends Activity {
             android.graphics.Insets s = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()
                     | WindowInsets.Type.ime());
             pagina.setPadding(s.left, s.top, s.right, s.bottom);
-            LinearLayout.LayoutParams misure = (LinearLayout.LayoutParams) pagine.getLayoutParams();
+            LinearLayout.LayoutParams misure = (LinearLayout.LayoutParams) palco.getLayoutParams();
             misure.topMargin = Math.max(0, Math.round(getResources().getDisplayMetrics().widthPixels * 0.1375f) - s.top);
-            pagine.setLayoutParams(misure);
+            palco.setLayoutParams(misure);
             cassetto.setPadding(s.left + dp(8), s.top, s.right + dp(8), s.bottom);
             altoSicuro = s.top;
             bassoSicuro = s.bottom;
@@ -662,10 +666,12 @@ public class MainActivity extends Activity {
         Pagine.Foglio f = new Pagine.Foglio(this);
         f.setClipChildren(false);
         if (modifica) {   // ogni pagina diventa una scheda di vetro
-            GradientDrawable scheda = forma(0x26FFFFFF, 34);
-            scheda.setStroke(dp(1), 0x66FFFFFF);
-            f.setBackground(new InsetDrawable(scheda, dp(8), 0, dp(8), 0));
-            f.setPadding(0, 0, 0, 0);
+            GradientDrawable scheda = forma(0x1CFFFFFF, 0);
+            scheda.setCornerRadius(getResources().getDisplayMetrics().widthPixels * 0.135f);
+            scheda.setStroke(dp(1), 0x55FFFFFF);
+            f.setBackground(scheda);
+            f.sopra = sopraScheda;
+            f.grigliaAlta = grigliaAlta;
             f.setContentDescription("Pagina " + (n + 1));
             f.setOnClickListener(v -> {
                 pagine.pagina = n;
@@ -694,15 +700,31 @@ public class MainActivity extends Activity {
     /** Le pagine si rimpiccioliscono; sopra la casetta, sotto i pulsanti. */
     private boolean entraModifica() {
         if (modifica || presa != null) return true;
+        int[] dove = new int[2];
+        pagine.getLocationOnScreen(dove);
+        int largo = getResources().getDisplayMetrics().widthPixels;
+        // la scheda e' la home intera: la griglia resta dov'era, poi tutto si rimpicciolisce
+        sopraScheda = dove[1];
+        grigliaAlta = pagine.getHeight();
+        if (grigliaAlta > 0) {
+            altaScheda = Math.max(Math.round(largo * 1.835f), sopraScheda + grigliaAlta);
+            pagine.getLayoutParams().height = altaScheda;
+        }
+        pagine.spazio = Math.round(largo * 0.061f);
         modifica = true;
+        ombra.setBackgroundColor(0x40000000);
+        ombra.setVisibility(View.VISIBLE);
+        casetta.setVisibility(View.VISIBLE);
+        nuovaPagina.setVisibility(View.VISIBLE);
         pagine.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
         testata.setVisibility(View.VISIBLE);
         azioni.setVisibility(View.VISIBLE);
         pillola.setVisibility(View.GONE);
         barra.setVisibility(View.GONE);
         tastoNuova.setVisibility(View.GONE);
-        pagine.animate().scaleX(0.8f).scaleY(0.8f).setDuration(180);
         mostra();
+        pagine.requestLayout();
+        palco.post(() -> palco.post(this::posaSchede));
         return true;
     }
 
@@ -716,9 +738,32 @@ public class MainActivity extends Activity {
         azioni.setVisibility(View.GONE);
         pillola.setVisibility(View.VISIBLE);
         tastoNuova.setVisibility(nuova > 0 ? View.VISIBLE : View.GONE);
-        pagine.animate().scaleX(1).scaleY(1).setDuration(180);
+        grigliaAlta = 0;
+        sopraScheda = 0;
+        pagine.spazio = 0;
+        pagine.getLayoutParams().height = -1;
+        ombra.setBackgroundColor(0x70000000);
+        ombra.setVisibility(scurisci ? View.VISIBLE : View.GONE);
+        casetta.setVisibility(View.GONE);
+        nuovaPagina.setVisibility(View.GONE);
+        pagine.animate().scaleX(1).scaleY(1).translationY(0).setDuration(180);
         mostra();
         pagine.post(() -> pagine.vai(pagine.pagina, false));
+    }
+
+    /** Mette le schede come su Honor: larghe poco piu' di due terzi dello schermo, alte e strette. */
+    private void posaSchede() {
+        if (!modifica || grigliaAlta <= 0) return;
+        int largo = getResources().getDisplayMetrics().widthPixels;
+        int[] dove = new int[2];
+        palco.getLocationOnScreen(dove);
+        int cima = Math.max(Math.round(largo * 0.254f), dove[1]);
+        float scala = Math.min(0.726f, (dove[1] + palco.getHeight() - cima) / (float) altaScheda);
+        pagine.setPivotX(largo / 2f);
+        pagine.setPivotY(0);
+        pagine.animate().scaleX(scala).scaleY(scala).translationY(cima - dove[1]).setDuration(180);
+        casetta.setTranslationY(cima - dove[1] + largo * 0.069f - dp(15));
+        pagine.vai(pagine.pagina, false);
     }
 
     /** I pulsanti in basso: quelli della modifica, oppure cosa fare con le app scelte. */
@@ -757,7 +802,12 @@ public class MainActivity extends Activity {
     private void azione(String nome, int simbolo, Runnable cosa) {
         LinearLayout colonna = colonna();
         colonna.setGravity(Gravity.CENTER_HORIZONTAL);
-        colonna.addView(tondo(simbolo, null, 62));
+        int largo = getResources().getDisplayMetrics().widthPixels;
+        int diametro = Math.round(largo * 0.117f);
+        ImageView bottone = tondo(simbolo, null, 62);
+        bottone.setPadding(diametro * 28 / 100, diametro * 28 / 100, diametro * 28 / 100, diametro * 28 / 100);
+        bottone.setBackground(forma(0x99101014, 62));
+        colonna.addView(bottone, new LinearLayout.LayoutParams(diametro, diametro));
         TextView t = testo(nome, 12);
         colonna.addView(t, new LinearLayout.LayoutParams(-1, dp(40)));
         colonna.setContentDescription(nome);
@@ -858,7 +908,7 @@ public class MainActivity extends Activity {
         if (scegliibile) {
             segna(pallino, scelte.contains(c));
             // nell'angolo in alto a destra dell'icona
-            FrameLayout.LayoutParams angolo = new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            FrameLayout.LayoutParams angolo = new FrameLayout.LayoutParams(dp(19), dp(19), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
             angolo.leftMargin = latoIcona() / 2 - dp(5);
             quadro.addView(pallino, angolo);
         }
@@ -867,9 +917,10 @@ public class MainActivity extends Activity {
             // come su Honor: l'icona sta in mezzo alla casella e il nome sotto, anche su due righe
             int casella = Math.round(getResources().getDisplayMetrics().widthPixels * 0.27f);
             cella.setGravity(Gravity.CENTER_HORIZONTAL);
-            cella.setPadding(0, Math.max(0, (casella - latoIcona()) / 2 - dp(5)), 0, 0);
+            cella.setPadding(0, Math.max(0, (casella - latoIcona()) / 2 - dp(8)), 0, 0);
             TextView t = testo(nome, 12);
             t.setMaxLines(2);
+            t.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NORMAL);
             t.setEllipsize(TextUtils.TruncateAt.END);
             t.setIncludeFontPadding(false);
             t.setPadding(0, dp(3), 0, 0);
@@ -1046,7 +1097,7 @@ public class MainActivity extends Activity {
         partenzaY = ditoY;
         fantasma.setImageBitmap(foto);
         fantasma.setAlpha(0.9f);
-        float scala = modifica ? 0.8f : 1.05f;
+        float scala = modifica ? 0.73f : 1.05f;
         fantasma.setPivotX(0);
         fantasma.setPivotY(0);
         fantasma.setScaleX(scala);
@@ -1238,7 +1289,8 @@ public class MainActivity extends Activity {
         int[] dove = new int[2];
         pagine.getLocationOnScreen(dove);
         float scala = pagine.getScaleX();   // in modifica le pagine sono rimpicciolite
-        float cellaL = pagine.getWidth() * scala / Casa.COLONNE, cellaA = pagine.getHeight() * scala / Casa.RIGHE;
+        float cellaL = pagine.getWidth() * scala / Casa.COLONNE, cellaA = altaGriglia() * scala / Casa.RIGHE;
+        dove[1] += Math.round(sopraScheda * scala);
         float px = (ditoX - dove[0]) / cellaL, py = (ditoY - dove[1]) / cellaA;
         int x, y;
         if (c.tipo == Casa.WIDGET) {       // per i widget conta l'angolo in alto a sinistra
@@ -1259,7 +1311,7 @@ public class MainActivity extends Activity {
     private boolean inAlto() {
         int[] dove = new int[2];
         pagine.getLocationOnScreen(dove);
-        float cella = pagine.getHeight() * pagine.getScaleY() / Casa.RIGHE;
+        float cella = altaGriglia() * pagine.getScaleY() / Casa.RIGHE;
         return ditoY < dove[1] + cella * 0.3f;
     }
 
@@ -1377,12 +1429,16 @@ public class MainActivity extends Activity {
     }
 
     /** Dove stanno le caselle sullo schermo, rispetto alla cornice: sinistra, sopra, larghezza e altezza di una. */
+    private int altaGriglia() {
+        return grigliaAlta > 0 ? grigliaAlta : pagine.getHeight();
+    }
+
     private float[] griglia(View rispetto) {
         int[] p = new int[2], qui = new int[2];
         pagine.getLocationOnScreen(p);
         rispetto.getLocationOnScreen(qui);
-        float l = pagine.getWidth() * pagine.getScaleX() / Casa.COLONNE, a = pagine.getHeight() * pagine.getScaleY() / Casa.RIGHE;
-        return new float[]{p[0] - qui[0], p[1] - qui[1], l, a};
+        float l = pagine.getWidth() * pagine.getScaleX() / Casa.COLONNE, a = altaGriglia() * pagine.getScaleY() / Casa.RIGHE;
+        return new float[]{p[0] - qui[0], p[1] - qui[1] + sopraScheda * pagine.getScaleY(), l, a};
     }
 
     private void attorno(Cornice k, Casa.Cosa c) {
