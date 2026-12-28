@@ -4,21 +4,31 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.InputFilter;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -28,8 +38,9 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
     private static final int BIANCO = 0xFFF2F4FA, GRIGIO = 0xFFAAB3CC, VERDE = 0xFF8FF0BD, SCURO = 0xFF0B2A1E,
-            SCHEDA = 0xFF1A2138, TASTO = 0xFF252D4A, ROSSO = 0xFF4A2630;
-    private static final String[] PAGINE = {"Media", "Mouse", "Spegni", "Collega"};
+            SCHEDA = 0xFF1A2138, TASTO = 0xFF252D4A, ROSSO = 0xFFE5484D, ARANCIO = 0xFFF2B84B;
+    /** Carattere finto in testa al campo: se lo si cancella, si cancella sul PC cio' che c'era gia'. */
+    private static final String FONDO = " ";
 
     private final ExecutorService rete = Executors.newSingleThreadExecutor();
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -39,14 +50,17 @@ public class MainActivity extends Activity {
     private Lettore lettore;
     private AlertDialog finestraAggiorna;
 
-    private LinearLayout corpo, menu;
-    private TextView stato, finestraPc, etichettaVolume, banner;
+    private LinearLayout principale, abbina, bassa;
+    private FrameLayout riquadroCamera;
+    private TextView stato, etichettaVolume, banner;
+    private LinearLayout tastiPanel, clic;
+    private EditText campo;
     private SeekBar volume;
-    private int pagina;
-    private boolean davanti, volumeInMano;
+    private boolean davanti, volumeInMano, tastieraVista, inCorrezione;
+    private boolean inAbbinamento, invioMouse, statoInCorso;
+    private String scritto = FONDO;
     private float restoX, restoY;
     private int daMuovereX, daMuovereY, daScorrere;
-    private boolean invioMouse, statoInCorso;
     private long ultimoControllo;
 
     @Override protected void onCreate(Bundle b) {
@@ -56,17 +70,22 @@ public class MainActivity extends Activity {
 
         LinearLayout radice = colonna();
         radice.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF1F2A4A, 0xFF0B0D1A}));
-        radice.setFitsSystemWindows(true);
-        radice.setPadding(dp(20), dp(12), dp(20), dp(8));
-        LinearLayout testa = riga();
-        testa.addView(testo("Telecomando", 24, BIANCO, true), peso());
-        stato = testo("", 13, GRIGIO, false);
-        testa.addView(stato);
-        radice.addView(testa);
-        corpo = colonna();
-        radice.addView(corpo, new LinearLayout.LayoutParams(-1, 0, 1));
-        menu = riga();
-        radice.addView(menu);
+        // margini per barre di sistema e tastiera, uguali su tutte le versioni di Android
+        getWindow().setDecorFitsSystemWindows(false);
+        radice.setOnApplyWindowInsetsListener((v, insets) -> {
+            Insets i = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+            v.setPadding(i.left + dp(18), i.top + dp(10), i.right + dp(18), i.bottom + dp(12));
+            boolean tastiera = insets.isVisible(WindowInsets.Type.ime());
+            // chiusa la tastiera col tasto «indietro», torna la schermata normale
+            if (tastieraVista && !tastiera) v.post(this::chiudiTastiera);
+            tastieraVista = tastiera;
+            return WindowInsets.CONSUMED;
+        });
+        principale = colonna();
+        abbina = colonna();
+        radice.addView(principale, new LinearLayout.LayoutParams(-1, -1));
+        radice.addView(abbina, new LinearLayout.LayoutParams(-1, -1));
+        costruisci();
         setContentView(radice);
 
         aggiornamento = new Aggiornamento(this, new Aggiornamento.Ascolto() {
@@ -75,13 +94,13 @@ public class MainActivity extends Activity {
                 if (finestraAggiorna != null && p >= 0) finestraAggiorna.setMessage("Scaricamento " + p + "%");
             }
         });
-        mostra(abbinamento == null ? 3 : 0);
+        if (abbinamento == null) mostraAbbinamento(); else mostraPrincipale();
     }
 
     @Override protected void onResume() {
         super.onResume();
         davanti = true;
-        if (pagina == 3) mostra(3);
+        if (inAbbinamento) mostraAbbinamento();
         ultimoControllo = 0;
         ui.post(ogniTanto);
     }
@@ -90,6 +109,7 @@ public class MainActivity extends Activity {
         davanti = false;
         ui.removeCallbacks(ogniTanto);
         if (lettore != null) lettore.chiudi();
+        chiudiTastiera();
         rete.execute(this::scollega);
         super.onPause();
     }
@@ -137,12 +157,12 @@ public class MainActivity extends Activity {
                 if (nuovo || !riga.equals("stato")) break;
             }
         }
-        ui.post(() -> { stato.setText("● PC non raggiungibile"); stato.setTextColor(0xFFF2B84B); });
+        ui.post(() -> { stato.setText("● PC non raggiungibile"); stato.setTextColor(ARANCIO); });
     }
 
     private void manda(String riga) {
         Abbinamento a = abbinamento;
-        if (a == null) { mostra(3); return; }
+        if (a == null) { mostraAbbinamento(); return; }
         if (riga.equals("stato")) {
             if (statoInCorso) return;          // col PC spento le richieste non si accodano
             statoInCorso = true;
@@ -153,19 +173,16 @@ public class MainActivity extends Activity {
     private void suRisposta(String r) {
         String[] p = r.split("\t", -1);
         if (p.length != 5 || !p[0].equals("ok")) return;
-        stato.setText("● Collegato");
-        stato.setTextColor(VERDE);
         try {
             int vol = Integer.parseInt(p[1]), resta = Integer.parseInt(p[3]);
-            if (volume != null && !volumeInMano) {
+            stato.setText("● Collegato · " + (p[4].isEmpty() ? "Desktop" : p[4]));
+            stato.setTextColor(VERDE);
+            if (!volumeInMano) {
                 volume.setProgress(vol);
-                etichettaVolume.setText(p[2].equals("1") ? "Volume (muto)" : "Volume " + vol + "%");
+                etichettaVolume.setText(p[2].equals("1") ? "muto" : vol + "%");
             }
-            if (finestraPc != null) finestraPc.setText(p[4].isEmpty() ? "Desktop" : p[4]);
-            if (banner != null) {
-                banner.setVisibility(resta < 0 ? View.GONE : View.VISIBLE);
-                banner.setText("Il PC si spegne tra " + ((resta + 59) / 60) + " min · tocca per annullare");
-            }
+            banner.setVisibility(resta < 0 ? View.GONE : View.VISIBLE);
+            banner.setText("Il PC si spegne tra " + ((resta + 59) / 60) + " min · tocca per annullare");
         } catch (NumberFormatException ignorato) { }
     }
 
@@ -186,132 +203,204 @@ public class MainActivity extends Activity {
         }
     }
 
-    // ---- pagine ----
+    // ---- schermata unica ----
 
-    private void mostra(int n) {
-        pagina = n;
-        if (lettore != null) { lettore.chiudi(); lettore = null; }
-        corpo.removeAllViews();
-        finestraPc = etichettaVolume = banner = null;
-        volume = null;
-        volumeInMano = false;
-        if (n == 0) media(); else if (n == 1) mouse(); else if (n == 2) spegni(); else collega();
-        menu.removeAllViews();
-        for (int i = 0; i < PAGINE.length; i++) {
-            final int quale = i;
-            TextView t = testo(PAGINE[i], 14, i == n ? VERDE : GRIGIO, i == n);
-            t.setGravity(Gravity.CENTER);
-            t.setPadding(0, dp(14), 0, dp(14));
-            t.setOnClickListener(v -> mostra(quale));
-            menu.addView(t, peso());
-        }
-        if (abbinamento != null && davanti) manda("stato");
-    }
+    private void costruisci() {
+        LinearLayout testa = riga();
+        LinearLayout nomi = colonna();
+        nomi.addView(testo("Telecomando", 22, BIANCO, true));
+        stato = testo("", 13, GRIGIO, false);
+        stato.setSingleLine(true);
+        stato.setEllipsize(TextUtils.TruncateAt.END);
+        nomi.addView(stato);
+        testa.addView(nomi, peso());
+        testa.addView(icona(R.drawable.ic_collega, TASTO, BIANCO, 46, "Collega un PC", v -> mostraAbbinamento()));
+        testa.addView(icona(R.drawable.ic_spegni, ROSSO, BIANCO, 46, "Spegni, sospendi o riavvia", v -> menuSpegni()));
+        principale.addView(testa);
 
-    private void media() {
-        LinearLayout s = scheda();
-        s.addView(centro(testo("Sul PC ora", 13, GRIGIO, false)));
-        finestraPc = testo("—", 17, BIANCO, true);
-        finestraPc.setMaxLines(2);
-        s.addView(centro(finestraPc));
+        banner = testo("", 14, BIANCO, true);
+        banner.setBackground(sfondo(0xFF123D33, 16));
+        banner.setPadding(dp(14), dp(10), dp(14), dp(10));
+        banner.setVisibility(View.GONE);
+        banner.setOnClickListener(v -> manda("timer 0"));
+        principale.addView(banner, margine(8));
+
+        TextView tappeto = testo("Un dito: muovi e tocca · Due dita: scorri", 13, 0xFF77809C, false);
+        tappeto.setGravity(Gravity.CENTER);
+        tappeto.setBackground(sfondo(SCHEDA, 24));
+        tappeto.setOnTouchListener(new Tappeto());
+        tappeto.setTag("tappeto");
+        LinearLayout.LayoutParams grande = new LinearLayout.LayoutParams(-1, 0, 1);
+        grande.topMargin = dp(10);
+        principale.addView(tappeto, grande);
+
+        clic = due(tasto("Clic sinistro", TASTO, v -> manda("clic sx")), tasto("Clic destro", TASTO, v -> manda("clic dx")));
+        principale.addView(clic, margine(10));
+
+        bassa = colonna();
+        principale.addView(bassa);
+
+        LinearLayout musica = scheda();
         LinearLayout r = riga();
         r.setGravity(Gravity.CENTER);
-        r.addView(tondo("◀", TASTO, BIANCO, 68, v -> manda("tasto indietro"), "Indietro"));
-        r.addView(tondo("▶ ❚❚", VERDE, SCURO, 96, v -> manda("tasto playpausa"), "Riproduci o pausa"));
-        r.addView(tondo("▶", TASTO, BIANCO, 68, v -> manda("tasto avanti"), "Avanti"));
-        s.addView(r);
-        corpo.addView(s, margine(16));
-
-        LinearLayout v = scheda();
-        etichettaVolume = testo("Volume", 15, BIANCO, true);
-        v.addView(etichettaVolume);
+        r.addView(icona(R.drawable.ic_indietro, TASTO, BIANCO, 58, "Indietro", v -> manda("tasto indietro")));
+        r.addView(icona(R.drawable.ic_play, VERDE, SCURO, 76, "Riproduci o pausa", v -> manda("tasto playpausa")));
+        r.addView(icona(R.drawable.ic_avanti, TASTO, BIANCO, 58, "Avanti", v -> manda("tasto avanti")));
+        musica.addView(r);
+        LinearLayout v = riga();
+        v.addView(icona(R.drawable.ic_muto, TASTO, BIANCO, 46, "Muto", x -> manda("tasto muto")));
         volume = new SeekBar(this);
         volume.setMax(100);
         volume.setContentDescription("Volume del PC");
-        volume.setPadding(dp(12), dp(16), dp(12), dp(8));
+        volume.setPadding(dp(14), dp(12), dp(10), dp(12));
         volume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar b, int p, boolean utente) {
-                if (utente) etichettaVolume.setText("Volume " + p + "%");
+                if (utente) etichettaVolume.setText(p + "%");
             }
             @Override public void onStartTrackingTouch(SeekBar b) { volumeInMano = true; }
             @Override public void onStopTrackingTouch(SeekBar b) { volumeInMano = false; manda("vol " + b.getProgress()); }
         });
-        v.addView(volume);
-        corpo.addView(v, margine(12));
+        v.addView(volume, peso());
+        etichettaVolume = testo("—", 13, GRIGIO, false);
+        etichettaVolume.setMinWidth(dp(42));
+        etichettaVolume.setGravity(Gravity.END);
+        v.addView(etichettaVolume);
+        musica.addView(v, margine(8));
+        bassa.addView(musica, margine(10));
+        bassa.addView(tasto("Tastiera e tasti", TASTO, x -> apriTastiera()), margine(10));
 
-        corpo.addView(tre(tasto("Muto", TASTO, x -> manda("tasto muto")),
-                tasto("Schermo intero", TASTO, x -> manda("tasto schermo")),
-                tasto("Chiudi", TASTO, x -> conferma("Chiudere la finestra aperta sul PC?", "tasto chiudi"))), margine(12));
-    }
-
-    private void mouse() {
-        TextView tappeto = testo("Un dito: muovi e tocca\nDue dita: scorri", 14, GRIGIO, false);
-        tappeto.setGravity(Gravity.CENTER);
-        tappeto.setBackground(sfondo(SCHEDA, 24));
-        tappeto.setOnTouchListener(new View.OnTouchListener() {
-            float x, y, partenzaX, partenzaY, scorso;
-            long giu;
-            boolean mosso, due;
-            @Override public boolean onTouch(View v, MotionEvent e) {
-                float nx = e.getX(), ny = e.getY();
-                switch (e.getActionMasked()) {
-                    case MotionEvent.ACTION_DOWN:
-                        v.getParent().requestDisallowInterceptTouchEvent(true);
-                        x = partenzaX = nx; y = partenzaY = ny; giu = e.getEventTime(); mosso = due = false; scorso = 0;
-                        return true;
-                    case MotionEvent.ACTION_POINTER_DOWN:
-                        due = true;
-                        return true;
-                    case MotionEvent.ACTION_MOVE:
-                        if (Math.hypot(nx - partenzaX, ny - partenzaY) > dp(8)) mosso = true;
-                        if (due) {
-                            scorso += ny - y;
-                            int passi = (int) (scorso / dp(30));
-                            if (passi != 0) { daScorrere += passi; scorso -= passi * dp(30); }
-                        } else {
-                            float scala = 1.6f / getResources().getDisplayMetrics().density;
-                            restoX += (nx - x) * scala * 1.5f; restoY += (ny - y) * scala * 1.5f;
-                            daMuovereX += (int) restoX; restoX -= (int) restoX;
-                            daMuovereY += (int) restoY; restoY -= (int) restoY;
-                        }
-                        x = nx; y = ny;
-                        spedisciMouse();
-                        return true;
-                    case MotionEvent.ACTION_POINTER_UP:
-                        // il dito che resta diventa il riferimento, senza salti
-                        int resta = e.getActionIndex() == 0 ? 1 : 0;
-                        x = e.getX(resta); y = e.getY(resta);
-                        return true;
-                    case MotionEvent.ACTION_UP:
-                        if (!mosso && e.getEventTime() - giu < 250) manda(due ? "clic dx" : "clic sx");
-                        return true;
-                    default:
-                        return true;
-                }
-            }
-        });
-        LinearLayout.LayoutParams grande = new LinearLayout.LayoutParams(-1, 0, 1);
-        grande.topMargin = dp(12);
-        corpo.addView(tappeto, grande);
-        corpo.addView(due(tasto("Clic sinistro", TASTO, v -> manda("clic sx")), tasto("Clic destro", TASTO, v -> manda("clic dx"))), margine(10));
-
-        LinearLayout r = riga();
-        EditText campo = new EditText(this);
-        campo.setHint("Scrivi sul PC…");
+        tastiPanel = colonna();
+        campo = new EditText(this);
+        campo.setHint("Scrivi: compare subito sul PC");
         campo.setTextColor(BIANCO);
         campo.setHintTextColor(GRIGIO);
-        campo.setSingleLine(true);
-        campo.setFilters(new InputFilter[]{new InputFilter.LengthFilter(500)});
-        r.addView(campo, peso());
-        r.addView(tasto("Invia", TASTO, v -> {
-            String t = campo.getText().toString().replaceAll("\\p{Cc}", " ");
-            if (t.isEmpty()) return;
-            manda("testo " + t);
-            campo.setText("");
-        }));
-        corpo.addView(r, margine(8));
-        corpo.addView(tre(tasto("Cancella", TASTO, v -> manda("tasto cancella")), tasto("Invio", TASTO, v -> manda("tasto invio")),
-                tasto("Esc", TASTO, v -> manda("tasto esc"))), margine(6));
+        campo.setContentDescription("Scrivi sul PC");
+        // cio' che si scrive (anche password) non viene imparato ne' suggerito dalla tastiera
+        campo.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        campo.setImeOptions(EditorInfo.IME_ACTION_SEND | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        campo.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        campo.setSaveEnabled(false);
+        campo.setText(FONDO);
+        campo.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(Editable e) { suTesto(e); }
+        });
+        campo.setOnEditorActionListener((t, azione, evento) -> {
+            if (evento == null || evento.getAction() == KeyEvent.ACTION_DOWN) { manda("tasto invio"); azzeraCampo(); }
+            return true;                                      // la tastiera resta aperta
+        });
+        tastiPanel.addView(campo, margine(6));
+        tastiPanel.addView(in(tasto("Esc", TASTO, x -> manda("tasto esc")),
+                tasto("Invio", TASTO, x -> { manda("tasto invio"); azzeraCampo(); }),
+                tasto("Schermo intero", TASTO, x -> manda("tasto schermo")),
+                tasto("Chiudi finestra", TASTO, x -> conferma("Chiudere la finestra aperta sul PC?", "tasto chiudi"))), margine(6));
+        tastiPanel.addView(tasto("Nascondi tastiera", TASTO, x -> chiudiTastiera()), margine(8));
+        tastiPanel.setVisibility(View.GONE);
+        principale.addView(tastiPanel, margine(4));
+    }
+
+    void mostraPrincipale() {
+        inAbbinamento = false;
+        if (lettore != null) { lettore.chiudi(); lettore = null; }
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        abbina.removeAllViews();
+        abbina.setVisibility(View.GONE);
+        principale.setVisibility(View.VISIBLE);
+        if (abbinamento != null && davanti) manda("stato");
+    }
+
+    void apriTastiera() {
+        clic.setVisibility(View.GONE);
+        bassa.setVisibility(View.GONE);
+        tastiPanel.setVisibility(View.VISIBLE);
+        azzeraCampo();
+        campo.requestFocus();
+        campo.post(() -> getWindow().getInsetsController().show(WindowInsets.Type.ime()));
+    }
+
+    private void chiudiTastiera() {
+        if (tastiPanel.getVisibility() != View.VISIBLE) return;
+        getWindow().getInsetsController().hide(WindowInsets.Type.ime());
+        campo.clearFocus();
+        azzeraCampo();
+        tastiPanel.setVisibility(View.GONE);
+        clic.setVisibility(View.VISIBLE);
+        bassa.setVisibility(View.VISIBLE);
+    }
+
+    private void azzeraCampo() {
+        inCorrezione = true;
+        campo.setText(FONDO);
+        campo.setSelection(FONDO.length());
+        scritto = FONDO;
+        inCorrezione = false;
+    }
+
+    /** Ogni modifica del campo parte subito verso il PC. */
+    private void suTesto(Editable e) {
+        if (inCorrezione) return;
+        String ora = e.toString();
+        for (String comando : Gesti.differenza(scritto, ora)) manda(comando);
+        scritto = ora;
+        if (ora.isEmpty() || ora.length() > 400) azzeraCampo();
+    }
+
+    private void menuSpegni() {
+        String[] voci = {"Spegni", "Sospendi", "Riavvia", "Blocca", "Spegni tra 30 minuti", "Spegni tra 1 ora", "Spegni tra 2 ore"};
+        String[] domande = {"Spegnere il PC?", "Sospendere il PC?", "Riavviare il PC?", "Bloccare il PC?",
+                "Spegnere il PC tra 30 minuti?", "Spegnere il PC tra 1 ora?", "Spegnere il PC tra 2 ore?"};
+        String[] comandi = {"spegni", "sospendi", "riavvia", "blocca", "timer 30", "timer 60", "timer 120"};
+        new AlertDialog.Builder(this).setTitle("PC").setItems(voci, (d, i) -> conferma(domande[i], comandi[i]))
+                .setNegativeButton("Annulla", null).show();
+    }
+
+    private final class Tappeto implements View.OnTouchListener {
+        float x, y, partenzaX, partenzaY, scorso;
+        long giu, prima;
+        boolean mosso, due;
+
+        @Override public boolean onTouch(View v, MotionEvent e) {
+            float nx = e.getX(), ny = e.getY();
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    v.getParent().requestDisallowInterceptTouchEvent(true);
+                    x = partenzaX = nx; y = partenzaY = ny; giu = prima = e.getEventTime();
+                    mosso = due = false; scorso = 0; restoX = restoY = 0;
+                    return true;
+                case MotionEvent.ACTION_POINTER_DOWN:
+                    due = true;
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    if (Math.hypot(nx - partenzaX, ny - partenzaY) > dp(8)) mosso = true;
+                    if (due) {
+                        scorso += ny - y;
+                        int passi = (int) (scorso / dp(30));
+                        if (passi != 0) { daScorrere += passi; scorso -= passi * dp(30); }
+                    } else {
+                        float densita = getResources().getDisplayMetrics().density;
+                        float sx = (nx - x) / densita, sy = (ny - y) / densita;
+                        // la velocita' si misura sul telefono: i ritardi della rete non contano
+                        float k = Gesti.guadagno((float) Math.hypot(sx, sy), e.getEventTime() - prima);
+                        restoX += sx * k; restoY += sy * k;
+                        daMuovereX += (int) restoX; restoX -= (int) restoX;
+                        daMuovereY += (int) restoY; restoY -= (int) restoY;
+                    }
+                    x = nx; y = ny; prima = e.getEventTime();
+                    spedisciMouse();
+                    return true;
+                case MotionEvent.ACTION_POINTER_UP:
+                    // il dito che resta diventa il riferimento, senza salti
+                    int resta = e.getActionIndex() == 0 ? 1 : 0;
+                    x = e.getX(resta); y = e.getY(resta);
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    if (!mosso && e.getEventTime() - giu < 250) manda(due ? "clic dx" : "clic sx");
+                    return true;
+                default:
+                    return true;
+            }
+        }
     }
 
     /** I movimenti si sommano mentre la rete e' occupata, cosi' il puntatore non resta indietro. */
@@ -330,53 +419,49 @@ public class MainActivity extends Activity {
 
     private static int limita(int v, int m) { return Math.max(-m, Math.min(m, v)); }
 
-    private void spegni() {
-        corpo.addView(testo("Chiede sempre conferma", 14, GRIGIO, false), margine(8));
-        corpo.addView(due(grande("Spegni", ROSSO, v -> conferma("Spegnere il PC?", "spegni")),
-                grande("Sospendi", TASTO, v -> conferma("Sospendere il PC?", "sospendi"))), margine(12));
-        corpo.addView(due(grande("Riavvia", TASTO, v -> conferma("Riavviare il PC?", "riavvia")),
-                grande("Blocca", TASTO, v -> conferma("Bloccare il PC?", "blocca"))), margine(12));
-        corpo.addView(testo("Spegni tra", 16, BIANCO, true), margine(20));
-        corpo.addView(tre(tasto("30 min", TASTO, v -> conferma("Spegnere il PC tra 30 minuti?", "timer 30")),
-                tasto("1 ora", TASTO, v -> conferma("Spegnere il PC tra 1 ora?", "timer 60")),
-                tasto("2 ore", TASTO, v -> conferma("Spegnere il PC tra 2 ore?", "timer 120"))), margine(8));
-        banner = testo("", 14, BIANCO, true);
-        banner.setBackground(sfondo(0xFF123D33, 18));
-        banner.setPadding(dp(16), dp(16), dp(16), dp(16));
-        banner.setVisibility(View.GONE);
-        banner.setOnClickListener(v -> manda("timer 0"));
-        corpo.addView(banner, margine(16));
-    }
+    // ---- collegamento col PC ----
 
-    private void collega() {
-        corpo.addView(testo("Apri «Telecomando PC» sul computer e inquadra il codice. Telefono e PC devono stare sullo stesso Wi-Fi.",
+    private void mostraAbbinamento() {
+        chiudiTastiera();
+        inAbbinamento = true;
+        if (lettore != null) { lettore.chiudi(); lettore = null; }
+        principale.setVisibility(View.GONE);
+        abbina.setVisibility(View.VISIBLE);
+        abbina.removeAllViews();
+        abbina.addView(testo("Collega il PC", 22, BIANCO, true));
+        abbina.addView(testo("Apri «Telecomando PC» sul computer e inquadra il codice. Telefono e PC devono stare sullo stesso Wi-Fi.",
                 15, GRIGIO, false), margine(12));
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            corpo.addView(tasto("Consenti la fotocamera", TASTO, v -> requestPermissions(new String[]{Manifest.permission.CAMERA}, 1)), margine(16));
+            abbina.addView(tasto("Consenti la fotocamera", TASTO, v -> requestPermissions(new String[]{Manifest.permission.CAMERA}, 1)), margine(16));
         } else {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             lettore = new Lettore(this, this::suCodice);
             FrameLayout riquadro = new FrameLayout(this);
             riquadro.addView(lettore, new FrameLayout.LayoutParams(dp(270), dp(360), Gravity.CENTER));
-            corpo.addView(riquadro, margine(16));
+            abbina.addView(riquadro, margine(16));
         }
-        if (abbinamento != null)
-            corpo.addView(testo("Un PC è già collegato. Inquadrando un altro codice lo sostituisci.", 13, VERDE, false), margine(12));
+        if (abbinamento != null) {
+            abbina.addView(testo("Un PC è già collegato. Inquadrando un altro codice lo sostituisci.", 13, VERDE, false), margine(12));
+            abbina.addView(tasto("Torna al telecomando", TASTO, v -> mostraPrincipale()), margine(12));
+        }
+    }
+
+    @Override public void onBackPressed() {
+        if (inAbbinamento && abbinamento != null) mostraPrincipale(); else super.onBackPressed();
     }
 
     private void suCodice(String testo) {
         Abbinamento a = Abbinamento.leggi(testo);
-        if (a == null || pagina != 3) return;
+        if (a == null || !inAbbinamento) return;
         try { Segreto.salva(this, testo); }
         catch (Exception e) { stato.setText("Codice non salvato"); return; }
         abbinamento = a;
-        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         rete.execute(this::scollega);
-        mostra(0);
+        mostraPrincipale();
     }
 
     @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) {
-        if (c == 1 && pagina == 3) mostra(3);
+        if (c == 1 && inAbbinamento) mostraAbbinamento();
     }
 
     private void conferma(String domanda, String comando) {
@@ -399,7 +484,6 @@ public class MainActivity extends Activity {
         if (grassetto) t.setTypeface(Typeface.DEFAULT_BOLD);
         return t;
     }
-    private static TextView centro(TextView t) { t.setGravity(Gravity.CENTER); t.setWidth(10000); return t; }
     private GradientDrawable sfondo(int colore, int raggio) {
         GradientDrawable g = new GradientDrawable(); g.setColor(colore); g.setCornerRadius(dp(raggio)); return g;
     }
@@ -408,28 +492,30 @@ public class MainActivity extends Activity {
     }
     private Button tasto(String nome, int colore, View.OnClickListener azione) {
         Button b = new Button(this);
-        b.setText(nome); b.setAllCaps(false); b.setTextColor(Color.WHITE);
+        b.setText(nome); b.setAllCaps(false); b.setTextColor(Color.WHITE); b.setPadding(dp(4), 0, dp(4), 0);
+        b.setMinWidth(0); b.setMinimumWidth(0);
         b.setBackground(sfondo(colore, 18));
         b.setStateListAnimator(null);
-        b.setMinimumHeight(dp(56)); b.setMinHeight(dp(56));
+        b.setMinimumHeight(dp(48)); b.setMinHeight(dp(48));
         b.setOnClickListener(v -> { v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); azione.onClick(v); });
         return b;
     }
-    private Button grande(String nome, int colore, View.OnClickListener azione) {
-        Button b = tasto(nome, colore, azione); b.setMinHeight(dp(110)); b.setTextSize(17); return b;
-    }
-    private Button tondo(String segno, int colore, int scritta, int lato, View.OnClickListener azione, String descrizione) {
-        Button b = tasto(segno, colore, azione);
-        b.setTextColor(scritta); b.setContentDescription(descrizione);
+    private ImageButton icona(int disegno, int colore, int tinta, int lato, String descrizione, View.OnClickListener azione) {
+        ImageButton b = new ImageButton(this);
+        b.setImageResource(disegno);
+        b.setImageTintList(ColorStateList.valueOf(tinta));
+        b.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int m = dp(lato * 0.28f);
+        b.setPadding(m, m, m, m);
         GradientDrawable g = sfondo(colore, 0); g.setShape(GradientDrawable.OVAL); b.setBackground(g);
-        b.setPadding(0, 0, 0, 0); b.setMinWidth(0); b.setMinimumWidth(0); b.setMinHeight(0); b.setMinimumHeight(0);
+        b.setContentDescription(descrizione);
+        b.setOnClickListener(v -> { v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); azione.onClick(v); });
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(lato), dp(lato));
-        p.setMargins(dp(10), dp(14), dp(10), 0);
+        p.setMargins(dp(lato > 50 ? 11 : 4), 0, dp(lato > 50 ? 11 : 4), 0);
         b.setLayoutParams(p);
         return b;
     }
     private LinearLayout due(View a, View b) { return in(a, b); }
-    private LinearLayout tre(View a, View b, View c) { return in(a, b, c); }
     private LinearLayout in(View... v) {
         LinearLayout r = riga();
         for (int i = 0; i < v.length; i++) {
