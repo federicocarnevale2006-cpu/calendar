@@ -87,7 +87,7 @@ in_pagina() { disposizione; grep -q "a|$2|[0-9]|[0-9]|$1" /tmp/casa.xml || { ech
 adb shell input draganddrop $(punto Gmail) 1070 1200 4000; sleep 3; in_pagina com.google.android.gm 1; foto 15-pagina-due
 # in modifica si trascina la pagina a sinistra: cambia l'ordine, e la casetta segue la principale
 adb shell input swipe 540 1600 540 1600 900; sleep 3; vedo "Sfondo e stile"; foto 16-due-schede
-adb shell input draganddrop 540 1600 30 1600 1500; sleep 3; in_pagina com.google.android.gm 0; grep -q 'p|1' /tmp/casa.xml || { echo "::error::la pagina principale non segue"; cat /tmp/casa.xml; exit 1; }
+adb shell input draganddrop 540 1600 30 1600 4000; sleep 3; in_pagina com.google.android.gm 0; grep -q 'p|1' /tmp/casa.xml || { echo "::error::la pagina principale non segue"; cat /tmp/casa.xml; exit 1; }
 adb shell input keyevent HOME; sleep 2; adb shell input keyevent HOME; sleep 3; vedo "Cartella"
 # elenco delle app con ricerca
 tocca "⌕  Cerca"; sleep 2; vedo "Maps"; tocca "Settings"; sleep 3
