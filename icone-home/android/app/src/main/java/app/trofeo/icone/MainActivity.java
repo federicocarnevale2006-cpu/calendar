@@ -93,6 +93,7 @@ public class MainActivity extends Activity {
     private static final android.animation.TimeInterpolator MORBIDO = new android.view.animation.PathInterpolator(0.2f, 0.8f, 0.2f, 1);
     private Colore colore;
     private boolean grandi, scurisci;
+    private int grandezza = 40;          // quanto sono grandi le icone (cursore in Impostazioni)
     private View ombra;                                        // lo sfondo scurito a richiesta
     private boolean daRidipingere;
 
@@ -338,8 +339,6 @@ public class MainActivity extends Activity {
 
         barra = new LinearLayout(this);
         barra.setBackground(vetro.lastra(barra, largo * 0.09f));
-        int aria = Math.max(dp(4), Math.round(largo * 0.2f - latoIcona()) / 2);
-        barra.setPadding(dp(4), aria, dp(4), aria);
         barra.setOnLongClickListener(v -> entraModifica());
         LinearLayout.LayoutParams b = new LinearLayout.LayoutParams(-2, -2);
         b.gravity = Gravity.CENTER_HORIZONTAL;
@@ -576,7 +575,9 @@ public class MainActivity extends Activity {
     }
 
     private int latoIcona() {
-        return Math.round(getResources().getDisplayMetrics().widthPixels * (grandi ? 0.17f : 0.135f));
+        // 40 = la misura di Honor; il cursore va dall'80 al 130 per cento
+        float scelta = 1 + (grandezza - 40) * 0.005f;
+        return Math.round(getResources().getDisplayMetrics().widthPixels * Math.min(0.175f, (grandi ? 0.17f : 0.135f) * scelta));
     }
 
     /** La misura a cui si prepara il disegno: quella delle icone grandi, cosi' non si rifa' cambiando misura. */
@@ -645,6 +646,7 @@ public class MainActivity extends Activity {
         pagine.pagina = Casa.tra(dove, 0, totale() - 1);
         puntini();
         barra.removeAllViews();
+        ariaBarra();
         for (Casa.Cosa c : casa.barra()) {
             View v = vista(c, false);
             if (v != null) barra.addView(v, new LinearLayout.LayoutParams(postoBarra(), latoIcona()));
@@ -1706,17 +1708,41 @@ public class MainActivity extends Activity {
         colore = new Colore(p.getInt("modo", primaModo), p.getInt("tono", Colore.TONO_DI_PARTENZA),
                 p.getInt("intensita", Colore.INTENSITA_DI_PARTENZA));
         grandi = p.getBoolean("grandi", false);
+        grandezza = Casa.tra(p.getInt("grandezza", 40), 0, 100);
         scurisci = p.getBoolean("scurisci", false);
     }
 
     private void impostazioni() {
         pannello().titolo("Impostazioni")
                 .riga("Cambia home (torna a Honor)", null, this::cambiaHome)
+                .riga("Grandezza delle icone", null, this::regolaGrandezza)
                 .riga("Importa disposizione", null, this::scegliDisposizione)
                 .riga("Torna alla disposizione di prima", null, this::disposizioneDiPrima)
                 .riga("Cerca aggiornamenti", null, () -> controlla(true))
                 .nota("Icone Home " + versione())
                 .mostra(radice);
+    }
+
+    private void regolaGrandezza() {
+        Pannello p = pannello().titolo("Grandezza delle icone");
+        cursore(p, "Più piccole ← → più grandi", grandezza, v -> grandezza = v);
+        p.pulsante("Fatto", () -> { });
+        Runnable prima = p.allaChiusura;
+        p.allaChiusura = () -> {
+            prima.run();
+            preferenze().edit().putInt("grandezza", grandezza).apply();
+            for (Voce v : voci) v.icona = null;
+            mostra();
+            adattatore.notifyDataSetChanged();
+        };
+        p.mostra(radice);
+    }
+
+    /** La barra in basso e' alta un quinto dello schermo, come su Honor, qualunque sia la misura delle icone. */
+    private void ariaBarra() {
+        int largo = getResources().getDisplayMetrics().widthPixels;
+        int aria = Math.max(dp(4), Math.round(largo * 0.2f - latoIcona()) / 2);
+        barra.setPadding(dp(4), aria, dp(4), aria);
     }
 
     private void scegliFoto() {

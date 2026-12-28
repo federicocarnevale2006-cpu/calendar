@@ -15,22 +15,44 @@ final class Disegno {
 
     /** La parte lenta (staccare il disegno dal fondo): si fa una volta sola per icona. */
     static Tinta.Strati strati(Drawable originale, int lato) {
+        float ingrandita = ingrandimento(originale, lato);
         Bitmap intera = vuota(lato);
         Canvas c = new Canvas(intera);
+        c.scale(ingrandita, ingrandita, lato / 2f, lato / 2f);
+        intero(c, originale, lato);
         int[] disegno = null;
         if (originale instanceof AdaptiveIconDrawable) {
-            AdaptiveIconDrawable a = (AdaptiveIconDrawable) originale;
-            strato(c, a.getBackground(), lato);
-            strato(c, a.getForeground(), lato);
-            if (a.getForeground() != null) {
+            Drawable davanti = ((AdaptiveIconDrawable) originale).getForeground();
+            if (davanti != null) {
                 Bitmap primo = vuota(lato);
-                strato(new Canvas(primo), a.getForeground(), lato);
+                Canvas solo = new Canvas(primo);
+                solo.scale(ingrandita, ingrandita, lato / 2f, lato / 2f);
+                strato(solo, davanti, lato);
                 disegno = pixel(primo);
             }
-        } else {
-            piena(c, originale, lato);
         }
         return Tinta.separa(pixel(intera), disegno, lato);
+    }
+
+    private static void intero(Canvas tela, Drawable originale, int lato) {
+        if (originale instanceof AdaptiveIconDrawable) {
+            AdaptiveIconDrawable a = (AdaptiveIconDrawable) originale;
+            strato(tela, a.getBackground(), lato);
+            strato(tela, a.getForeground(), lato);
+        } else {
+            piena(tela, originale, lato);
+        }
+    }
+
+    /**
+     * Certi telefoni consegnano l'icona rimpicciolita dentro il suo riquadro, con un bordo vuoto intorno (qualunque
+     * sia il tipo di disegno): di quanto va ingrandita perche' lo riempia.
+     */
+    private static float ingrandimento(Drawable originale, int lato) {
+        Bitmap prova = vuota(lato);
+        intero(new Canvas(prova), originale, lato);
+        int margine = Tinta.margine(pixel(prova), lato);
+        return lato / (float) (lato - 2 * margine);
     }
 
     /**
@@ -45,13 +67,9 @@ final class Disegno {
         tela.clipPath(forma);
 
         if (modo == Colore.CHIARE || strati == null) {
-            if (originale instanceof AdaptiveIconDrawable) {
-                AdaptiveIconDrawable a = (AdaptiveIconDrawable) originale;
-                strato(tela, a.getBackground(), lato);
-                strato(tela, a.getForeground(), lato);
-            } else {
-                piena(tela, originale, lato);
-            }
+            float ingrandita = ingrandimento(originale, lato);
+            tela.scale(ingrandita, ingrandita, lato / 2f, lato / 2f);
+            intero(tela, originale, lato);
             return esito;
         }
         Paint fondo = new Paint(Paint.DITHER_FLAG);
@@ -89,14 +107,8 @@ final class Disegno {
         d.draw(tela);
     }
 
-    /** Un'icona gia' pronta riempie tutto il riquadro, senza il bordo vuoto che certi telefoni le mettono intorno. */
     private static void piena(Canvas tela, Drawable d, int lato) {
-        Bitmap prova = vuota(lato);
         d.setBounds(0, 0, lato, lato);
-        d.draw(new Canvas(prova));
-        int margine = Tinta.margine(pixel(prova), lato);
-        int oltre = Math.round(margine * lato / (float) (lato - 2 * margine));
-        d.setBounds(-oltre, -oltre, lato + oltre, lato + oltre);
         d.draw(tela);
     }
 }
