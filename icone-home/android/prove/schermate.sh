@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Telefono finto: installa la home, la mette predefinita, la fotografa, prova a cambiare colore e ad aprire un'app.
-set -euo pipefail
+set -Eeuo pipefail
 P=app.trofeo.icone
 OUT=${1:?cartella}; mkdir -p "$OUT"
 adb install app/build/outputs/apk/debug/app-debug.apk
@@ -9,6 +9,13 @@ adb shell cmd package set-home-activity $P/.MainActivity
 adb shell input keyevent HOME
 foto() { sleep 4; adb exec-out screencap -p > "$OUT/$1.png"; }
 leggi() { adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb exec-out cat /sdcard/u.xml > /tmp/u.xml; }
+guasto() {
+  foto errore
+  python3 -c "import xml.etree.ElementTree as E; print('SCRITTE:',[n.get('text') or n.get('content-desc')+' '+n.get('bounds') for n in E.parse('/tmp/u.xml').iter('node') if n.get('text') or n.get('content-desc')])"
+  adb shell dumpsys appwidget | grep -iE -B2 -A4 'trofeo' | head -60
+  adb logcat -d | grep -iE 'appwidget|trofeo' | tail -40
+}
+trap guasto ERR
 tocca() {
   leggi
   xy=$(python3 - "$1" <<'PY'
@@ -43,6 +50,7 @@ t=[n.get('text') for n in E.parse(sys.argv[1]).iter('node') if ' · ' in (n.get(
 o=[x for x in t if x.startswith('Clock')] or [x for x in t if x.startswith('Calendar')] or t
 print(o[0])" <(adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb exec-out cat /sdcard/u.xml))
 tocca "$widget"; sleep 5; foto 3-widget
+echo "SCELTO: $widget"; adb shell dumpsys appwidget | grep -iE -A4 'trofeo' | head -30; adb logcat -d | grep -iE 'appwidget|trofeo' | tail -30
 # cartella in un posto vuoto
 premi "Posto 0"; tocca "Una cartella"; sleep 1; adb shell input text Google; tocca "AVANTI"; tocca "Chrome"; tocca "Drive"; tocca "Gmail"; tocca "Maps"; tocca "FATTO"; vedo "Google"
 foto 4-cartella
