@@ -47,6 +47,7 @@ import android.widget.FrameLayout;
 import android.widget.GridView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.RemoteViews;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -1189,8 +1190,60 @@ public class MainActivity extends Activity {
         elenco.sort((x, y) -> ordine.compare(nomi.get(x), nomi.get(y)));
         Pannello p = pannello().titolo("Aggiungi un widget");
         int densita = getResources().getDisplayMetrics().densityDpi;
-        for (AppWidgetProviderInfo i : elenco) p.riga(nomi.get(i), i.loadIcon(this, densita), () -> lega(i));
+        List<Runnable> anteprime = new ArrayList<>();
+        for (AppWidgetProviderInfo i : elenco) {
+            Miniatura m = new Miniatura(this);
+            int[] caselle = caselle(i);
+            p.scheda(nomi.get(i), caselle[0] + " × " + caselle[1], m, () -> lega(i));
+            anteprime.add(() -> anteprima(m, i, caselle));
+        }
         p.mostra(radice);
+        disegnaAnteprime(p, anteprime, 0);
+    }
+
+    /** Una per volta, cosi' l'elenco si apre subito anche con tanti widget. */
+    private void disegnaAnteprime(Pannello p, List<Runnable> anteprime, int da) {
+        if (aperto != p || da >= anteprime.size()) return;
+        anteprime.get(da).run();
+        davanti.post(() -> disegnaAnteprime(p, anteprime, da + 1));
+    }
+
+    /** Quante caselle della griglia occupa. */
+    private int[] caselle(AppWidgetProviderInfo info) {
+        float cellaL = getResources().getDisplayMetrics().widthPixels / (float) Casa.COLONNE;
+        float cellaA = pagine.getHeight() > 0 ? pagine.getHeight() / (float) Casa.RIGHE : dp(90);
+        return new int[]{Casa.tra((int) Math.ceil(info.minWidth / cellaL), 1, Casa.COLONNE),
+                Casa.tra((int) Math.ceil(info.minHeight / cellaA), 1, Casa.RIGHE)};
+    }
+
+    /**
+     * Il widget com'e' davvero: il disegno di anteprima che l'app fornisce (Android 12), altrimenti la sua
+     * immagine di anteprima, altrimenti l'icona.
+     */
+    private void anteprima(Miniatura dentro, AppWidgetProviderInfo info, int[] caselle) {
+        int largo = getResources().getDisplayMetrics().widthPixels * caselle[0] / Casa.COLONNE;
+        int alto = Math.round((pagine.getHeight() > 0 ? pagine.getHeight() / (float) Casa.RIGHE : dp(90)) * caselle[1]);
+        if (Build.VERSION.SDK_INT >= 31 && info.previewLayout != 0) {
+            try {
+                RemoteViews disegno = new RemoteViews(info.provider.getPackageName(), info.previewLayout);
+                dentro.metti(disegno.apply(getApplicationContext(), dentro), largo, alto);
+                return;
+            } catch (RuntimeException e) {
+                traccia("anteprima non disegnabile");   // si passa all'immagine
+            }
+        }
+        int densita = getResources().getDisplayMetrics().densityDpi;
+        ImageView figura = new ImageView(this);
+        figura.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        android.graphics.drawable.Drawable d = null;
+        try {
+            d = info.loadPreviewImage(this, densita);
+            if (d == null) d = info.loadIcon(this, densita);
+        } catch (RuntimeException e) {
+            traccia("anteprima mancante");
+        }
+        figura.setImageDrawable(d);
+        dentro.metti(figura, largo, alto);
     }
 
     private void lega(AppWidgetProviderInfo info) {
@@ -1242,9 +1295,8 @@ public class MainActivity extends Activity {
     private void tieni() {
         AppWidgetProviderInfo info = widget.getAppWidgetInfo(inArrivo);
         if (info != null) {
-            float cellaL = getResources().getDisplayMetrics().widthPixels / (float) Casa.COLONNE;
-            float cellaA = pagine.getHeight() > 0 ? pagine.getHeight() / (float) Casa.RIGHE : dp(90);
-            Casa.Cosa c = Casa.Cosa.widget(inArrivo, (int) Math.ceil(info.minWidth / cellaL), (int) Math.ceil(info.minHeight / cellaA));
+            int[] caselle = caselle(info);
+            Casa.Cosa c = Casa.Cosa.widget(inArrivo, caselle[0], caselle[1]);
             int voluta = pagine.pagina;
             casa.sistema(c, voluta);
             salva();

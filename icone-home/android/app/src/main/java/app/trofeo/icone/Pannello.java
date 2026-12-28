@@ -89,6 +89,34 @@ final class Pannello extends FrameLayout {
         return this;
     }
 
+    /** Una scheda grande da toccare: nome, misura e sopra l'anteprima. */
+    Pannello scheda(String nome, String misura, View anteprima, Runnable cosa) {
+        LinearLayout r = new LinearLayout(getContext());
+        r.setOrientation(LinearLayout.VERTICAL);
+        r.setPadding(dp(12), dp(12), dp(12), dp(10));
+        GradientDrawable fondo = new GradientDrawable();
+        fondo.setColor(0x1AFFFFFF);
+        fondo.setCornerRadius(dp(22));
+        r.setBackground(fondo);
+        r.addView(anteprima, new LinearLayout.LayoutParams(-1, dp(160)));
+        TextView t = testo(nome, 14);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, dp(8), 0, 0);
+        r.addView(t);
+        TextView m = testo(misura, 12);
+        m.setGravity(Gravity.CENTER);
+        m.setAlpha(0.6f);
+        r.addView(m);
+        r.setOnClickListener(v -> {
+            chiudi();
+            cosa.run();
+        });
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = dp(8);
+        corpo.addView(r, p);
+        return this;
+    }
+
     /** Il pulsante chiaro in fondo. */
     Pannello pulsante(String scritta, Runnable cosa) {
         TextView t = testo(scritta, 15);
