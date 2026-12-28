@@ -48,7 +48,9 @@ export default function (ok: (c: boolean, n: string) => void) {
   ok(x.fasce.length === 2 && x.fasce[0][0] === 570, "fasce in ordine");
   x = g("2026-03-01", ["16:00-20:00"]); ok(x.ord === 4 && x.maggiorate === 4 && x.festivo, "domenica: ordinarie maggiorate");
   x = g("2026-03-01", otto); ok(x.ord === 4 && x.fest === 4 && x.str === 0, "domenica: il resto e' straordinario festivo");
-  x = g("2026-03-03", ["09:00-11:00"]); ok(x.ord === 2 && x.ass === 2 && x.permesso === 2, "meno di 4 ore: permesso");
+  x = g("2026-03-03", ["09:00-11:00"]); ok(x.ord === 4 && x.ass === 0 && x.permesso === 2, "meno di 4 ore: il permesso conta nelle ordinarie");
+  x = g("2026-03-01", ["09:00-11:00"]); ok(x.ord === 4 && x.maggiorate === 2 && x.ass === 0, "domenica col permesso: maggiorate solo le ore lavorate");
+  x = g("2026-03-03", [], { tipo: "permesso", fasce: [] }); ok(x.ord === 4 && x.ass === 0 && x.permesso === 4, "permesso tutto il giorno: ordinarie 4");
   x = g("2026-03-03", [], { tipo: "extra", fasce: ["09:00-13:00"] }); ok(x.ord === 0 && x.str === 4, "riposo lavorato: tutto straordinario");
   x = g("2026-03-03", otto, { tipo: "lavoro", fasce: ["09:30-13:30"] }); ok(x.str === 0 && x.ord === 4 && x.corretto, "la correzione vince sul turno");
   ok(g("2026-03-03", otto, { tipo: "sciopero", fasce: [] }).ass === 4, "sciopero: assenza");

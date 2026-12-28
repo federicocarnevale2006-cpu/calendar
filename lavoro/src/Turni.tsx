@@ -31,7 +31,7 @@ export function Turni({ mese, cambia }: { mese: string; cambia: (m: string) => v
         <button class={"riga " + g.tipo + (g.str + g.fest ? " piu" : "") + (g.day === oggi ? " oggi" : "")} onClick={() => setApri(g.day)}>
           <span class={"data" + (g.festivo ? " festa" : "")}><b>{d.getDate()}</b>{SETTIMANA[d.getDay()]}</span>
           <i class="barra" aria-hidden="true" />
-          <span class="cosa">{g.fasce.length ? testoFasce(g.fasce) : NOME[g.tipo]}{g.notte > 0 && <small>{n(g.notte)} h notturne</small>}{g.corretto && <small>{g.confermato ? "✓ confermato" : "corretto da te"}</small>}</span>
+          <span class="cosa">{g.fasce.length ? testoFasce(g.fasce) : NOME[g.tipo]}{g.fasce.length > 0 && g.permesso > 0 && <small>{n(g.permesso)} h di permesso</small>}{g.notte > 0 && <small>{n(g.notte)} h notturne</small>}{g.corretto && <small>{g.confermato ? "✓ confermato" : "corretto da te"}</small>}</span>
           <span class="h">{h ? n(h) + " h" : g.ass ? n(g.ass) + " h ass." : g.mal ? n(g.mal) + " h mal." : ""}</span>
         </button>); })}
     </>)}</div>

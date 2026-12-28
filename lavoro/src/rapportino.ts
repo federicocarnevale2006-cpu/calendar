@@ -20,7 +20,7 @@ const ORARI = [96.5, 139.5, 182.5, 225.8];
 const COL = { ord: 277.6, str: 321, fest: 361.4, ass: 403.6, mal: 449.3 };
 const riga = (i: number) => 240.7 + 11.66 * i;
 
-export async function compila(modulo: Uint8Array, mese: string, giorni: Giorno[], a: Anagrafica, percDomenica: number, percNotte: number): Promise<Uint8Array> {
+export async function compila(modulo: Uint8Array, mese: string, giorni: Giorno[], a: Anagrafica, percDomenica: number, percNotte: number, firma = ""): Promise<Uint8Array> {
   const doc = await PDFDocument.load(modulo);
   const pg = doc.getPage(0), H = pg.getHeight();
   const font = await doc.embedFont(StandardFonts.Helvetica), grasso = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -59,5 +59,11 @@ export async function compila(modulo: Uint8Array, mese: string, giorni: Giorno[]
   [[percDomenica, t.maggiorate], [percNotte, t.notte]].filter(([, ore]) => ore).forEach(([perc, ore], i) => {
     centro(num(perc), 58, 677.5 + 11.7 * i, 8, grasso); centro(num(ore), 96.5, 677.5 + 11.7 * i, 8, grasso);
   });
+  // la firma sulla riga «Firma lavoratore», in basso a sinistra
+  if (firma.startsWith("data:image/png;base64,")) {
+    const img = await doc.embedPng(firma);
+    const k = Math.min(130 / img.width, 38 / img.height), w = img.width * k, h = img.height * k;
+    pg.drawImage(img, { x: 108 + (130 - w) / 2, y: H - 757, width: w, height: h });
+  }
   return doc.save();
 }

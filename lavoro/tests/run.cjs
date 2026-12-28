@@ -229,6 +229,30 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   await pg.evaluate(() => window.__salvato(false)); await pg.getByText("PDF non salvato").waitFor();
   await pg.getByRole("button", { name: "Chiudi" }).click();
 
+  // la mia firma: si disegna una volta e finisce su ogni rapportino
+  const immagini = async (k) => Buffer.from(await pg.evaluate((n) => window.tel.salvati[n][1], k), "base64").toString("latin1").includes("/Subtype /Image");
+  ok(!(await immagini(0)), "senza firma nessuna immagine nel PDF");
+  await pg.getByRole("button", { name: "Metti la tua firma" }).click();
+  const firma = pg.getByRole("dialog", { name: "La tua firma" });
+  await firma.getByRole("button", { name: "Salva la firma" }).click();
+  ok(await firma.getByText("Scrivi la firma nel riquadro.").count() === 1, "firma vuota rifiutata");
+  const q = await firma.getByLabel("Riquadro per la firma").boundingBox();
+  await pg.mouse.move(q.x + 30, q.y + q.height * 0.7); await pg.mouse.down();
+  for (let i = 1; i <= 12; i++) await pg.mouse.move(q.x + 30 + i * 18, q.y + q.height * (i % 2 ? 0.3 : 0.7), { steps: 3 });
+  await pg.mouse.up();
+  await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-firma-disegno.png") });
+  await firma.getByRole("button", { name: "Salva la firma" }).click();
+  ok(await firma.count() === 0 && await pg.getByRole("img", { name: "La tua firma" }).count() === 1, "firma salvata e mostrata");
+  await pg.waitForTimeout(1500);
+  await pg.getByRole("button", { name: "Scarica PDF" }).click();
+  await pg.waitForFunction(() => window.tel.salvati.length === 2);
+  ok(await immagini(1), "la firma è nel PDF");
+  require("fs").writeFileSync(path.join(os.tmpdir(), "lavoro-firmato.pdf"), Buffer.from(await pg.evaluate(() => window.tel.salvati[1][1]), "base64"));
+  await pg.evaluate(() => window.__salvato(true)); await pg.getByRole("button", { name: "Fatto" }).click();
+  await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-firma.png"), fullPage: true });
+  await pg.evaluate(() => window.tel.salvati.splice(1));                    // le prove dopo contano da qui
+  ok(!require("fs").readFileSync(path.join(__dirname, "..", "src", "copia.ts"), "utf8").includes('"firma"'), "la firma resta fuori dalle copie");
+
   // netto vero nel mese con la busta, straordinari mancanti
   await soldi();
   ok(/netto in busta/i.test(await testo()) && (await testo()).match(/1\.?000,00 €/) && /dai turni dell'app circa/.test(await testo()), "netto vero al posto della stima");
