@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ContentResolver;
 import android.content.ContentValues;
+import android.content.pm.ActivityInfo;
 import android.content.Intent;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
@@ -112,6 +113,12 @@ public final class Telefono {
     public void prova() {
         android.content.Context c = app.getApplicationContext();
         new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> Promemoria.domanda(c, null), 5000);
+    }
+
+    /** Schermo di lato mentre si firma, poi torna libero. L'app non riparte (configChanges nel manifest). */
+    @JavascriptInterface
+    public void orizzontale(boolean si) {
+        app.runOnUiThread(() -> app.setRequestedOrientation(si ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
     }
 
     @JavascriptInterface

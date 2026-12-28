@@ -50,7 +50,7 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
     window.Aggiorna = { controlla: () => { window.controlli = (window.controlli || 0) + 1; }, installa: () => { window.installato = true; } };
     window.tel = { scelti: [], salvati: [], aperti: 0, condivisi: [], promemoria: [], avvisi: [] };
     window.Telefono = { apri: () => window.tel.aperti++, scegliPdf: (t) => window.tel.scelti.push(t), salva: (n, b) => window.tel.salvati.push([n, b]), condividi: (n, b) => window.tel.condivisi.push([n, b]),
-      promemoria: (s) => window.tel.promemoria.push(s), avvisi: (s, o) => { window.tel.avvisi.push(s); window.tel.mostra = o; }, confermati: () => { const v = localStorage.getItem("finti-confermati") || ""; localStorage.removeItem("finti-confermati"); return v; }, prova: () => { window.tel.prove = (window.tel.prove || 0) + 1; }, notificheOk: () => true, chiediNotifiche: () => {}, tema: () => {} };
+      promemoria: (s) => window.tel.promemoria.push(s), avvisi: (s, o) => { window.tel.avvisi.push(s); window.tel.mostra = o; }, confermati: () => { const v = localStorage.getItem("finti-confermati") || ""; localStorage.removeItem("finti-confermati"); return v; }, prova: () => { window.tel.prove = (window.tel.prove || 0) + 1; }, notificheOk: () => true, chiediNotifiche: () => {}, tema: () => {}, orizzontale: (s) => (window.tel.girato ||= []).push(s) };
   });
   const pg = await ctx.newPage();
   pg.on("pageerror", (e) => errori.push(String(e)));
@@ -234,14 +234,31 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   ok(!(await immagini(0)), "senza firma nessuna immagine nel PDF");
   await pg.getByRole("button", { name: "Metti la tua firma" }).click();
   const firma = pg.getByRole("dialog", { name: "La tua firma" });
+  { await pg.waitForTimeout(300); const v = await pg.evaluate(() => window.tel.girato?.join()); ok(v === "true", "firma: lo schermo si mette di lato " + v); }
+  const inPiedi = pg.viewportSize(); await pg.setViewportSize({ width: 800, height: 360 });
   await firma.getByRole("button", { name: "Salva la firma" }).click();
   ok(await firma.getByText("Scrivi la firma nel riquadro.").count() === 1, "firma vuota rifiutata");
   const q = await firma.getByLabel("Riquadro per la firma").boundingBox();
   await pg.mouse.move(q.x + 30, q.y + q.height * 0.7); await pg.mouse.down();
   for (let i = 1; i <= 12; i++) await pg.mouse.move(q.x + 30 + i * 18, q.y + q.height * (i % 2 ? 0.3 : 0.7), { steps: 3 });
   await pg.mouse.up();
+  ok(q.width > 600 && q.width / q.height > 2.9 && q.width / q.height < 3.1 && q.y + q.height < 320, "di lato il riquadro è largo e non deformato " + JSON.stringify(q));
+  const tela = firma.getByLabel("Riquadro per la firma");
+  const inchiostro = () => tela.evaluate((c) => c.getContext("2d").getImageData(0, 0, c.width, c.height).data.filter((v, i) => i % 4 === 3 && v > 0).length);
+  const uno = await inchiostro();
+  await pg.mouse.move(q.x + q.width - 150, q.y + 40); await pg.mouse.down(); await pg.mouse.move(q.x + q.width - 40, q.y + q.height - 40, { steps: 5 }); await pg.mouse.up();
+  const due = await inchiostro();
+  await firma.getByRole("button", { name: "Cancella ultimo" }).click();
+  ok(due > uno && await inchiostro() === uno, `toglie solo l'ultimo tratto (${uno}, ${due})`);
+  await firma.getByRole("button", { name: "Cancella tutto" }).click();
+  ok(await inchiostro() === 0, "cancella tutto");
+  await firma.getByRole("button", { name: "Cancella ultimo" }).click();
+  ok(await inchiostro() === uno, "dopo «cancella tutto» si può tornare indietro");
   await pg.screenshot({ path: path.join(os.tmpdir(), "lavoro-firma-disegno.png") });
   await firma.getByRole("button", { name: "Salva la firma" }).click();
+  await pg.setViewportSize(inPiedi);
+  await pg.waitForTimeout(300);
+  ok(await pg.evaluate(() => window.tel.girato.join()) === "true,false", "chiusa la firma lo schermo torna libero");
   ok(await firma.count() === 0 && await pg.getByRole("img", { name: "La tua firma" }).count() === 1, "firma salvata e mostrata");
   await pg.waitForTimeout(1500);
   await pg.getByRole("button", { name: "Scarica PDF" }).click();
