@@ -1,6 +1,7 @@
 package app.trofeo.icone;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
@@ -16,6 +17,7 @@ final class BarraColore extends View {
     private final IntConsumer scelto;
     private int[] colori;
     private int valore;
+    private Bitmap sfumatura;   // disegnata una volta sola: con tanti colori la scheda grafica fa fatica
 
     BarraColore(Context c, int[] colori, int valore, IntConsumer scelto) {
         super(c);
@@ -26,6 +28,7 @@ final class BarraColore extends View {
 
     void colori(int[] nuovi) {
         colori = nuovi;
+        sfumatura = null;
         invalidate();
     }
 
@@ -37,9 +40,14 @@ final class BarraColore extends View {
     @Override protected void onDraw(Canvas tela) {
         float alto = getHeight() * 0.72f, su = (getHeight() - alto) / 2, r = alto / 2, d = getResources().getDisplayMetrics().density;
         p.setStyle(Paint.Style.FILL);
-        p.setShader(new LinearGradient(r, 0, getWidth() - r, 0, colori, null, Shader.TileMode.CLAMP));
-        tela.drawRoundRect(0, su, getWidth(), su + alto, r, r, p);
-        p.setShader(null);
+        int largo = Math.max(1, getWidth()), spesso = Math.max(1, Math.round(alto));
+        if (sfumatura == null || sfumatura.getWidth() != largo || sfumatura.getHeight() != spesso) {
+            sfumatura = Bitmap.createBitmap(largo, spesso, Bitmap.Config.ARGB_8888);
+            Paint s = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+            s.setShader(new LinearGradient(r, 0, largo - r, 0, colori, null, Shader.TileMode.CLAMP));
+            new Canvas(sfumatura).drawRoundRect(0, 0, largo, spesso, r, r, s);
+        }
+        tela.drawBitmap(sfumatura, 0, su, null);
         float x = r + (getWidth() - alto) * valore / 100f, y = getHeight() / 2f;
         p.setColor(colori[Math.round(valore * (colori.length - 1) / 100f)]);
         tela.drawCircle(x, y, r - 2 * d, p);
