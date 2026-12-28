@@ -27,7 +27,6 @@ final class Pannello extends FrameLayout {
     Pannello(Context c, Vetro vetro) {
         super(c);
         d = c.getResources().getDisplayMetrics().density;
-        setBackgroundColor(0x66000000);
         setOnClickListener(v -> chiudi());
         scheda = new LinearLayout(c);
         scheda.setOrientation(LinearLayout.VERTICAL);
@@ -165,7 +164,6 @@ final class Pannello extends FrameLayout {
     /** Un fumetto piccolo sopra (o sotto) l'icona tenuta premuta. */
     Pannello fumetto(FrameLayout radice, View accanto) {
         ancora = accanto;
-        setBackgroundColor(0x33000000);
         addView(scheda, new LayoutParams(dp(230), -2, Gravity.TOP | Gravity.START));
         scheda.setVisibility(INVISIBLE);
         radice.addView(this, new LayoutParams(-1, -1));

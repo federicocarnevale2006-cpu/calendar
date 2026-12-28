@@ -841,7 +841,7 @@ public class MainActivity extends Activity {
     private void apriCartella(Casa.Cosa c) {
         chiudiCartella();
         velo = new FrameLayout(this);
-        velo.setBackgroundColor(0x99000000);
+        pagina.setAlpha(0);   // le icone si nascondono, lo sfondo resta com'e'
         velo.setOnClickListener(v -> chiudiCartella());
         LinearLayout scheda = colonna();
         scheda.setClickable(true);
@@ -895,6 +895,7 @@ public class MainActivity extends Activity {
     private void chiudiCartella() {
         if (velo == null) return;
         radice.removeView(velo);
+        pagina.setAlpha(1);
         velo = null;
     }
 
@@ -1490,7 +1491,6 @@ public class MainActivity extends Activity {
             mostra();
             adattatore.notifyDataSetChanged();
         };
-        p.setBackgroundColor(0x14000000);   // per vedere l'effetto dietro
         p.mostra(radice);
     }
 
