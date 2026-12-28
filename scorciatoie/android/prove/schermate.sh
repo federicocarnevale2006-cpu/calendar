@@ -262,6 +262,37 @@ adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3
 tocca "Diario"; sleep 2; foto 24-voce
 vedo "fellow Americans"
 
+# traduzione sul telefono: i file veri (controllati) e una frase per direzione
+base=https://huggingface.co/Xenova
+adb shell am force-stop $P
+python3 - <<'PY' > /tmp/file.txt
+import re
+for url, n, h in re.findall(r'"(https://huggingface.co/Xenova/[^"]+)", (\d+)L, "([0-9a-f]{64})"', open('app/src/main/java/app/trofeo/scorciatoie/Lingue.java').read()):
+    coppia = url.split('opus-mt-')[1][:5]
+    print(url, h, coppia + {'encoder_model_quantized.onnx': '-legge.onnx', 'decoder_model_quantized.onnx': '-scrive.onnx', 'source.spm': '.spm', 'vocab.json': '.json'}[url.rsplit('/', 1)[1]])
+PY
+[ "$(wc -l < /tmp/file.txt)" = 8 ] || { echo "::error::elenco dei file di traduzione"; exit 1; }
+while read -r url h nome; do
+  curl -sSfL --retry 3 -o "/tmp/$nome" "$url"; echo "$h  /tmp/$nome" | sha256sum -c
+  adb push "/tmp/$nome" "/data/local/tmp/$nome" >/dev/null
+  adb shell "run-as $P sh -c 'mkdir -p files/modelli && cp /data/local/tmp/$nome files/modelli/$nome'"
+  adb shell rm /data/local/tmp/$nome; rm "/tmp/$nome"
+done < /tmp/file.txt
+cat > /tmp/traduci.json <<'J'
+{"automazioni":[{"id":"t1","nome":"Prova lingue","attiva":true,"quando":[{"tipo":"WIFIRADIO_OFF","p":{}}],"se":[],"fai":[
+{"tipo":"TRADUCI","p":{"testo":"Ciao, domani non posso venire alla riunione. Ci sentiamo la settimana prossima?","verso":"italiano → inglese","anche":"tienilo solo nella variabile","nome":"en"}},
+{"tipo":"TRADUCI","p":{"testo":"Hello, I will be ten minutes late. Please start without me.","verso":"inglese → italiano","anche":"copialo negli appunti","nome":"it"}},
+{"tipo":"REGISTRO","p":{"testo":"g-en {v:en}"}},{"tipo":"REGISTRO","p":{"testo":"g-it {v:it}"}}]}]}
+J
+adb shell "run-as $P sh -c 'cat > files/automazioni.json'" < /tmp/traduci.json
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 6
+adb shell svc wifi disable; sleep 60; adb shell svc wifi enable; sleep 5
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3
+tocca "Diario"; sleep 2; foto 25-traduzione
+vedo "meeting tomorrow"
+vedo "minuti"
+adb exec-out cat /sdcard/u.xml | grep -o 'text="[^"]*g-[^"]*"'
+
 # popup dell'aggiornamento: app vecchia, senza rete all'apertura, e poi la rete torna mentre si è in un'altra schermata
 adb shell am force-stop $P
 adb install -r -d -g "$RUNNER_TEMP/vecchia.apk" >/dev/null

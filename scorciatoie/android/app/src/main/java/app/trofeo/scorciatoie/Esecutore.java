@@ -711,6 +711,17 @@ final class Esecutore {
                 else if (b.s("anche").startsWith("salvalo")) salva("trascrizione.txt", testo);
                 break;
             }
+            case "TRADUCI": {
+                String da = riempi(b.s("testo"), e).trim();
+                if (da.isEmpty()) throw new Exception("non c'è niente da tradurre");
+                if (da.length() > 5000) da = da.substring(0, 5000);
+                String tradotto = Traduci.esegui(c, da, b.s("verso").startsWith("italiano"));
+                Variabili.scrivi(c, b.s("nome").trim().isEmpty() ? "traduzione" : b.s("nome"), tradotto);
+                if (b.s("anche").startsWith("copialo"))
+                    new Handler(Looper.getMainLooper()).post(() -> c.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Traduzione", tradotto)));
+                else if (b.s("anche").startsWith("leggilo")) parla(tradotto);
+                break;
+            }
             case "SCORCIATOIA_APRI": mostra(scorciatoia(b.s("scorciatoia"))); break;
             case "HOTSPOT_SHIZUKU":
                 Shz.esegui(c, Comandi.hotspot("accendi".equals(b.s("stato")), b.s("nome"), b.s("password")), new String[0]);

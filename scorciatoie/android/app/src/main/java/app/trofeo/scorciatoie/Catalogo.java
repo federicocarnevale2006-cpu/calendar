@@ -427,6 +427,11 @@ final class Catalogo {
                 scelta("modello", "Precisione", "veloce (60 MB)", "precisa (190 MB)"),
                 scelta("anche", "Poi", "copialo negli appunti", "salvalo in Download", "tienilo solo nella variabile"),
                 di("nome", "Salva nella variabile", Come.VARIABILE, ""));
+        f("TRADUCI", "File", "🌍", "Traduci un testo (sul telefono)", "",
+                testo("testo", "Che testo", "{testo}"),
+                scelta("verso", "Direzione", "italiano → inglese", "inglese → italiano"),
+                scelta("anche", "Poi", "copialo negli appunti", "leggilo ad alta voce", "tienilo solo nella variabile"),
+                di("nome", "Salva nella variabile", Come.VARIABILE, ""));
         f("SCORCIATOIA_APRI", "Applicazioni", "⤴️", "Avvia una scorciatoia di un'altra app", "sopra", di("scorciatoia", "Quale scorciatoia", Come.SCORCIATOIA, ""));
         f("HOTSPOT_SHIZUKU", "Connettività", "📡", "Hotspot (Shizuku)", "shizuku", scelta("stato", "Cosa fare", "accendi", "spegni"), testo("nome", "Nome della rete", "Telefono"), testo("password", "Password (almeno 8)", ""));
     }

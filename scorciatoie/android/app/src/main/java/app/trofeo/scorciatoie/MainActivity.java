@@ -648,7 +648,11 @@ public final class MainActivity extends Activity {
 
     /** Chiede i valori del blocco, uno dopo l'altro. */
     private void impostazioni(Catalogo.Tipo t, Blocco b, int n, Runnable fine) {
-        if (n >= t.campi.length) { fine.run(); if ("TRASCRIVI".equals(b.tipo)) proponiModello(Lingue.di(b.s("modello"))); return; }
+        if (n >= t.campi.length) { fine.run(); 
+            if ("TRASCRIVI".equals(b.tipo)) proponiModello(Lingue.di(b.s("modello")));
+            if ("TRADUCI".equals(b.tipo)) proponiModello(b.s("verso").startsWith("italiano") ? Lingue.IT_EN : Lingue.EN_IT);
+            return;
+        }
         Catalogo.Campo c = t.campi[n];
         if ("TRASCRIVI".equals(b.tipo) && c.come == Catalogo.Come.FILE && !"il file scelto".equals(b.s("da"))) { impostazioni(t, b, n + 1, fine); return; }
         Fatto avanti = (valore, nome) -> {
@@ -984,16 +988,19 @@ public final class MainActivity extends Activity {
         } catch (Exception e) { Toast.makeText(this, "File non valido", Toast.LENGTH_LONG).show(); }
     }
 
-    private void proponiModello(Lingue.Modello m) {
-        if (Lingue.presente(this, m)) return;
-        Foglio.scegli(st, "Serve il file della lingua (" + m.mega() + ", una volta sola)",
+    private void proponiModello(Lingue.Modello... m) {
+        if (Lingue.presenti(this, m)) return;
+        long tutti = 0;
+        for (Lingue.Modello x : m) tutti += x.grandezza;
+        String mega = (tutti + 500_000) / 1_000_000 + " MB";
+        Foglio.scegli(st, "Serve il file della lingua (" + mega + ", una volta sola)",
                 new String[]{"Scarica adesso", "Più tardi"}, "", i -> {
             if (i != 0) return;
-            Toast.makeText(this, "Scarico " + m.mega() + ": ti avviso quando è pronto", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Scarico " + mega + ": ti avviso quando è pronto", Toast.LENGTH_LONG).show();
             android.content.Context app = getApplicationContext();
             new Thread(() -> {
                 String esito;
-                try { Lingue.scarica(app, m); esito = "File della lingua pronto"; }
+                try { for (Lingue.Modello x : m) if (!Lingue.presente(app, x)) Lingue.scarica(app, x); esito = "File della lingua pronto"; }
                 catch (Exception e) { esito = "Scaricamento non riuscito: " + e.getMessage(); }
                 String testo = esito;
                 App.nota(testo);
