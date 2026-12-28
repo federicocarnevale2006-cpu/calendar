@@ -120,6 +120,7 @@ public class MainActivity extends Activity {
     private float scartoX, scartoY;
     private int versoPagina;
     private final Runnable volta = this::voltaPagina;
+    private final Runnable voltaScheda = this::scambia;
 
     private final LauncherApps.Callback cambi = new LauncherApps.Callback() {
         @Override public void onPackageAdded(String p, UserHandle u) { ricarica(); }
