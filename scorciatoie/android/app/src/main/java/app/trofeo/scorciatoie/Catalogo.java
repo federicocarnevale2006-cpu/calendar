@@ -419,6 +419,27 @@ final class Catalogo {
         s("S_EVENTO", "Specifiche di Scorciatoie", "🔢", "Partita dal «Quando» numero", "", numero("n", "Numero", 1, 1, 20));
         f("FILE_SPOSTA", "File", "✂️", "Sposta un file in una cartella", "", di("file", "Quale file", Come.FILE, ""), di("cartella", "In quale cartella", Come.CARTELLA, ""));
         f("FILE_NUOVO_METTI", "File", "🗂️", "Metti il file nuovo in una cartella", "", scelta("cosa", "Cosa fare", "copialo", "spostalo"), di("cartella", "In quale cartella", Come.CARTELLA, ""));
+        q("ORA_CAMBIATA", "Data/Orario", "🕰️", "Ora o fuso orario cambiati", "");
+        q("IP_CAMBIATO", "Connettività", "🔢", "Cambia l'indirizzo IP", "");
+        q("USB_DISPOSITIVO_ON", "Eventi del dispositivo", "🔌", "Dispositivo USB collegato", "", testo("contiene", "Nel nome (vuoto = tutti)", ""));
+        q("USB_DISPOSITIVO_OFF", "Eventi del dispositivo", "⏏️", "Dispositivo USB staccato", "", testo("contiene", "Nel nome (vuoto = tutti)", ""));
+        s("S_ACCESSIBILITA", "Specifiche di Scorciatoie", "♿", "Accessibilità di Scorciatoie", "", scelta("stato", "Deve essere", "accesa", "spenta"));
+        s("S_SHIZUKU", "Specifiche di Scorciatoie", "🛠️", "Shizuku", "", scelta("stato", "Deve essere", "avviato", "fermo"));
+        s("S_DEBUG_USB", "Stato del dispositivo", "🐞", "Debug USB", "", scelta("stato", "Deve essere", "acceso", "spento"));
+        s("S_IP", "Connettività", "🔢", "Indirizzo IP", "", testo("ip", "Comincia con (es. 192.168.1.)", ""));
+        s("S_CRONO", "Data/Orario", "⏱️", "Cronometro", "", testo("crono", "Nome del cronometro", "1"), scelta("stato", "Deve essere", "in funzione", "fermo"));
+        f("PER_OGNI", "Condizioni/Loop", "🔂", "Per ogni voce di un elenco", "", testo("elenco", "Voci separate da virgola o a capo", "{v:elenco}"), di("nome", "Metti la voce nella variabile", Come.VARIABILE, ""));
+        f("FINE_PER", "Condizioni/Loop", "⏹️", "Fine per ogni", "");
+        f("ASPETTA_FINCHE", "Condizioni/Loop", "⏳", "Aspetta finché una condizione è vera", "", di("c", "Quale condizione", Come.CONDIZIONE, ""),
+                numero("minuti", "Al massimo per quanti minuti", 5, 1, 60), scelta("poi", "Se non succede", "vai avanti lo stesso", "fermati"));
+        f("FERMA_AUTOMAZIONE", "Lista Macro", "🛑", "Ferma un'automazione in corso", "", di("quale", "Quale automazione", Come.AUTOMAZIONE, ""));
+        f("APP_ATTIVA", "Applicazioni", "🚫", "Disattiva o riattiva un'app (Shizuku)", "shizuku", di("app", "Quale app", Come.APP, ""), scelta("stato", "Cosa fare", "disattiva", "riattiva"));
+        f("RIAVVIA", "Azioni del dispositivo", "🔄", "Riavvia o spegni il telefono (Shizuku)", "shizuku", scelta("cosa", "Cosa fare", "riavvia", "spegni"));
+        f("DENSITA", "Schermo", "🔍", "Grandezza di tutto sullo schermo (Shizuku)", "shizuku", scelta("cosa", "Cosa fare", "imposta", "torna normale"), numero("dpi", "Densità (più alta = più grande)", 420, 240, 640));
+        f("CARATTERE", "Schermo", "🔠", "Grandezza del testo (Shizuku)", "shizuku", scelta("quanto", "Testo", "normale", "piccolo", "grande", "molto grande"));
+        f("PING", "Connettività", "📶", "Prova se un indirizzo risponde", "", testo("host", "Indirizzo (es. 192.168.1.1)", ""), di("nome", "Salva sì/no nella variabile", Come.VARIABILE, ""));
+        f("UDP", "Connettività", "📨", "Manda un comando UDP", "", testo("host", "Indirizzo", ""), numero("porta", "Porta", 9000, 1, 65535), testo("testo", "Testo da mandare", ""));
+        f("ESPORTA_DIARIO", "File", "🧾", "Salva il diario in Download", "");
         f("TRASCRIVI", "File", "📝", "Trascrivi un audio (sul telefono)", "",
                 scelta("da", "Quale audio", "il file condiviso o aperto", "l'ultima registrazione", "il file scelto"),
                 di("file", "Il file (solo con «il file scelto»)", Come.FILE, ""),

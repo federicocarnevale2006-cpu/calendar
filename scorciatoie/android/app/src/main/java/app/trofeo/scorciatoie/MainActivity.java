@@ -454,6 +454,7 @@ public final class MainActivity extends Activity {
             // «Se» e «Ripeti» arrivano già chiusi: quello che ci va dentro si sposta con le frecce
             if (b.tipo.equals("SE")) blocchi.add(new Blocco("FINE_SE"));
             if (b.tipo.equals("RIPETI")) blocchi.add(new Blocco("FINE_RIPETI"));
+            if (b.tipo.equals("PER_OGNI")) blocchi.add(new Blocco("FINE_PER"));
             modifica(a);
             impostazioni(t, b, 0, () -> modifica(a));
         };
@@ -975,7 +976,7 @@ public final class MainActivity extends Activity {
                 try (InputStream in = getContentResolver().openInputStream(dati.getData())) { b = App.leggi(in, 1_000_000); }
                 List<Automazione> nuove = Automazione.leggiTutte(new String(b, StandardCharsets.UTF_8));
                 new Foglio(st, "Aggiungere " + nuove.size() + " automazioni?")
-                        .testo("Arrivano spente: controllale e accendile." + (nuove.stream().anyMatch(x -> x.quando.stream().anyMatch(y -> y.tipo.equals("WEBHOOK") || y.tipo.equals("INTENT_RICEVUTO"))) || nuove.stream().anyMatch(x -> x.fai.stream().anyMatch(y -> y.tipo.equals("WEB") || y.tipo.equals("SMS_INVIA") || y.tipo.equals("WHATSAPP") || y.tipo.equals("CHIAMA_SUBITO") || y.tipo.equals("NOTIFICA_RISPONDI") || y.tipo.equals("VIDEO") || y.tipo.equals("METEO") || y.tipo.equals("INTENT_INVIA") || y.tipo.equals("SHELL") || y.tipo.equals("INTERRUTTORE_SHIZUKU") || y.tipo.equals("CHIUDI_APP") || y.tipo.equals("OCR_LEGGI") || y.tipo.equals("JAVASCRIPT") || y.tipo.equals("AI_CHIEDI") || y.tipo.equals("FILE_SPOSTA") || y.tipo.equals("FILE_NUOVO_METTI") || y.tipo.equals("HOTSPOT_SHIZUKU") || y.tipo.equals("SCHERMO_LEGGI") || y.tipo.equals("NOTIFICHE_ELENCO") || y.tipo.equals("FOTO") || y.tipo.equals("REGISTRA") || y.tipo.startsWith("TOCCA") || y.tipo.equals("SCRIVI_CAMPO")))
+                        .testo("Arrivano spente: controllale e accendile." + (nuove.stream().anyMatch(x -> x.quando.stream().anyMatch(y -> y.tipo.equals("WEBHOOK") || y.tipo.equals("INTENT_RICEVUTO"))) || nuove.stream().anyMatch(x -> x.fai.stream().anyMatch(y -> y.tipo.equals("WEB") || y.tipo.equals("SMS_INVIA") || y.tipo.equals("WHATSAPP") || y.tipo.equals("CHIAMA_SUBITO") || y.tipo.equals("NOTIFICA_RISPONDI") || y.tipo.equals("VIDEO") || y.tipo.equals("METEO") || y.tipo.equals("INTENT_INVIA") || y.tipo.equals("SHELL") || y.tipo.equals("INTERRUTTORE_SHIZUKU") || y.tipo.equals("CHIUDI_APP") || y.tipo.equals("OCR_LEGGI") || y.tipo.equals("JAVASCRIPT") || y.tipo.equals("AI_CHIEDI") || y.tipo.equals("APP_ATTIVA") || y.tipo.equals("RIAVVIA") || y.tipo.equals("UDP") || y.tipo.equals("PING") || y.tipo.equals("FILE_SPOSTA") || y.tipo.equals("FILE_NUOVO_METTI") || y.tipo.equals("HOTSPOT_SHIZUKU") || y.tipo.equals("SCHERMO_LEGGI") || y.tipo.equals("NOTIFICHE_ELENCO") || y.tipo.equals("FOTO") || y.tipo.equals("REGISTRA") || y.tipo.startsWith("TOCCA") || y.tipo.equals("SCRIVI_CAMPO")))
                                 ? "\n\nAttenzione: alcune mandano dati o SMS, toccano lo schermo, scattano o registrano da sole. Controllale bene prima di accenderle." : ""))
                         .pulsante("Aggiungi", true, 0, () -> {
                             for (Automazione a : nuove) { a.id = ""; a.attiva = false;

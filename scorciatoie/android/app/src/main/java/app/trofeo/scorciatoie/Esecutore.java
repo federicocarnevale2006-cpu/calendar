@@ -207,7 +207,7 @@ final class Esecutore {
 
     private void esigi(boolean ok, String cosa) throws Exception { if (!ok) throw new Exception("manca il permesso: " + cosa); }
 
-    private String riempi(String t, Regole.Evento e) {
+    String riempi(String t, Regole.Evento e) {
         Date d = new Date();
         return Regole.riempi(t, new SimpleDateFormat("HH:mm", Locale.ITALY).format(d), new SimpleDateFormat("d MMMM", Locale.ITALY).format(d),
                 c.getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY), e.s("testo"),
@@ -711,6 +711,30 @@ final class Esecutore {
                 else if (b.s("anche").startsWith("salvalo")) salva("trascrizione.txt", testo);
                 break;
             }
+            case "APP_ATTIVA": Shz.esegui(c, Comandi.app(b.s("app"), "riattiva".equals(b.s("stato")), c.getPackageName()), new String[0]); break;
+            case "RIAVVIA": Shz.esegui(c, "spegni".equals(b.s("cosa")) ? "svc power shutdown" : "svc power reboot", new String[0]); break;
+            case "DENSITA": Shz.esegui(c, Comandi.densita(b.s("cosa"), b.n("dpi", 420)), new String[0]); break;
+            case "CARATTERE": Shz.esegui(c, Comandi.carattere(b.s("quanto")), new String[0]); break;
+            case "PING": {
+                String host = riempi(b.s("host"), e).trim();
+                if (!host.matches("[A-Za-z0-9][A-Za-z0-9.-]{0,252}")) throw new Exception("indirizzo non valido");
+                Process p = new ProcessBuilder("/system/bin/ping", "-c", "1", "-W", "3", host).redirectErrorStream(true)
+                        .redirectOutput(new java.io.File("/dev/null")).start();
+                boolean si = p.waitFor(8, java.util.concurrent.TimeUnit.SECONDS) && p.exitValue() == 0;
+                p.destroy();
+                Variabili.scrivi(c, b.s("nome").trim().isEmpty() ? "risponde" : b.s("nome"), si ? "sì" : "no");
+                break;
+            }
+            case "UDP": {
+                byte[] dati = riempi(b.s("testo"), e).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                if (b.s("host").trim().isEmpty() || dati.length == 0 || dati.length > 1400) throw new Exception("servono indirizzo e testo (breve)");
+                try (java.net.DatagramSocket s = new java.net.DatagramSocket()) {
+                    s.setBroadcast(true);
+                    s.send(new java.net.DatagramPacket(dati, dati.length, java.net.InetAddress.getByName(b.s("host").trim()), Math.max(1, Math.min(65535, b.n("porta", 9000)))));
+                }
+                break;
+            }
+            case "ESPORTA_DIARIO": salva("Diario Scorciatoie", String.join("\n", App.diario())); break;
             case "TRADUCI": {
                 String da = riempi(b.s("testo"), e).trim();
                 if (da.isEmpty()) throw new Exception("non c'è niente da tradurre");

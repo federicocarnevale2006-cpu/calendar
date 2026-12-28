@@ -54,6 +54,7 @@ final class Regole {
                 if (soglia < 0 || prima < 0 || ora < 0) return false;
                 return b.tipo.equals("BUIO") ? prima >= soglia && ora < soglia : prima <= soglia && ora > soglia;
             }
+            case "USB_DISPOSITIVO_ON": case "USB_DISPOSITIVO_OFF": return dentro(e.s("testo"), b.s("contiene"));
             case "FILE_NUOVO":
                 return !b.s("cartella").isEmpty() && b.s("cartella").equals(e.s("cartella")) && dentro(e.s("testo"), b.s("contiene"));
             case "ZONA_ENTRA": case "ZONA_ESCI":
@@ -197,6 +198,11 @@ final class Regole {
             case "S_MIC_MUTO": return uguale(s, "micMuto", b.s("stato"));
             case "S_HOTSPOT": return uguale(s, "hotspot", b.s("stato"));
             case "S_NFC": return uguale(s, "nfc", b.s("stato"));
+            case "S_ACCESSIBILITA": return uguale(s, "accessibilita", b.s("stato"));
+            case "S_SHIZUKU": return uguale(s, "shizuku", b.s("stato"));
+            case "S_DEBUG_USB": return uguale(s, "debugUsb", b.s("stato"));
+            case "S_IP": return !b.s("ip").trim().isEmpty() && s.info("ip").startsWith(b.s("ip").trim());
+            case "S_CRONO": return s.info("crono:" + b.s("crono").trim()).equals(b.s("stato"));
             case "S_ROAMING": return uguale(s, "roaming", b.s("stato"));
             case "S_ROTAZIONE": return uguale(s, "rotazione", b.s("stato"));
             case "S_TASTIERA": return uguale(s, "tastiera", b.s("stato"));

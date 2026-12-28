@@ -205,7 +205,7 @@ adb shell settings put system accelerometer_rotation 1; sleep 4
 tocca "Nuova scorciatoia"; sleep 1; tocca "Da zero"; sleep 2; tocca "Nome"; sleep 6
 indietro; indietro; adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3
 tocca "Diario"; sleep 2; foto 20-primo-gruppo
-for v in "g-wifioff Nessun impegno" g-spenta g-wifion g-rotazione g-tastiera g-secondo; do vedo "$v"; done
+for v in "g-wifioff Nessun impegno" g-spenta g-wifion g-rotazione g-tastiera g-secondo g-voce-uno g-voce-due "g-ping-sì"; do vedo "$v"; done
 adb shell settings put secure enabled_accessibility_services none; sleep 2
 
 # file nuovo in una cartella. Il selettore cambia da un telefono all'altro: se non lo trovo avviso soltanto
