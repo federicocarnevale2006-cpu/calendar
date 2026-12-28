@@ -413,7 +413,7 @@ public class MainActivity extends Activity {
                     | WindowInsets.Type.ime());
             pagina.setPadding(s.left, s.top, s.right, s.bottom);
             LinearLayout.LayoutParams misure = (LinearLayout.LayoutParams) palco.getLayoutParams();
-            misure.topMargin = Math.max(0, Math.round(getResources().getDisplayMetrics().widthPixels * 0.1375f) - s.top);
+            misure.topMargin = Math.max(0, Math.round(getResources().getDisplayMetrics().widthPixels * 0.198f) - s.top);
             palco.setLayoutParams(misure);
             cassetto.setPadding(s.left + dp(8), s.top, s.right + dp(8), s.bottom);
             altoSicuro = s.top;
@@ -919,16 +919,17 @@ public class MainActivity extends Activity {
         cella.addView(quadro, new LinearLayout.LayoutParams(-1, latoIcona()));
         if (conNome && !grandi) {   // le icone grandi, come su iPhone, stanno senza nome
             // come su Honor: l'icona sta in mezzo alla casella e il nome sotto, anche su due righe
-            int casella = Math.round(getResources().getDisplayMetrics().widthPixels * 0.27f);
+            int casella = Math.round(getResources().getDisplayMetrics().widthPixels * 0.2588f);
             cella.setGravity(Gravity.CENTER_HORIZONTAL);
-            cella.setPadding(0, Math.max(0, (casella - latoIcona()) / 2 - dp(8)), 0, 0);
+            cella.setPadding(0, Math.max(0, (casella - latoIcona()) / 2), 0, 0);
+            cella.setClipChildren(false);   // la seconda riga di un nome lungo puo' sporgere sotto, come su Honor
             TextView t = testo(nome, 12);
             t.setMaxLines(2);
             t.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NORMAL);
             t.setEllipsize(TextUtils.TruncateAt.END);
             t.setIncludeFontPadding(false);
             t.setPadding(0, dp(3), 0, 0);
-            cella.addView(t, new LinearLayout.LayoutParams(-1, -2));
+            cella.addView(t, new LinearLayout.LayoutParams(-1, 2 * t.getLineHeight() + dp(4)));
         }
         cella.setContentDescription(nome);
         cella.setOnClickListener(x -> {
@@ -1515,6 +1516,9 @@ public class MainActivity extends Activity {
         vista.addOnLayoutChangeListener((v, sx, su, dx, giu, a, b, c2, d2) -> {
             if (dx - sx != c2 - a || giu - su != d2 - b) v.post(() -> diMisura(vista));
         });
+        // come su Honor: un margine ai lati pari a quello della barra, niente sopra e sotto (se no si taglia)
+        int fianco = Math.round(getResources().getDisplayMetrics().widthPixels * 0.03f);
+        vista.setPadding(fianco, 0, fianco, 0);
         tingi(vista);
         vista.setOnLongClickListener(x -> {
             prendi(c, null, vista);
@@ -1525,12 +1529,15 @@ public class MainActivity extends Activity {
 
     private void diMisura(AppWidgetHostView vista) {
         float d = getResources().getDisplayMetrics().density;
-        int largo = Math.round(vista.getWidth() / d), alto = Math.round(vista.getHeight() / d);
-        if (largo <= 0 || alto <= 0) return;
+        if (vista.getWidth() <= 0 || vista.getHeight() <= 0 || vista.getAppWidgetInfo() == null) return;
+        // Android toglie dalla misura il suo margine di serie: qui il margine e' il nostro, quindi si compensa
+        android.graphics.Rect serie = AppWidgetHostView.getDefaultPaddingForWidget(this, vista.getAppWidgetInfo().provider, null);
+        float largo = (vista.getWidth() - vista.getPaddingLeft() - vista.getPaddingRight() + serie.left + serie.right) / d;
+        float alto = (vista.getHeight() - vista.getPaddingTop() - vista.getPaddingBottom() + serie.top + serie.bottom) / d;
         if (android.os.Build.VERSION.SDK_INT >= 31) {
             vista.updateAppWidgetSize(new Bundle(), java.util.Collections.singletonList(new android.util.SizeF(largo, alto)));
         } else {
-            vista.updateAppWidgetSize(new Bundle(), largo, alto, largo, alto);
+            vista.updateAppWidgetSize(new Bundle(), Math.round(largo), Math.round(alto), Math.round(largo), Math.round(alto));
         }
     }
 
