@@ -46,6 +46,9 @@ final class Esecutore {
     private static Ringtone suono;
     Esecutore(Context c) { this.c = c.getApplicationContext(); }
 
+    private String soloApp = "";
+    Esecutore soloPer(String app) { soloApp = app; return this; }
+
     static int canale(String s) {
         switch (s) {
             case "suoneria": return AudioManager.STREAM_RING;
@@ -208,6 +211,43 @@ final class Esecutore {
         }
     }
 
+    /** Il comando arriva solo a quell'app: le altre non possono essere toccate. */
+    private void soloA(String app, String comando) throws Exception {
+        android.content.ComponentName noi = new android.content.ComponentName(c, Notifiche.class);
+        esigi(c.getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(noi), "accesso alle notifiche");
+        android.media.session.MediaController lei = null;
+        boolean altraSuona = false;
+        for (android.media.session.MediaController m : c.getSystemService(android.media.session.MediaSessionManager.class).getActiveSessions(noi)) {
+            if (m.getPackageName().equals(app)) { if (lei == null || suona(m)) lei = m; }
+            else if (suona(m)) altraSuona = true;
+        }
+        String nome = app;
+        try { nome = String.valueOf(c.getPackageManager().getApplicationLabel(c.getPackageManager().getApplicationInfo(app, 0))); }
+        catch (android.content.pm.PackageManager.NameNotFoundException ignorato) { }
+        if (comando.equals("riprendi")) {
+            Motore.pausataDaNoi = false;
+            Motore.pausataApp = "";
+            // se intanto stai guardando altro, la musica non ci parte sopra
+            if (altraSuona) { App.nota("♪ " + nome + " non riparte: sta suonando un'altra app"); return; }
+        }
+        if (lei == null) throw new Exception(nome + " non è aperta");
+        android.media.session.MediaController.TransportControls t = lei.getTransportControls();
+        switch (comando) {
+            case "pausa": t.pause(); Motore.pausataDaNoi = true; Motore.pausataApp = app; break;
+            case "riprendi": t.play(); break;
+            case "avanti": t.skipToNext(); break;
+            case "indietro": t.skipToPrevious(); break;
+            default: if (suona(lei)) t.pause(); else t.play();
+        }
+        App.nota("♪ " + comando + " solo a " + nome);
+    }
+
+    private static boolean suona(android.media.session.MediaController m) {
+        android.media.session.PlaybackState s = m.getPlaybackState();
+        return s != null && (s.getState() == android.media.session.PlaybackState.STATE_PLAYING
+                || s.getState() == android.media.session.PlaybackState.STATE_BUFFERING);
+    }
+
     private void tasto(int codice) {
         AudioManager a = c.getSystemService(AudioManager.class);
         a.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, codice));
@@ -285,18 +325,24 @@ final class Esecutore {
                 nm.setInterruptionFilter("acceso".equals(b.s("stato")) ? NotificationManager.INTERRUPTION_FILTER_PRIORITY
                         : NotificationManager.INTERRUPTION_FILTER_ALL);
                 break;
-            case "MUSICA":
-                switch (b.s("comando")) {
+            case "MUSICA": {
+                String comando = b.s("comando"), app = soloApp;
+                if (app.isEmpty() && comando.equals("riprendi")) app = Motore.pausataApp;
+                if (comando.equals("non riprendere più")) { Motore.pausataDaNoi = false; Motore.pausataApp = ""; break; }
+                if (!app.isEmpty()) { soloA(app, comando); break; }
+                App.nota("♪ " + comando + " col tasto: vale per qualsiasi app");
+                switch (comando) {
                     case "pausa":
-                        if (audio.isMusicActive()) Motore.pausataDaNoi = true;
+                        if (audio.isMusicActive()) { Motore.pausataDaNoi = true; Motore.pausataApp = ""; }
                         tasto(KeyEvent.KEYCODE_MEDIA_PAUSE); break;
                     case "riprendi": Motore.pausataDaNoi = false; tasto(KeyEvent.KEYCODE_MEDIA_PLAY); break;
                     case "play/pausa": tasto(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE); break;
                     case "avanti": tasto(KeyEvent.KEYCODE_MEDIA_NEXT); break;
                     case "indietro": tasto(KeyEvent.KEYCODE_MEDIA_PREVIOUS); break;
-                    default: Motore.pausataDaNoi = false;
+                    default:
                 }
                 break;
+            }
             case "APRI_APP": {
                 esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
                 Intent i = c.getPackageManager().getLaunchIntentForPackage(b.s("app"));

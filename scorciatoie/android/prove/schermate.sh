@@ -387,6 +387,17 @@ tocca "Diario" || { indietro; tocca "Diario"; }; sleep 2; foto 34-diario
 for v in g-simp-ferma "g-java-42-ok" "manca la posta" g-appunti-parola-copiata g-bolla g-pulsante g-internet-ciao g-rete; do vedo "$v"; done
 if adb exec-out cat /sdcard/u.xml | grep -qF "g-simp-suona"; then echo "::error::la condizione sulla musica di una app è sbagliata"; exit 1; fi
 
+# la pausa va solo all'app della condizione (lettore finto), e la ripresa riparte da quella
+adb shell am force-stop $P
+adb shell "run-as $P sh -c 'cat > files/automazioni.json'" < prove/dati10.json
+adb shell svc wifi enable; sleep 3
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 5
+adb shell am start -n $P/.LettoreFinto >/dev/null; sleep 3
+adb shell svc wifi disable; sleep 6
+adb shell svc wifi enable; sleep 6
+tocca "Diario" || { indietro; tocca "Diario"; }; sleep 2; foto 35-musica
+for v in "lettore-pausa" "lettore-play" "pausa solo a Scorciatoie" "riprendi solo a Scorciatoie"; do vedo "$v"; done
+
 # popup dell'aggiornamento: app vecchia, senza rete all'apertura, e poi la rete torna mentre si è in un'altra schermata
 adb shell am force-stop $P
 adb install -r -d -g "$RUNNER_TEMP/vecchia.apk" >/dev/null

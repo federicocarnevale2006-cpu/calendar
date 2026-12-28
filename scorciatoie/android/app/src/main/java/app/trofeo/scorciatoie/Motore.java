@@ -49,6 +49,8 @@ public final class Motore extends Service implements Regole.Stato {
     static final String EVENTO = "evento", ESEGUI = "esegui";
     private static final Set<String> btCollegati = new HashSet<>();
     static volatile boolean pausataDaNoi;
+    /** L'app precisa che abbiamo messo in pausa («» = col tasto, chiunque fosse). */
+    static volatile String pausataApp = "";
 
     private static final java.util.Map<String, Integer> inCorso = new java.util.concurrent.ConcurrentHashMap<>();
     private final java.util.Map<String, Boolean> accese = new java.util.HashMap<>();
@@ -655,7 +657,7 @@ public final class Motore extends Service implements Regole.Stato {
                         if (b.tipo.equals("ASPETTA_FINCHE")) aspetta(a, b, e);
                         else if (b.tipo.equals("SOLO_UNO")) { if (inCorso.getOrDefault(a.id, 0) > 1) throw new ArrestoChiesto(); }
                         else if (b.tipo.equals("FERMA_AUTOMAZIONE")) ferma(b);
-                        else new Esecutore(this).fai(b, e);
+                        else new Esecutore(this).soloPer(Regole.appMusica(a)).fai(b, e);
                     } catch (InterruptedException x) { throw x; }
                     catch (Exception x) { errore[0] = true; App.nota("✖ " + a.nome + ": " + Catalogo.frase(Catalogo.FAI, b) + " (" + x.getMessage() + ")"); }
                 }, new Flusso.Elenco() {

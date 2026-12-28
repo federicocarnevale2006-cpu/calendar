@@ -147,6 +147,14 @@ final class Regole {
         return !a.unaBasta;
     }
 
+    /** L'app della condizione «sta suonando», se c'è: allora i comandi della musica vanno solo a lei. */
+    static String appMusica(Automazione a) {
+        if (a.unaBasta && a.se.size() > 1) return "";
+        for (Blocco b : a.se)
+            if (b.tipo.equals("S_MUSICA") && !"1".equals(b.s("non")) && "in riproduzione".equals(b.s("stato"))) return b.s("app");
+        return "";
+    }
+
     /** Come sotto, ma sa anche da quale «Quando» è partita l'automazione. */
     static boolean vale(Automazione a, Blocco b, Stato s, Evento e) {
         if (!b.tipo.equals("S_EVENTO")) return vale(b, s);

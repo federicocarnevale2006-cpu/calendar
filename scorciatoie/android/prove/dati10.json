@@ -1,0 +1,58 @@
+{
+ "automazioni": [
+  {
+   "id": "m1",
+   "nome": "M1",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "WIFIRADIO_OFF",
+     "p": {}
+    }
+   ],
+   "se": [
+    {
+     "tipo": "S_MUSICA",
+     "p": {
+      "stato": "in riproduzione",
+      "app": "app.trofeo.scorciatoie",
+      "app_nome": "Scorciatoie"
+     }
+    }
+   ],
+   "fai": [
+    {
+     "tipo": "MUSICA",
+     "p": {
+      "comando": "pausa"
+     }
+    }
+   ]
+  },
+  {
+   "id": "m2",
+   "nome": "M2",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "WIFIRADIO_ON",
+     "p": {}
+    }
+   ],
+   "se": [
+    {
+     "tipo": "S_PAUSATA",
+     "p": {}
+    }
+   ],
+   "fai": [
+    {
+     "tipo": "MUSICA",
+     "p": {
+      "comando": "riprendi"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -21,6 +21,17 @@ public class MusicaTest {
         assertTrue(Regole.vale(blocco("in riproduzione", "video"), video));
     }
 
+    @Test public void appDaComandare() {
+        Automazione a = new Automazione();
+        org.junit.Assert.assertEquals("", Regole.appMusica(a));
+        a.se.add(blocco("in riproduzione", "com.maxrave.simpmusic"));
+        org.junit.Assert.assertEquals("com.maxrave.simpmusic", Regole.appMusica(a));
+        a.se.get(0).p.put("non", "1");
+        org.junit.Assert.assertEquals("", Regole.appMusica(a));
+        a.se.set(0, blocco("ferma", "com.maxrave.simpmusic"));
+        org.junit.Assert.assertEquals("", Regole.appMusica(a));
+    }
+
     private static Blocco blocco(String stato, String app) {
         Blocco b = new Blocco("S_MUSICA");
         b.p.put("stato", stato);
