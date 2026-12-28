@@ -396,6 +396,8 @@ public class MainActivity extends Activity {
         fantasma.setVisibility(View.GONE);
         radice.addView(fantasma, new FrameLayout.LayoutParams(-2, -2));
 
+        // tutto lo schermo, barre comprese: lo sfondo e i pezzi sfocati dei vetri partono dallo stesso punto
+        getWindow().setDecorFitsSystemWindows(false);
         radice.setOnApplyWindowInsetsListener((v, i) -> {
             android.graphics.Insets s = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()
                     | WindowInsets.Type.ime());
