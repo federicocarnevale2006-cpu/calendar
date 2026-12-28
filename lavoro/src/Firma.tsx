@@ -1,6 +1,7 @@
 // La tua firma: la disegni una volta col dito e finisce su ogni rapportino. Resta solo sul telefono (non va nelle copie).
 import { useEffect, useRef, useState } from "preact/hooks";
-import { Scheda } from "./ui";
+import { useIndietro } from "./ui";
+import { orizzontale } from "./telefono";
 
 const L = 900, A = 300;                                     // il foglio su cui si firma
 
@@ -19,6 +20,8 @@ function ritaglia(tela: HTMLCanvasElement): string {
 export function DisegnaFirma({ salva, chiudi }: { salva: (png: string) => void; chiudi: () => void }) {
   const tela = useRef<HTMLCanvasElement>(null);
   const [err, setErr] = useState("");
+  useIndietro(chiudi);
+  useEffect(() => { orizzontale(true); return () => { orizzontale(false); }; }, []);   // di lato c'e' molto piu' spazio
   useEffect(() => {
     const c = tela.current!, g = c.getContext("2d")!;
     g.strokeStyle = g.fillStyle = "#101a5c"; g.lineWidth = 6; g.lineCap = g.lineJoin = "round";
@@ -37,13 +40,15 @@ export function DisegnaFirma({ salva, chiudi }: { salva: (png: string) => void; 
     c.addEventListener("pointerdown", giu); c.addEventListener("pointermove", muovi); c.addEventListener("pointerup", su); c.addEventListener("pointercancel", su);
     return () => { c.removeEventListener("pointerdown", giu); c.removeEventListener("pointermove", muovi); c.removeEventListener("pointerup", su); c.removeEventListener("pointercancel", su); };
   }, []);
-  return <Scheda nome="La tua firma" chiudi={chiudi}>
-    <div class="titolo"><h2>Firma qui col dito</h2></div>
-    <canvas ref={tela} class="firma-tela" width={L} height={A} aria-label="Riquadro per la firma" />
-    {err && <p class="errore">{err}</p>}
-    <button class="pieno" onClick={() => { const f = ritaglia(tela.current!); if (f) salva(f); else setErr("Scrivi la firma nel riquadro."); }}>Salva la firma</button>
-    <button onClick={() => { tela.current!.getContext("2d")!.clearRect(0, 0, L, A); setErr(""); }}>Cancella e rifai</button>
-  </Scheda>;
+  return <div class="velo firma-piena" role="dialog" aria-label="La tua firma">
+    <p class={err ? "errore" : "firma-titolo"}>{err || "Firma qui col dito"}</p>
+    <div class="firma-spazio"><canvas ref={tela} class="firma-tela" width={L} height={A} aria-label="Riquadro per la firma" /></div>
+    <div class="firma-tasti">
+      <button onClick={chiudi}>Chiudi</button>
+      <button onClick={() => { tela.current!.getContext("2d")!.clearRect(0, 0, L, A); setErr(""); }}>Cancella</button>
+      <button class="pieno" onClick={() => { const f = ritaglia(tela.current!); if (f) salva(f); else setErr("Scrivi la firma nel riquadro."); }}>Salva la firma</button>
+    </div>
+  </div>;
 }
 
 /** La firma salvata, disegnata su un canvas (le immagini «data:» sono vietate dalle regole di sicurezza della pagina). */
