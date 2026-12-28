@@ -60,9 +60,10 @@ export function giorno(day: string, turno: string[] | undefined, corr: Correzion
     g.ord = Math.min(base, h);
     const piu = Math.round((h - g.ord) * 100) / 100;
     if (festivo) { g.fest = piu; g.maggiorate = g.ord; } else g.str = piu;
-    if (h < base) { g.permesso = Math.round((base - h) * 100) / 100; g.ass = g.permesso; }
+    // il permesso e' pagato: conta nelle ordinarie, non nelle assenze
+    if (h < base) { g.permesso = Math.round((base - h) * 100) / 100; g.ord = base; }
   } else if (tipo === "ferie") { if (!festivo) g.ferie = g.ass = base; }
-  else if (tipo === "permesso") { g.permesso = g.ass = base; }
+  else if (tipo === "permesso") { g.permesso = g.ord = base; }
   else if (tipo === "sciopero") g.ass = base;
   else if (tipo === "malattia") { if (!domenica(day)) g.mal = base; }
   return g;
@@ -108,11 +109,11 @@ export function stima(g: Giorno[], p: Paga, piu = { str: 0, fest: 0 }): { lordo:
   t.str += piu.str; t.fest += piu.fest;                                 // ore ipotetiche di «se faccio ore in più»
   // festa non lavorata (o che cade di domenica): pagata un sesto della settimana
   const feste = g.filter((x) => festaNazionale(x.day) && (domenica(x.day) || !(x.ord + x.str + x.fest))).length;
-  const settimana = 5 * (g.length ? Math.max(...g.map((x) => x.ord + x.permesso + x.ferie), 0) : 0);
+  const settimana = 5 * (g.length ? Math.max(...g.map((x) => x.ord + x.ferie), 0) : 0);
   const s1 = Math.min(t.str, p.soglia), s2 = Math.max(0, t.str - p.soglia);
   // il 4 novembre (festa soppressa) viene pagato a novembre come una festa
   const quattro = g.length && g[0].day.slice(5, 7) === "11" ? 1 : 0;
-  const ore = t.ord + t.ferie + t.permesso + orePagateMalattia(g) + (feste + quattro) * settimana / 6
+  const ore = t.ord + t.ferie + orePagateMalattia(g) + (feste + quattro) * settimana / 6
     + s1 * (1 + p.perc1 / 100) + s2 * (1 + p.perc2 / 100) + t.fest * (1 + p.percFest / 100) + t.maggiorate * p.percDomenica / 100 + t.notte * p.percNotte / 100;
   const lordo = Math.round((ore * p.oraria + (p.oraria ? p.fisso : 0)) * 100) / 100;
   return { lordo, netto: netto(lordo, g.length) };

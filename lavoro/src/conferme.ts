@@ -33,7 +33,7 @@ export function daControllare(giorni: Giorno[], dal: string, adesso: number, ore
     const h = g.fasce.reduce((s, [a, b]) => s + b - a, 0) / 60;
     const perche = g.tipo === "ignoto" ? "turno non arrivato"
       : h > 10 ? "più di 10 ore"
-      : g.tipo === "lavoro" && h < oreGiorno ? `meno di ${oreGiorno} ore: il resto va in permesso`
+      : g.tipo === "lavoro" && h < oreGiorno ? `meno di ${oreGiorno} ore: il resto è permesso`
       : !g.corretto && g.day >= dal ? "non confermato" : "";
     if (perche) out.push({ day: g.day, perche });
   }
