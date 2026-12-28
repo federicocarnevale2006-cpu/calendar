@@ -713,8 +713,8 @@ public final class MainActivity extends Activity {
                 e.setMinLines(8);
                 e.setTypeface(android.graphics.Typeface.MONOSPACE);
                 g.aggiungi(e).pulsante("Fatto", true, 0, () -> {
-                    String t = e.getText().toString();
-                    avanti.con(t.length() > 4000 ? t.substring(0, 4000) : t, null);
+                    String codice = e.getText().toString();
+                    avanti.con(codice.length() > 4000 ? codice.substring(0, 4000) : codice, null);
                 }).mostra();
                 break;
             }
