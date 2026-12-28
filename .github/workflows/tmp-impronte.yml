@@ -1,0 +1,44 @@
+name: tmp-impronte
+on:
+  push:
+    branches: [scorciatoie]
+    paths: [".github/workflows/tmp-impronte.yml"]
+permissions:
+  contents: read
+jobs:
+  impronte:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          pip install -q onnxruntime sentencepiece numpy
+          cat > p.py <<'PY'
+          import hashlib, json, urllib.request, os, numpy as np, onnxruntime as ort, sentencepiece as spm
+          get = lambda u: urllib.request.urlopen(u).read()
+          for coppia, frase in (("it-en", "Ciao, domani non posso venire alla riunione. Ci sentiamo la settimana prossima?"), ("en-it", "Hello, I will be ten minutes late. Please start without me.")):
+              rev = json.loads(get(f"https://huggingface.co/api/models/Xenova/opus-mt-{coppia}"))["sha"]
+              print("REV", coppia, rev)
+              for f in ("onnx/encoder_model_quantized.onnx", "onnx/decoder_model_quantized.onnx", "source.spm", "vocab.json"):
+                  d = get(f"https://huggingface.co/Xenova/opus-mt-{coppia}/resolve/{rev}/{f}")
+                  open(os.path.basename(f), "wb").write(d)
+                  print("FILE", coppia, f, len(d), hashlib.sha256(d).hexdigest())
+              v = json.load(open("vocab.json")); inv = {i: p for p, i in v.items()}
+              print("VOCAB", len(v), v.get("</s>"), v.get("<unk>"), v.get("<pad>"))
+              e = ort.InferenceSession("encoder_model_quantized.onnx"); d = ort.InferenceSession("decoder_model_quantized.onnx")
+              for n, s in (("ENC", e), ("DEC", d)):
+                  print(n, [(i.name, i.type, i.shape) for i in s.get_inputs()], [(o.name, o.shape) for o in s.get_outputs()][:3])
+              sp = spm.SentencePieceProcessor(model_file="source.spm")
+              pezzi = sp.encode(frase, out_type=str)
+              ids = [v.get(p, v["<unk>"]) for p in pezzi] + [v["</s>"]]
+              print("PEZZI", "|".join(pezzi)); print("IDS", ids)
+              x = np.array([ids], np.int64); m = np.ones_like(x)
+              h = e.run(None, {"input_ids": x, "attention_mask": m})[0]
+              out = [v["<pad>"]]
+              for _ in range(200):
+                  l = d.run(None, {"input_ids": np.array([out], np.int64), "encoder_hidden_states": h, "encoder_attention_mask": m})[0][0, -1]
+                  l[v["<pad>"]] = -1e30
+                  k = int(l.argmax())
+                  if k == v["</s>"]: break
+                  out.append(k)
+              print("OUT", out[1:]); print("TESTO", "".join(inv[i] for i in out[1:]).replace("\u2581", " ").strip())
+          PY
+          python p.py
