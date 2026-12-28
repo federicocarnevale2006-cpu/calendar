@@ -1,7 +1,7 @@
 name: tmp-impronte
 on:
   push:
-    branches: [scorciatoie]
+    branches: [tmp-impronte]
     paths: [".github/workflows/tmp-impronte.yml"]
 permissions:
   contents: read
