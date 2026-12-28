@@ -16,7 +16,14 @@ final class Colore {
     static Colore da(int tinta) {
         if (tinta == 0) return ORIGINALI;
         int piena = 0xFF000000 | tinta;
-        return new Colore(piena, Tinta.mescola(0xFF0C0C10, piena, 0.16f), Tinta.mescola(0xFF040405, piena, 0.06f));
+        // riquadro quasi nero, appena velato dal colore: e' il simbolo a doversi accendere
+        return new Colore(piena, Tinta.mescola(0xFF2B2B2F, piena, 0.05f), Tinta.mescola(0xFF0F0F11, piena, 0.02f));
+    }
+
+    /** La tinta del simbolo: anche un colore scuro scelto sulla ruota si accende abbastanza da leggersi. */
+    int luminosa() {
+        float luce = Tinta.luce(tinta);
+        return luce >= 0.62f ? tinta : Tinta.mescola(tinta, 0xFFFFFFFF, (0.62f - luce) / (1 - luce));
     }
 
     /**

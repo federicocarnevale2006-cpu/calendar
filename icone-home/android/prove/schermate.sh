@@ -81,6 +81,18 @@ tocca_d "Widget"; sleep 2; foto 8-elenco-widget; tocca "Calendar · Calendar mon
 adb logcat -d -s IconeHome:I
 adb shell dumpsys appwidget | grep -A6 'pkg:app.trofeo.icone' | grep -q 'widgets.size=[1-9]' || { echo "::error::il widget non si aggancia"; foto errore; exit 1; }
 adb shell input keyevent BACK; sleep 2; vedo "Cerca"; foto 9-widget
+# widget tenuto premuto: cornice; si tira su la maniglia di sotto e diventa piu' basso
+riga_w() { adb shell run-as $P cat shared_prefs/home.xml | grep -o 'w|[0-9|-]*' | head -1; }
+prima=$(riga_w); premi "December"; vedo "Cornice del widget"; foto 9b-cornice
+leggi; maniglia=$(python3 -c "
+import re,xml.etree.ElementTree as E
+for n in E.parse('/tmp/u.xml').iter('node'):
+    if n.get('content-desc')=='Cornice del widget':
+        a=list(map(int,re.findall(r'\d+',n.get('bounds')))); x=(a[0]+a[2])//2; print(x,a[3]-3,x,a[1]+(a[3]-a[1])//2); break")
+adb shell input swipe $maniglia 800; sleep 3; dopo=$(riga_w); echo "widget: $prima -> $dopo"; [ "$prima" != "$dopo" ] || { echo "::error::il widget non cambia misura"; foto errore; exit 1; }
+foto 9c-ridotto; adb shell input keyevent BACK; sleep 1
+# un'app portata nella barra in basso
+porta "Clock" "$(punto Phone)"; adb shell run-as $P cat shared_prefs/home.xml | grep -q 'a|-1|[0-9]|0|com.google.android.deskclock\|c|-1|.*deskclock' || { echo "::error::non entra nella barra"; foto errore; exit 1; }
 # app portata sul bordo destro: si apre una seconda pagina
 disposizione() { adb shell run-as $P cat shared_prefs/home.xml > /tmp/casa.xml; }
 in_pagina() { disposizione; grep -q "a|$2|[0-9]|[0-9]|$1" /tmp/casa.xml || { echo "::error::«$1» non e' nella pagina $2"; cat /tmp/casa.xml; foto errore; exit 1; }; }

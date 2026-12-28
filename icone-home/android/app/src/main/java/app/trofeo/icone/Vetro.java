@@ -95,7 +95,7 @@ final class Vetro {
                     tela.drawBitmap(sfocata, m, pennello);
                 }
                 pennello.setStyle(Paint.Style.FILL);
-                pennello.setColor(((12 + chiaro * 140 / 100) << 24) | 0xFFFFFF);
+                pennello.setColor(((12 + chiaro * 140 / 100 + (sfocata == null ? 28 : 0)) << 24) | 0xFFFFFF);
                 tela.drawPaint(pennello);
                 tela.restore();
                 // il filo di luce sul bordo, tipico del vetro

@@ -189,8 +189,73 @@ final class Casa {
         if (!cose.contains(c)) cose.add(c);
     }
 
+    /** Cio' che sta nella barra in basso, da sinistra. */
+    List<Cosa> barra() {
+        List<Cosa> fila = new ArrayList<>();
+        for (Cosa c : cose) if (c.pagina == BARRA) fila.add(c);
+        fila.sort((a, b) -> a.x - b.x);
+        return fila;
+    }
+
+    /** La barra non ha buchi: le icone stanno una accanto all'altra. */
+    private void stringi() {
+        List<Cosa> fila = barra();
+        for (int i = 0; i < fila.size(); i++) fila.get(i).x = i;
+    }
+
+    /**
+     * Si lascia «c» nella barra. «dove» conta in icone da sinistra (1.5 = in mezzo alla seconda). Sopra il centro
+     * di un'altra si fa una cartella, altrimenti si infila li'. Falso se non ci sta.
+     */
+    boolean nellaBarra(Cosa c, float dove) {
+        if (c.tipo == WIDGET) return false;
+        List<Cosa> fila = barra();
+        int i = (int) Math.floor(dove);
+        float parte = dove - i;
+        if (c.tipo == APP && i >= 0 && i < fila.size() && fila.get(i) != c && parte > 0.22f && parte < 0.78f) {
+            boolean fatto = lascia(c, BARRA, fila.get(i).x, 0, true);
+            stringi();
+            return fatto;
+        }
+        int posto = tra(Math.round(dove), 0, fila.size()), era = fila.indexOf(c);
+        if (era < 0 && fila.size() >= COLONNE) return false;
+        if (era >= 0) {
+            fila.remove(era);
+            if (era < posto) posto--;
+        }
+        metti(c, BARRA, 0, 0);
+        fila.add(posto, c);
+        for (int n = 0; n < fila.size(); n++) fila.get(n).x = n;
+        return true;
+    }
+
+    /**
+     * Cambia posto e misura a un widget. Le icone che si trova sotto si spostano nel primo posto libero; un altro
+     * widget invece non si tocca: in quel caso risponde falso.
+     */
+    boolean ridimensiona(Cosa w, int x, int y, int l, int a) {
+        l = tra(l, 1, COLONNE);
+        a = tra(a, 1, RIGHE);
+        x = tra(x, 0, COLONNE - l);
+        y = tra(y, 0, RIGHE - a);
+        List<Cosa> sotto = new ArrayList<>();
+        for (Cosa c : cose) {
+            if (c == w || c.pagina != w.pagina || x >= c.x + c.l || c.x >= x + l || y >= c.y + c.a || c.y >= y + a) continue;
+            if (c.tipo == WIDGET) return false;
+            sotto.add(c);
+        }
+        w.x = x;
+        w.y = y;
+        w.l = l;
+        w.a = a;
+        for (Cosa c : sotto) c.pagina = FUORI;
+        for (Cosa c : sotto) sistema(c, w.pagina);
+        return true;
+    }
+
     /** Toglie le pagine rimaste vuote. */
     void compatta() {
+        stringi();
         int scala = 0, casaPrima = principale;
         for (int p = 0, n = pagine(); p < n; p++) {
             boolean vuota = true;

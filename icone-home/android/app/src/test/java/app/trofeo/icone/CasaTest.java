@@ -153,4 +153,46 @@ public class CasaTest {
         assertEquals(0, casa.trova("uno").pagina);
         assertEquals(0, Casa.leggi(casa.scrivi()).principale);
     }
+
+    private static String fila(Casa casa) {
+        StringBuilder s = new StringBuilder();
+        for (Casa.Cosa c : casa.barra()) s.append(c.x).append(':').append(c.app.get(0)).append(' ');
+        return s.toString().trim();
+    }
+
+    @Test public void laBarraNonHaBuchi() {
+        Casa casa = Casa.leggi("v2\na|-1|0|0|a\na|-1|3|0|b\n");
+        casa.compatta();
+        assertEquals("0:a 1:b", fila(casa));
+    }
+
+    @Test public void nellaBarraSiInfilaEsiSposta() {
+        Casa casa = Casa.leggi("v2\na|-1|0|0|a\na|-1|1|0|b\na|0|0|0|c\n");
+        assertTrue(casa.nellaBarra(casa.trova("c"), 1.05f));
+        assertEquals("0:a 1:c 2:b", fila(casa));
+        assertTrue(casa.nellaBarra(casa.trova("a"), 2.9f));
+        assertEquals("0:c 1:b 2:a", fila(casa));
+    }
+
+    @Test public void nellaBarraAlCentroFaCartellaEpienaRifiuta() {
+        Casa casa = Casa.leggi("v2\na|-1|0|0|a\na|-1|1|0|b\na|-1|2|0|c\na|-1|3|0|d\na|-1|4|0|e\na|0|0|0|f\n");
+        assertFalse(casa.nellaBarra(casa.trova("f"), 5f));
+        assertTrue(casa.nellaBarra(casa.trova("f"), 0.5f));
+        assertEquals(Casa.CARTELLA, casa.trova("f").tipo);
+        assertEquals(5, casa.barra().size());
+    }
+
+    @Test public void ilWidgetSiAllargaELeIconeSiFannoDaParte() {
+        Casa casa = Casa.leggi("v2\nw|0|0|0|2|2|7\na|0|2|0|a\n");
+        Casa.Cosa w = casa.cose.get(0);
+        assertTrue(casa.ridimensiona(w, 0, 0, 5, 3));
+        assertEquals(5, w.l);
+        assertEquals(3, casa.trova("a").y);
+    }
+
+    @Test public void ilWidgetNonPassaSopraUnAltroWidget() {
+        Casa casa = Casa.leggi("v2\nw|0|0|0|5|2|7\nw|0|0|2|5|2|8\n");
+        assertFalse(casa.ridimensiona(casa.cose.get(0), 0, 0, 5, 3));
+        assertEquals(2, casa.cose.get(0).a);
+    }
 }

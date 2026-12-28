@@ -37,41 +37,91 @@ final class Tinta {
     }
 
     /**
-     * Simbolo (primo piano di un'icona) nel colore scelto, trasparenza invariata.
-     * Se il disegno e' scuro (nasceva su fondo chiaro) le luci si invertono, per vederlo sul fondo scuro.
+     * Prepara il simbolo come fa Apple con le icone colorate: bianco, e la forza di ogni punto (trasparenza) dice
+     * quanto si accendera' col colore scelto. Un disegno a tinta unita diventa pieno; uno con ombre le tiene; uno
+     * scuro (nato su fondo chiaro) si inverte, per vederlo sul riquadro scuro.
      */
-    static void simbolo(int[] px, int tinta) {
-        boolean scuro = media(px) < 0.45f;
+    static void maschera(int[] px, boolean invertibile) {
+        float min = 1, max = 0, somma = 0, peso = 0;
+        for (int c : px) {
+            int a = c >>> 24;
+            if (a < 128) continue;
+            float l = luce(c);
+            min = Math.min(min, l);
+            max = Math.max(max, l);
+            somma += l;
+            peso++;
+        }
+        boolean unita = max - min < 0.2f;
+        boolean scuro = invertibile && peso > 0 && somma / peso < 0.45f;
         for (int i = 0; i < px.length; i++) {
             int a = px[i] >>> 24;
             if (a == 0) continue;
-            float l = luce(px[i]);
-            if (scuro) l = 1 - l;
-            px[i] = (a << 24) | (mescola(0xFF000000, tinta, 0.45f + 0.55f * l) & 0x00FFFFFF);
+            float t = 1;
+            if (!unita) {
+                t = Math.max(0, Math.min(1, (luce(px[i]) - min) / (max - min)));
+                if (scuro) t = 1 - t;
+                t = 0.38f + 0.62f * t;
+            }
+            px[i] = (Math.round(a * t) << 24) | 0x00FFFFFF;
         }
     }
 
     /**
-     * Icona intera in due toni: dal colore del fondo al colore scelto.
-     * Se l'icona e' chiara si inverte, cosi' tutti i riquadri restano scuri.
+     * Separa il simbolo dal fondo in un'icona tutta d'un pezzo (quadrata, lato x lato). Il fondo si stima dal
+     * bordo, anche sfumato dall'alto in basso; cio' che gli somiglia diventa trasparente, e il margine si butta.
+     * Falso se il bordo non e' uniforme (un disegno o una foto): allora non si tocca niente.
      */
-    static void dueToni(int[] px, int fondo, int tinta) {
-        boolean chiara = media(px) > 0.55f;
-        // si allarga il contrasto: anche un disegno tono su tono deve leggersi
-        float min = 1, max = 0;
-        for (int c : px) {
-            if (c >>> 24 < 128) continue;
-            float l = luce(c);
-            min = Math.min(min, l);
-            max = Math.max(max, l);
+    static boolean scontorna(int[] px, int lato) {
+        int dentro = Math.max(1, lato / 10), da = lato / 4, a = lato - lato / 4;
+        int sopra = mediana(px, da, a, dentro * lato, 1), sotto = mediana(px, da, a, (lato - 1 - dentro) * lato, 1);
+        int vicini = 0, tutti = 0;
+        for (int i = da; i < a; i++) {
+            int[] punti = {dentro * lato + i, (lato - 1 - dentro) * lato + i, i * lato + dentro, i * lato + lato - 1 - dentro};
+            for (int k : punti) {
+                float q = (k / lato - dentro) / (float) Math.max(1, lato - 1 - 2 * dentro);
+                if (distanza(px[k], mescola(sopra, sotto, q)) < 0.16f) vicini++;
+                tutti++;
+            }
         }
-        float campo = Math.max(0.25f, max - min);
-        for (int i = 0; i < px.length; i++) {
-            int a = px[i] >>> 24;
-            if (a == 0) continue;
-            float l = luce(px[i]);
-            float q = chiara ? (max - l) / campo : (l - min) / campo;
-            px[i] = (a << 24) | (mescola(fondo, tinta, q) & 0x00FFFFFF);
+        if (tutti == 0 || vicini < tutti * 0.8f) return false;
+        int margine = lato * 8 / 100;
+        for (int y = 0; y < lato; y++) {
+            int fondo = mescola(sopra, sotto, (y - dentro) / (float) Math.max(1, lato - 1 - 2 * dentro));
+            for (int x = 0; x < lato; x++) {
+                int i = y * lato + x;
+                if (x < margine || y < margine || x >= lato - margine || y >= lato - margine) {
+                    px[i] = 0;
+                    continue;
+                }
+                float q = Math.max(0, Math.min(1, (distanza(px[i], fondo) - 0.08f) / 0.14f));
+                px[i] = (Math.round((px[i] >>> 24) * q) << 24) | (px[i] & 0x00FFFFFF);
+            }
         }
+        return true;
+    }
+
+    /** Quanto due colori sono diversi, da 0 a 1. */
+    static float distanza(int a, int b) {
+        int r = ((a >> 16) & 255) - ((b >> 16) & 255);
+        int g = ((a >> 8) & 255) - ((b >> 8) & 255);
+        int bl = (a & 255) - (b & 255);
+        return (float) Math.sqrt((r * r + g * g + bl * bl) / (3f * 255 * 255));
+    }
+
+    /** Il colore di mezzo di una fila di pixel, canale per canale. */
+    private static int mediana(int[] px, int da, int a, int inizio, int passo) {
+        int n = Math.max(1, a - da);
+        int[] r = new int[n], g = new int[n], b = new int[n];
+        for (int i = 0; i < n; i++) {
+            int c = px[inizio + (da + i) * passo];
+            r[i] = (c >> 16) & 255;
+            g[i] = (c >> 8) & 255;
+            b[i] = c & 255;
+        }
+        java.util.Arrays.sort(r);
+        java.util.Arrays.sort(g);
+        java.util.Arrays.sort(b);
+        return 0xFF000000 | (r[n / 2] << 16) | (g[n / 2] << 8) | b[n / 2];
     }
 }

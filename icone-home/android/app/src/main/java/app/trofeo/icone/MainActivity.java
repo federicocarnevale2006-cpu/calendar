@@ -71,6 +71,7 @@ public class MainActivity extends Activity {
         ComponentName dove;
         UserHandle utente;
         Drawable originale;
+        Drawable pulita;   // l'icona com'e' nell'app, prima che il telefono la rivesta
         Bitmap icona;      // ridisegnata quando serve, col colore di adesso
     }
 
@@ -95,6 +96,7 @@ public class MainActivity extends Activity {
     private ImageView sfondo, fantasma;
     private FrameLayout velo;                                  // la cartella aperta
     private EditText cerca;
+    private Cornice cornice;
     private Pannello aperto;                                   // il menu o la finestra a video
     private int altoSicuro, bassoSicuro;                       // le fasce di sistema (e la tastiera)
 
@@ -186,7 +188,8 @@ public class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         // tasto Home: si chiude tutto e si torna alla pagina principale
-        if (aperto != null || cassetto.getVisibility() == View.VISIBLE || velo != null) {
+        if (aperto != null || cornice != null || cassetto.getVisibility() == View.VISIBLE || velo != null) {
+            chiudiCornice();
             chiudiPannello();
             chiudiCassetto();
             chiudiCartella();
@@ -196,6 +199,7 @@ public class MainActivity extends Activity {
 
     @Override public void onBackPressed() {
         if (aperto != null) chiudiPannello();
+        else if (cornice != null) chiudiCornice();
         else if (cassetto.getVisibility() == View.VISIBLE) chiudiCassetto();
         else if (velo != null) chiudiCartella();
         else if (modifica) esciModifica();
@@ -223,7 +227,8 @@ public class MainActivity extends Activity {
             partenzaX = ditoX;
             partenzaY = ditoY;
         } else if (cosa == MotionEvent.ACTION_UP && cassetto.getVisibility() != View.VISIBLE && velo == null
-                && aperto == null && !modifica) {
+                && aperto == null && cornice == null
+                && !modifica) {
             float su = partenzaY - ditoY;
             if (partenzaY > radice.getHeight() * 0.55f && su > dp(90) && su > 2 * Math.abs(ditoX - partenzaX)) {
                 e.setAction(MotionEvent.ACTION_CANCEL);
@@ -309,7 +314,8 @@ public class MainActivity extends Activity {
         barra.setBackground(vetro.lastra(barra, dp(30)));
         barra.setPadding(dp(4), dp(10), dp(4), dp(10));
         barra.setOnLongClickListener(v -> entraModifica());
-        LinearLayout.LayoutParams b = new LinearLayout.LayoutParams(-1, -2);
+        LinearLayout.LayoutParams b = new LinearLayout.LayoutParams(-2, -2);
+        b.gravity = Gravity.CENTER_HORIZONTAL;
         b.setMargins(dp(10), 0, dp(10), dp(8));
         pagina.addView(barra, b);
         azioni = new LinearLayout(this);
@@ -411,6 +417,7 @@ public class MainActivity extends Activity {
 
     /** Legge l'elenco delle app in disparte, per non bloccare lo schermo. */
     private void carica() {
+        if (dietro.isShutdown()) return;   // la schermata e' gia' stata chiusa
         final int mio = ++giro;
         dietro.execute(() -> {
             List<Voce> nuove = new ArrayList<>();
@@ -427,6 +434,7 @@ public class MainActivity extends Activity {
                     v.id = v.dove.flattenToShortString() + "#" + numero;
                     if (!u.equals(Process.myUserHandle())) v.nome += " (2)";
                     v.originale = a.getIcon(0);
+                    v.pulita = pulita(a);
                     nuove.add(v);
                 }
             }
@@ -447,6 +455,27 @@ public class MainActivity extends Activity {
                 if (presa == null) mostra();
             });
         });
+    }
+
+    /**
+     * I telefoni (Honor compreso) avvolgono le icone nel loro riquadro. Per colorare bene serve quella originale,
+     * presa dall'app; se non si riesce si usa quella del telefono.
+     */
+    private Drawable pulita(LauncherActivityInfo a) {
+        try {
+            PackageManager pm = getPackageManager();
+            android.content.pm.ActivityInfo info = Build.VERSION.SDK_INT >= 31 ? a.getActivityInfo()
+                    : pm.getActivityInfo(a.getComponentName(), 0);
+            int quale = info.getIconResource();
+            if (quale != 0) {
+                Drawable d = pm.getResourcesForApplication(info.applicationInfo)
+                        .getDrawableForDensity(quale, android.util.DisplayMetrics.DENSITY_XXXHIGH, null);
+                if (d != null) return d;
+            }
+        } catch (PackageManager.NameNotFoundException | RuntimeException e) {
+            // si usa quella del telefono
+        }
+        return a.getIcon(0);
     }
 
     /** Un'app disinstallata lascia libero il suo posto. */
@@ -501,7 +530,7 @@ public class MainActivity extends Activity {
     private Bitmap icona(Voce v) {
         if (v.icona == null) {
             try {
-                v.icona = Disegno.icona(v.originale, colore, latoIcona(), trasparenza);
+                v.icona = Disegno.icona(colore.tinta == 0 ? v.originale : v.pulita, colore, latoIcona(), trasparenza);
             } catch (RuntimeException e) {
                 // un'icona rotta non deve far cadere la home
                 v.icona = Disegno.icona(getPackageManager().getDefaultActivityIcon(), colore, latoIcona(), trasparenza);
@@ -528,6 +557,11 @@ public class MainActivity extends Activity {
         return b;
     }
 
+    /** Larghezza di un'icona nella barra in basso (con cinque la barra riempie lo schermo). */
+    private int postoBarra() {
+        return (getResources().getDisplayMetrics().widthPixels - dp(28)) / Casa.COLONNE;
+    }
+
     private int totale() {
         return casa.pagine() + extra;
     }
@@ -540,15 +574,14 @@ public class MainActivity extends Activity {
         pagine.pagina = Casa.tra(dove, 0, totale() - 1);
         puntini();
         barra.removeAllViews();
-        for (int i = 0; i < Casa.COLONNE; i++) {
-            Casa.Cosa c = casa.in(Casa.BARRA, i, 0);
-            View v = c == null ? null : vista(c, false);
-            if (v == null) {
-                v = new View(this);
-                v.setOnLongClickListener(x -> entraModifica());
-            }
-            barra.addView(v, new LinearLayout.LayoutParams(0, latoIcona(), 1));
+        for (Casa.Cosa c : casa.barra()) {
+            View v = vista(c, false);
+            if (v != null) barra.addView(v, new LinearLayout.LayoutParams(postoBarra(), latoIcona() + dp(8)));
         }
+        if (barra.getChildCount() == 0) {   // vuota: non si vede, ma ci si puo' lasciare un'app
+            barra.addView(new View(this), new LinearLayout.LayoutParams(postoBarra(), latoIcona() + dp(8)));
+        }
+        if (!modifica) barra.setVisibility(casa.barra().isEmpty() ? View.INVISIBLE : View.VISIBLE);
         if (modifica) azioni();
     }
 
@@ -609,7 +642,6 @@ public class MainActivity extends Activity {
         testata.setVisibility(View.GONE);
         azioni.setVisibility(View.GONE);
         pillola.setVisibility(View.VISIBLE);
-        barra.setVisibility(View.VISIBLE);
         tastoNuova.setVisibility(nuova > 0 ? View.VISIBLE : View.GONE);
         pagine.animate().scaleX(1).scaleY(1).setDuration(180);
         mostra();
@@ -951,7 +983,9 @@ public class MainActivity extends Activity {
         fineTrascinamento();
         if (!spostato) {
             cestino.setVisibility(View.GONE);
-            if (id == null) menuCosa(c, da);
+            if (id != null) return;
+            if (c.tipo == Casa.WIDGET) cornice(c, da);
+            else menuCosa(c, da);
             return;
         }
         String prima = casa.scrivi();
@@ -978,11 +1012,12 @@ public class MainActivity extends Activity {
     }
 
     private boolean posa(Casa.Cosa c) {
-        if (suVista(barra)) {
+        if (barra.getVisibility() != View.GONE) {
             int[] dove = new int[2];
             barra.getLocationOnScreen(dove);
-            int x = Casa.tra((int) ((ditoX - dove[0]) * Casa.COLONNE / barra.getWidth()), 0, Casa.COLONNE - 1);
-            return casa.lascia(c, Casa.BARRA, x, 0, centro((ditoX - dove[0]) * Casa.COLONNE / barra.getWidth() - x));
+            if (ditoY >= dove[1] - dp(12)) {   // in basso: conta solo l'altezza, la barra puo' essere corta
+                return casa.nellaBarra(c, (ditoX - dove[0] - barra.getPaddingLeft()) / postoBarra());
+            }
         }
         int[] dove = new int[2];
         pagine.getLocationOnScreen(dove);
@@ -1010,13 +1045,6 @@ public class MainActivity extends Activity {
         pagine.getLocationOnScreen(dove);
         float cella = pagine.getHeight() * pagine.getScaleY() / Casa.RIGHE;
         return ditoY < dove[1] + cella * 0.3f;
-    }
-
-    private boolean suVista(View v) {
-        if (v.getVisibility() != View.VISIBLE) return false;
-        int[] dove = new int[2];
-        v.getLocationOnScreen(dove);
-        return ditoX >= dove[0] && ditoX <= dove[0] + v.getWidth() && ditoY >= dove[1] - dp(12) && ditoY <= dove[1] + v.getHeight() + dp(12);
     }
 
     private void togli(Casa.Cosa c, String id) {
@@ -1069,13 +1097,6 @@ public class MainActivity extends Activity {
             m.titolo(c.nome);
             m.riga("Cambia nome", null, () -> rinomina(c));
             m.riga("Sciogli la cartella", null, () -> cambia(() -> casa.sciogli(c)));
-        } else {
-            m.titolo("Widget");
-            m.riga("Più largo", null, () -> misura(c, 1, 0));
-            m.riga("Più stretto", null, () -> misura(c, -1, 0));
-            m.riga("Più alto", null, () -> misura(c, 0, 1));
-            m.riga("Più basso", null, () -> misura(c, 0, -1));
-            m.riga("Togli il widget", null, () -> cambia(() -> togli(c, null)));
         }
         m.fumetto(radice, da);
     }
@@ -1110,19 +1131,59 @@ public class MainActivity extends Activity {
         mostra();
     }
 
-    private void misura(Casa.Cosa c, int dl, int da) {
-        int l = Casa.tra(c.l + dl, 1, Casa.COLONNE), a = Casa.tra(c.a + da, 1, Casa.RIGHE);
-        int x = Math.min(c.x, Casa.COLONNE - l), y = Math.min(c.y, Casa.RIGHE - a);
-        if (!casa.libero(c.pagina, x, y, l, a, c)) {
-            dillo("Non c'e' posto: sposta prima le icone vicine");
-            return;
-        }
-        cambia(() -> {
-            c.x = x;
-            c.y = y;
-            c.l = l;
-            c.a = a;
+    /** La cornice con le maniglie attorno a un widget. */
+    private void cornice(Casa.Cosa c, View vista) {
+        chiudiCornice();
+        cornice = new Cornice(this, new Cornice.Azioni() {
+            @Override public void misura(android.graphics.RectF r) { nuovaMisura(c, r); }
+
+            @Override public void togli() {
+                chiudiCornice();
+                cambia(() -> MainActivity.this.togli(c, null));
+            }
+
+            @Override public void chiudi() { chiudiCornice(); }
         });
+        radice.addView(cornice, new FrameLayout.LayoutParams(-1, -1));
+        attorno(cornice, c);
+    }
+
+    /** Dove stanno le caselle sullo schermo, rispetto alla cornice: sinistra, sopra, larghezza e altezza di una. */
+    private float[] griglia(View rispetto) {
+        int[] p = new int[2], qui = new int[2];
+        pagine.getLocationOnScreen(p);
+        rispetto.getLocationOnScreen(qui);
+        float l = pagine.getWidth() * pagine.getScaleX() / Casa.COLONNE, a = pagine.getHeight() * pagine.getScaleY() / Casa.RIGHE;
+        return new float[]{p[0] - qui[0], p[1] - qui[1], l, a};
+    }
+
+    private void attorno(Cornice k, Casa.Cosa c) {
+        k.post(() -> {
+            float[] g = griglia(k);
+            k.su(g[0] + c.x * g[2], g[1] + c.y * g[3], g[0] + (c.x + c.l) * g[2], g[1] + (c.y + c.a) * g[3]);
+        });
+    }
+
+    /** Il rettangolo lasciato dal dito si arrotonda alle caselle. */
+    private void nuovaMisura(Casa.Cosa c, android.graphics.RectF r) {
+        float[] g = griglia(cornice);
+        int x = Math.round((r.left - g[0]) / g[2]), y = Math.round((r.top - g[1]) / g[3]);
+        int l = Math.max(1, Math.round((r.right - g[0]) / g[2]) - x), a = Math.max(1, Math.round((r.bottom - g[1]) / g[3]) - y);
+        if (casa.ridimensiona(c, x, y, l, a)) {
+            casa.compatta();
+            salva();
+            mostra();
+            traccia("misura " + c.l + "x" + c.a);
+        } else {
+            dillo("Li' c'e' un altro widget");
+        }
+        attorno(cornice, c);
+    }
+
+    private void chiudiCornice() {
+        if (cornice == null) return;
+        radice.removeView(cornice);
+        cornice = null;
     }
 
     /** Le azioni rapide dell'app (quelle che si vedono tenendo premuto sulla home normale). */
@@ -1164,7 +1225,7 @@ public class MainActivity extends Activity {
         }
         float d = getResources().getDisplayMetrics().density;
         int largo = Math.round(getResources().getDisplayMetrics().widthPixels * c.l / (Casa.COLONNE * d));
-        int alto = Math.round(c.a * 90f);
+        int alto = Math.round(pagine.getHeight() > 0 ? pagine.getHeight() * c.a / (Casa.RIGHE * d) : c.a * 90f);
         vista.updateAppWidgetSize(new Bundle(), largo, alto, largo, alto);
         vista.setOnLongClickListener(x -> {
             prendi(c, null, vista);
@@ -1337,7 +1398,7 @@ public class MainActivity extends Activity {
     private void sfondoEStile() {
         pannello().titolo("Sfondo e stile")
                 .riga("Colore delle icone", null, this::scegliColore)
-                .riga("Scegli una foto di sfondo", null, this::scegliFoto)
+                .riga("Scegli la foto dello sfondo (per la sfocatura)", null, this::scegliFoto)
                 .riga("Usa lo sfondo del telefono", null, () -> {
                     // e' la copia dentro l'app, non la foto originale
                     if (Vetro.file(this).isFile() && !Vetro.file(this).delete()) dillo("Non riesco a cambiarlo");
@@ -1381,11 +1442,17 @@ public class MainActivity extends Activity {
     /** Tre regolazioni, con l'effetto che cambia mentre si sposta il cursore. */
     private void regolaVetro() {
         Pannello p = pannello().titolo("Effetto vetro");
-        cursore(p, "Sfocatura" + (vetro.foto == null ? " (serve una foto di sfondo)" : ""), vetro.sfoca, v -> {
-            vetro.sfoca = v;
-            vetro.rifai();
-            rinfresca(radice);
-        });
+        if (vetro.foto == null) {
+            p.nota("Per sfocare serve la foto dello sfondo: Android non lascia leggere quella del telefono. "
+                    + "Scegli la stessa foto qui: resta solo nel telefono.");
+            p.pulsante("Scegli la foto dello sfondo", this::scegliFoto);
+        } else {
+            cursore(p, "Sfocatura", vetro.sfoca, v -> {
+                vetro.sfoca = v;
+                vetro.rifai();
+                rinfresca(radice);
+            });
+        }
         cursore(p, "Pannelli più chiari", vetro.chiaro, v -> {
             vetro.chiaro = v;
             rinfresca(radice);
@@ -1423,7 +1490,7 @@ public class MainActivity extends Activity {
         ImageView anteprima = new ImageView(this);
         Voce prova = voci.isEmpty() ? null : voci.get(0);
         Runnable mostra = () -> {
-            if (prova != null) anteprima.setImageBitmap(Disegno.icona(prova.originale, Colore.da(tinta[0]), latoIcona(), trasparenza));
+            if (prova != null) anteprima.setImageBitmap(Disegno.icona(prova.pulita, Colore.da(tinta[0]), latoIcona(), trasparenza));
         };
         mostra.run();
         corpo.addView(anteprima, new LinearLayout.LayoutParams(-1, latoIcona()));
