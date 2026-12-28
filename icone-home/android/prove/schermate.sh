@@ -94,7 +94,7 @@ adb shell cmd package set-home-activity "$altra"
 adb shell input keyevent HOME; sleep 3
 adb shell am force-stop $P; adb shell am start -n $P/.MainActivity; sleep 5; vedo "Cerca"
 adb shell input keyevent BACK; sleep 3; leggi
-grep -qF "Google" /tmp/u.xml && { echo "::error::«indietro» non chiude l'app (altra home: $altra)"; adb shell dumpsys activity activities | grep -iE "resumed|Hist #"; adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME; exit 1; }
+grep -qF "⌕  Cerca" /tmp/u.xml && { echo "::error::«indietro» non chiude l'app (altra home: $altra)"; adb shell dumpsys activity activities | grep -iE "resumed|Hist #"; adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME; exit 1; }
 # aggiornamento: con una versione gia' pubblicata, una copia «vecchia» deve proporla
 if curl -sfL https://github.com/federicocarnevale2006-cpu/calendar/releases/download/icone-home-aggiornamento/icone-home.json >/dev/null; then
   adb uninstall $P >/dev/null
