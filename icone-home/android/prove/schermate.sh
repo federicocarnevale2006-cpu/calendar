@@ -69,12 +69,18 @@ prima=$(punto Gmail); porta "Gmail" "900 1650"; dopo=$(punto Gmail); [ "$prima" 
 premi "Contacts"; vedo "Togli dalla home"; vedo "Informazioni app"; foto 4-menu; adb shell input keyevent BACK; sleep 1
 # trascinata in alto si toglie, e non torna
 porta "Maps" "540 215"; non_vedo "Maps"
+adb logcat -d -s IconeHome:I
+adb shell run-as $P cat shared_prefs/home.xml | grep -q 'n|com.google.android.apps.maps' || { echo "::error::trascinata in alto non si toglie"; foto errore; exit 1; }
 adb shell am force-stop $P; adb shell input keyevent HOME; sleep 6; non_vedo "Maps"; vedo "Cartella"; foto 5-tolta
-# widget
-premi "⌕  Cerca"; tocca "Aggiungi un widget"; sleep 2; tocca "Calendar · Calendar month view"; sleep 6
+# tenendo premuto su un punto vuoto si entra in modifica; si scelgono due app e si fa una cartella
+vuoto="540 1500"; adb shell input swipe $vuoto $vuoto 900; sleep 3; vedo "Sfondo e stile"; vedo "Pagina principale"; foto 6-modifica
+tocca_d() { xy=$(punto "$1"); adb shell input tap $xy; sleep 1; }
+tocca_d "Files"; tocca_d "Google"; vedo "Crea cartella"; foto 7-scelte; tocca_d "Crea cartella"; non_vedo "Files"; vedo "Sfondo e stile"
+# nuova pagina e widget dal pulsante in basso
+tocca_d "Widget"; sleep 2; foto 8-elenco-widget; tocca "Calendar · Calendar month view"; sleep 6
 adb logcat -d -s IconeHome:I
 adb shell dumpsys appwidget | grep -A6 'pkg:app.trofeo.icone' | grep -q 'widgets.size=[1-9]' || { echo "::error::il widget non si aggancia"; foto errore; exit 1; }
-foto 6-widget
+adb shell input keyevent BACK; sleep 2; vedo "Cerca"; foto 9-widget
 # elenco delle app con ricerca
 tocca "⌕  Cerca"; sleep 2; vedo "Maps"; tocca "Settings"; sleep 3
 adb shell dumpsys activity activities | grep -m1 -i resumed | grep -q com.android.settings || { echo "::error::l'app non si apre"; exit 1; }
@@ -89,11 +95,14 @@ sys.stdout.buffer.write(b'\x89PNG\r\n\x1a\n' + pezzo(b'IHDR', struct.pack('>IIBB
 PY
 adb push /tmp/sfondo.png /data/local/tmp/s.png >/dev/null
 adb shell "cat /data/local/tmp/s.png | run-as $P sh -c 'mkdir -p files && cat > files/sfondo.jpg'"
-adb shell am force-stop $P; adb shell input keyevent HOME; sleep 6; vedo "Cartella"; foto 7-vetro
-premi "⌕  Cerca"; tocca "Effetto vetro"; sleep 1; vedo "Sfocatura"; foto 8-regolazioni; tocca "FATTO"; sleep 1
+adb shell am force-stop $P; adb shell input keyevent HOME; sleep 6; vedo "Cartella"; foto 10-vetro
+premi "⌕  Cerca"; tocca_d "Trasparenza"; vedo "Sfocatura"; foto 11-regolazioni; tocca "Fatto"; sleep 1
 # colore
-premi "⌕  Cerca"; tocca "Colore delle icone"; ruota -50 80; tocca "APPLICA"; foto 9-verde
-cmp -s "$OUT/7-vetro.png" "$OUT/9-verde.png" && { echo "::error::il colore non cambia"; exit 1; }
+tocca_d "Sfondo e stile"; tocca "Colore delle icone"; sleep 1; ruota -50 80; foto 12-ruota; tocca "Applica"; sleep 2
+adb shell input keyevent BACK; sleep 2; foto 13-verde
+cmp -s "$OUT/10-vetro.png" "$OUT/13-verde.png" && { echo "::error::il colore non cambia"; exit 1; }
+# il fumetto di un'app
+premi "Contacts"; vedo "Informazioni app"; foto 14-fumetto; adb shell input keyevent BACK; sleep 1
 adb shell input keyevent BACK; sleep 1; vedo "Cartella"
 if adb logcat -d | grep -A8 "FATAL EXCEPTION" | grep -q $P; then adb logcat -d | grep -A20 "FATAL EXCEPTION"; exit 1; fi
 # non predefinita: si apre come una normale app, «indietro» e il tasto Home devono portare fuori

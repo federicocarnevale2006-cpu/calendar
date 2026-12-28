@@ -136,4 +136,21 @@ public class CasaTest {
         assertEquals(6, c.in(0, 2, 0).widget);
         assertEquals(7, c.in(0, 0, 2).widget);
     }
+
+    @Test public void leDuePagineSiScambianoELaPrincipaleLeSegue() {
+        Casa casa = Casa.leggi("v2\na|0|0|0|uno\na|1|0|0|due\np|1\n");
+        assertEquals(1, casa.principale);
+        casa.scambiaPagine(1, 0);
+        assertEquals(0, casa.principale);
+        assertEquals(0, casa.trova("due").pagina);
+        assertEquals(1, casa.trova("uno").pagina);
+    }
+
+    @Test public void togliendoUnaPaginaVuotaLaPrincipaleRestaLaStessa() {
+        Casa casa = Casa.leggi("v2\na|2|0|0|uno\np|2\n");
+        casa.compatta();
+        assertEquals(0, casa.principale);
+        assertEquals(0, casa.trova("uno").pagina);
+        assertEquals(0, Casa.leggi(casa.scrivi()).principale);
+    }
 }

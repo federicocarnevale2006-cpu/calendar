@@ -41,6 +41,18 @@ final class Casa {
 
     final List<Cosa> cose = new ArrayList<>();
     final Set<String> nascoste = new LinkedHashSet<>();      // tolte dalla home: non ricompaiono da sole
+    int principale;                                          // la pagina che si apre col tasto Home
+
+    /** Scambia due pagine vicine (o lontane): il contenuto si sposta, la principale lo segue. */
+    void scambiaPagine(int a, int b) {
+        if (a == b || a < 0 || b < 0 || a >= MAX_PAGINE || b >= MAX_PAGINE) return;
+        for (Cosa c : cose) {
+            if (c.pagina == a) c.pagina = b;
+            else if (c.pagina == b) c.pagina = a;
+        }
+        if (principale == a) principale = b;
+        else if (principale == b) principale = a;
+    }
 
     static int tra(int v, int min, int max) { return Math.max(min, Math.min(max, v)); }
 
@@ -179,13 +191,16 @@ final class Casa {
 
     /** Toglie le pagine rimaste vuote. */
     void compatta() {
-        int scala = 0;
+        int scala = 0, casaPrima = principale;
         for (int p = 0, n = pagine(); p < n; p++) {
             boolean vuota = true;
             for (Cosa c : cose) if (c.pagina == p) vuota = false;
-            if (vuota) scala++;
-            else if (scala > 0) for (Cosa c : cose) if (c.pagina == p) c.pagina = p - scala;
+            if (vuota) {
+                scala++;
+                if (p < casaPrima) principale--;
+            } else if (scala > 0) for (Cosa c : cose) if (c.pagina == p) c.pagina = p - scala;
         }
+        principale = tra(principale, 0, pagine() - 1);
     }
 
     String scrivi() {
@@ -201,6 +216,7 @@ final class Casa {
             s.append('\n');
         }
         for (String id : nascoste) s.append("n|").append(id).append('\n');
+        if (principale > 0) s.append("p|").append(principale).append('\n');
         return s.toString();
     }
 
@@ -213,6 +229,7 @@ final class Casa {
             String[] v = riga.split("\\|", -1);
             try {
                 if (v[0].equals("n") && v.length == 2) casa.nascoste.add(v[1]);
+                if (v[0].equals("p") && v.length == 2) casa.principale = tra(Integer.parseInt(v[1]), 0, MAX_PAGINE - 1);
                 if (!v[0].equals("a") && !v[0].equals("c") && !v[0].equals("w")) continue;
                 Cosa c = new Cosa(v[0].equals("a") ? APP : v[0].equals("c") ? CARTELLA : WIDGET);
                 int pagina = Integer.parseInt(v[1]), x = Integer.parseInt(v[2]), y = Integer.parseInt(v[3]);
