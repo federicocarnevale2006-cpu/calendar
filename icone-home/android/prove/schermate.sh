@@ -59,14 +59,19 @@ else: sys.exit('non trovo '+sys.argv[1])" "$1"); adb shell input swipe $xy $xy 9
 vuoto() { adb shell input swipe 540 500 540 500 900; sleep 2; }
 # widget
 vuoto; tocca "Aggiungi un widget"; sleep 2; foto 2-elenco-widget
-widget=$(python3 -c "
-import xml.etree.ElementTree as E, sys
-t=[n.get('text') for n in E.parse(sys.argv[1]).iter('node') if ' · ' in (n.get('text') or '')]
-o=[x for x in t if x.startswith('Clock')] or [x for x in t if x.startswith('Calendar')] or t
-print(o[0])" <(adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb exec-out cat /sdcard/u.xml))
-tocca "$widget"; sleep 5; foto 3-widget
+# un widget con la sua finestra di impostazione: si deve aprire (poi si annulla)
+tocca "Clock · Analog"; sleep 5; foto 3a-impostazione
 adb logcat -d -s IconeHome:I
-adb shell dumpsys appwidget | grep -q 'widgets.size=0' && { echo "::error::il widget non si aggancia"; adb shell dumpsys activity activities | grep -i resumed; foto errore; exit 1; }
+if adb shell dumpsys activity activities | grep -m1 -i resumed | grep -q $P; then echo "Nessuna finestra di impostazione"; else adb shell input keyevent BACK; sleep 3; fi
+adb shell input keyevent HOME; sleep 2
+# un widget normale: deve restare sulla home
+if ! adb shell dumpsys appwidget | grep -A6 'pkg:app.trofeo.icone' | grep -q 'widgets.size=[1-9]'; then
+  vuoto; tocca "Aggiungi un widget"; sleep 2; tocca "Calendar · Calendar month view"; sleep 6
+fi
+foto 3-widget
+adb logcat -d -s IconeHome:I
+adb shell dumpsys appwidget | grep -A3 'pkg:app.trofeo.icone'
+adb shell dumpsys appwidget | grep -A6 'pkg:app.trofeo.icone' | grep -q 'widgets.size=[1-9]' || { echo "::error::il widget non si aggancia"; foto errore; exit 1; }
 # cartella in un posto vuoto
 premi "Posto 0"; tocca "Una cartella"; sleep 1; adb shell input text Google; tocca "AVANTI"; tocca "Chrome"; tocca "Drive"; tocca "Gmail"; tocca "Maps"; tocca "FATTO"; vedo "Google"
 foto 4-cartella

@@ -1,6 +1,7 @@
 package app.trofeo.icone;
 
 import android.app.Activity;
+import android.app.ActivityOptions;
 import android.app.AlertDialog;
 import android.app.role.RoleManager;
 import android.appwidget.AppWidgetHostView;
@@ -18,6 +19,7 @@ import android.graphics.Paint;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -681,7 +683,7 @@ public class MainActivity extends Activity {
         boolean facoltativa = (info.widgetFeatures & AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL) != 0;
         if (info.configure != null && !facoltativa) {
             try {
-                ospite.startAppWidgetConfigureActivityForResult(this, inArrivo, 0, CONFIGURA_WIDGET, null);
+                ospite.startAppWidgetConfigureActivityForResult(this, inArrivo, 0, CONFIGURA_WIDGET, permessoDiAprire());
                 return;
             } catch (RuntimeException e) {
                 dillo("Questo widget si imposta solo dalla sua app");
@@ -690,6 +692,14 @@ public class MainActivity extends Activity {
             }
         }
         tieni();
+    }
+
+    /** Da Android 14 va detto chiaramente che la finestra di impostazione del widget si puo' aprire. */
+    private Bundle permessoDiAprire() {
+        if (Build.VERSION.SDK_INT < 34) return null;
+        ActivityOptions o = ActivityOptions.makeBasic();
+        o.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+        return o.toBundle();
     }
 
     private void tieni() {
