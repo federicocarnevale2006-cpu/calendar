@@ -307,22 +307,29 @@ adb shell input keyevent HOME; sleep 2
 dpi=$(adb shell wm density | grep -o '[0-9]*' | tail -1); larga=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | cut -dx -f1)
 for dp in 80 95 110 125; do adb shell input tap $((larga / 2)) $((dp * dpi / 160)); sleep 1; done
 adb shell cmd statusbar expand-notifications; sleep 3; foto 27-pulsanti
-# i pulsanti si vedono solo con la notifica aperta: si tocca la freccia «Expand» che segue il suo testo
-if ! tocca "Vai" && ! tocca "VAI"; then
+# i pulsanti si vedono solo con la notifica aperta: prima si apre il gruppo di Scorciatoie, poi la notifica
+premuto=
+for giro in 1 2 3 4; do
+  if tocca "Vai" || tocca "VAI"; then premuto=1; break; fi
   adb exec-out cat /sdcard/u.xml > /tmp/u.xml
   xy=$(python3 - <<'PY'
 import re, xml.etree.ElementTree as E
-vista = False
-for n in E.parse('/tmp/u.xml').iter('node'):
-    vista = vista or n.get('text') == 'Scegli'
-    if vista and n.get('content-desc') == 'Expand':
-        a = list(map(int, re.findall(r'\d+', n.get('bounds'))))
-        print((a[0] + a[2]) // 2, (a[1] + a[3]) // 2); break
+nodi = list(E.parse('/tmp/u.xml').iter('node'))
+def freccia(dopo):
+    vista = False
+    for n in nodi:
+        if n.get('text') == dopo: vista = True
+        elif vista and n.get('text') in ('Silent', 'Android System'): return None
+        if vista and n.get('content-desc') == 'Expand':
+            a = list(map(int, re.findall(r'\d+', n.get('bounds'))))
+            return (a[0] + a[2]) // 2, (a[1] + a[3]) // 2
+p = freccia('Scegli') or freccia('Scorciatoie')
+if p: print(*p)
 PY
 )
   [ -n "$xy" ] && adb shell input tap $xy; sleep 2
-  tocca "Vai" || tocca "VAI" || adb exec-out cat /sdcard/u.xml | grep -o 'text="[^"]\+"\|content-desc="[^"]\+"' | tr '\n' ' '
-fi
+done
+[ -n "$premuto" ] || adb exec-out cat /sdcard/u.xml | grep -o 'text="[^"]\+"\|content-desc="[^"]\+"' | tr '\n' ' '
 sleep 2
 adb shell cmd statusbar collapse; sleep 2
 adb shell settings put system screen_off_timeout 120000; sleep 20
