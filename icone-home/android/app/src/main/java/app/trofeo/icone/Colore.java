@@ -1,41 +1,40 @@
 package app.trofeo.icone;
 
-/** La tinta scelta sulla ruota e i fondi scuri che le stanno bene. «tinta» 0 = icone originali. */
+/** L'aspetto delle icone, come su iPhone: chiare (originali), scure, automatiche o colorate. */
 final class Colore {
-    final int tinta, fondo, sfondo;
+    static final int CHIARE = 0, SCURE = 1, AUTOMATICHE = 2, COLORATE = 3;
+    static final int TONO_DI_PARTENZA = 62, INTENSITA_DI_PARTENZA = 40;   // il blu delle altre app
 
-    private Colore(int tinta, int fondo, int sfondo) {
-        this.tinta = tinta;
-        this.fondo = fondo;
-        this.sfondo = sfondo;
+    final int modo, tono, intensita;   // tono e intensita': le due barre, da 0 a 100
+
+    Colore(int modo, int tono, int intensita) {
+        this.modo = Casa.tra(modo, CHIARE, COLORATE);
+        this.tono = Casa.tra(tono, 0, 100);
+        this.intensita = Casa.tra(intensita, 0, 100);
     }
 
-    static final int DI_PARTENZA = 0xFFA9BCFF;   // il blu notte delle altre app
-    static final Colore ORIGINALI = new Colore(0, 0, 0xFF0B0D1A);
-
-    static Colore da(int tinta) {
-        if (tinta == 0) return ORIGINALI;
-        int piena = 0xFF000000 | tinta;
-        // riquadro quasi nero, appena velato dal colore: e' il simbolo a doversi accendere
-        return new Colore(piena, Tinta.mescola(0xFF2B2B2F, piena, 0.05f), Tinta.mescola(0xFF0F0F11, piena, 0.02f));
+    /** Quello che si vede davvero: «automatiche» segue il tema chiaro o scuro del telefono. */
+    int effettivo(boolean notte) {
+        return modo == AUTOMATICHE ? (notte ? SCURE : CHIARE) : modo;
     }
 
-    /** La tinta del simbolo: anche un colore scuro scelto sulla ruota si accende abbastanza da leggersi. */
-    int luminosa() {
-        float luce = Tinta.luce(tinta);
-        return luce >= 0.62f ? tinta : Tinta.mescola(tinta, 0xFFFFFFFF, (0.62f - luce) / (1 - luce));
+    int tinta() { return dalleBarre(tono, intensita); }
+
+    /** Prima barra: il colore, sull'arcobaleno. Seconda: da pieno a quasi bianco. */
+    static int dalleBarre(int tono, int intensita) {
+        float gradi = tono * 3.6f % 360, pieno = 0.82f * (100 - intensita) / 100f + 0.04f;
+        int c = hsv(gradi, pieno, 1);
+        float luce = Tinta.luce(c);   // il blu e il viola puri sul nero non si leggono
+        return luce >= 0.38f ? c : Tinta.mescola(c, 0xFFFFFFFF, (0.38f - luce) / (1 - luce));
     }
 
-    /**
-     * Colore di un punto della ruota: x e y dal centro, in raggi (da -1 a 1). L'angolo da' il colore, la distanza
-     * quanto e' acceso. I colori troppo scuri si schiariscono, altrimenti sul fondo scuro non si vedrebbero.
-     */
-    static int dallaRuota(float x, float y) {
-        float tono = (float) ((Math.toDegrees(Math.atan2(y, x)) + 360) % 360);
-        float pieno = (float) Math.min(1, Math.hypot(x, y));
-        int c = hsv(tono, pieno, 1);
-        float luce = Tinta.luce(c);
-        return luce >= 0.5f ? c : Tinta.mescola(c, 0xFFFFFFFF, (0.5f - luce) / (1 - luce));
+    /** La posizione sulla prima barra del colore dato (per il contagocce). */
+    static int tonoDi(int c) {
+        float r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+        float max = Math.max(r, Math.max(g, b)), d = max - Math.min(r, Math.min(g, b));
+        if (d == 0) return TONO_DI_PARTENZA;
+        float gradi = max == r ? 60 * ((g - b) / d) : max == g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4);
+        return Math.round((gradi + 360) % 360 / 3.6f);
     }
 
     static int hsv(float tono, float pieno, float valore) {

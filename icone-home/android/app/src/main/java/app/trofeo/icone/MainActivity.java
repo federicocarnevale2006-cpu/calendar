@@ -72,7 +72,8 @@ public class MainActivity extends Activity {
         UserHandle utente;
         Drawable originale;
         Drawable pulita;   // l'icona com'e' nell'app, prima che il telefono la rivesta
-        Bitmap icona;      // ridisegnata quando serve, col colore di adesso
+        Bitmap icona;      // ridisegnata quando serve, con l'aspetto di adesso
+        Tinta.Strati strati;   // disegno staccato dal fondo: si calcola una volta sola
     }
 
     private static final int CHIEDI_WIDGET = 1, CONFIGURA_WIDGET = 2, SCEGLI_FOTO = 3;
@@ -88,6 +89,9 @@ public class MainActivity extends Activity {
     private Ospite ospite;
     private Casa casa;
     private Colore colore;
+    private boolean grandi, scurisci;
+    private View ombra;                                        // lo sfondo scurito a richiesta
+    private boolean daRidipingere;
 
     private FrameLayout radice;
     private LinearLayout pagina, barra, cassetto;
@@ -143,7 +147,7 @@ public class MainActivity extends Activity {
         widget = AppWidgetManager.getInstance(this);
         ospite = new Ospite(getApplicationContext());
         aggiornamento = new Aggiornamento(this);
-        colore = Colore.da(getSharedPreferences("home", MODE_PRIVATE).getInt("tinta", Colore.DI_PARTENZA));
+        leggiAspetto();
         casa = Casa.leggi(getSharedPreferences("home", MODE_PRIVATE).getString("casa", null));
         vetro.sfoca = getSharedPreferences("home", MODE_PRIVATE).getInt("vetro_sfoca", 55);
         vetro.chiaro = getSharedPreferences("home", MODE_PRIVATE).getInt("vetro_chiaro", 20);
@@ -257,6 +261,10 @@ public class MainActivity extends Activity {
         sfondo = new ImageView(this);
         sfondo.setScaleType(ImageView.ScaleType.MATRIX);
         radice.addView(sfondo, new FrameLayout.LayoutParams(-1, -1));
+        ombra = new View(this);
+        ombra.setBackgroundColor(0x70000000);
+        ombra.setVisibility(scurisci ? View.VISIBLE : View.GONE);
+        radice.addView(ombra, new FrameLayout.LayoutParams(-1, -1));
         pagina = colonna();
 
         testata = colonna();
@@ -430,7 +438,7 @@ public class MainActivity extends Activity {
         if (dietro.isShutdown()) return;   // la schermata e' gia' stata chiusa
         final int mio = ++giro;
         final Colore tinta = colore;
-        final int lato = latoIcona(), vetrosita = trasparenza;
+        final int lato = latoIcona(), vetrosita = trasparenza, fine = latoStrati(), modo = modo();
         dietro.execute(() -> {
             List<Voce> nuove = new ArrayList<>();
             UserManager utenti = getSystemService(UserManager.class);
@@ -448,7 +456,8 @@ public class MainActivity extends Activity {
                     v.originale = a.getIcon(0);
                     v.pulita = pulita(a);
                     try {
-                        v.icona = Disegno.icona(tinta.tinta == 0 ? v.originale : v.pulita, tinta, lato, vetrosita);
+                        v.strati = Disegno.strati(v.pulita, fine);
+                        v.icona = disegna(v, modo, tinta.tinta(), lato, vetrosita);
                     } catch (RuntimeException e) {
                         v.icona = null;   // si riprova quando serve
                     }
@@ -545,16 +554,31 @@ public class MainActivity extends Activity {
     }
 
     private int latoIcona() {
-        return Math.round(getResources().getDisplayMetrics().widthPixels * 0.135f);
+        return Math.round(getResources().getDisplayMetrics().widthPixels * (grandi ? 0.17f : 0.135f));
+    }
+
+    /** La misura a cui si prepara il disegno: quella delle icone grandi, cosi' non si rifa' cambiando misura. */
+    private int latoStrati() {
+        return Math.round(getResources().getDisplayMetrics().widthPixels * 0.17f);
+    }
+
+    private int modo() {
+        int notte = getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+        return colore.effettivo(notte == android.content.res.Configuration.UI_MODE_NIGHT_YES);
+    }
+
+    private static Bitmap disegna(Voce v, int modo, int tinta, int lato, int vetrosita) {
+        return Disegno.icona(modo == Colore.CHIARE ? v.originale : v.pulita, v.strati, modo, tinta, lato, vetrosita);
     }
 
     private Bitmap icona(Voce v) {
         if (v.icona == null) {
             try {
-                v.icona = Disegno.icona(colore.tinta == 0 ? v.originale : v.pulita, colore, latoIcona(), trasparenza);
+                if (v.strati == null) v.strati = Disegno.strati(v.pulita, latoStrati());
+                v.icona = disegna(v, modo(), colore.tinta(), latoIcona(), trasparenza);
             } catch (RuntimeException e) {
                 // un'icona rotta non deve far cadere la home
-                v.icona = Disegno.icona(getPackageManager().getDefaultActivityIcon(), colore, latoIcona(), trasparenza);
+                v.icona = Disegno.icona(getPackageManager().getDefaultActivityIcon(), null, Colore.CHIARE, 0, latoIcona(), 0);
             }
         }
         return v.icona;
@@ -789,10 +813,12 @@ public class MainActivity extends Activity {
         String nome;
         if (v != null) {
             figura.setImageBitmap(icona(v));
+            figura.setTag(v);
             nome = v.nome;
         } else {
             figura.setBackground(vetro.lastra(figura, latoIcona() * 0.26f));
             figura.setImageBitmap(iconaCartella(c));
+            figura.setTag(c);
             nome = c.nome;
         }
         FrameLayout quadro = new FrameLayout(this);
@@ -807,7 +833,7 @@ public class MainActivity extends Activity {
             quadro.addView(pallino, angolo);
         }
         cella.addView(quadro, new LinearLayout.LayoutParams(-1, latoIcona() + dp(8)));
-        if (conNome) {
+        if (conNome && !grandi) {   // le icone grandi, come su iPhone, stanno senza nome
             TextView t = testo(nome, 12);
             t.setSingleLine(true);
             t.setEllipsize(TextUtils.TruncateAt.END);
@@ -1250,6 +1276,7 @@ public class MainActivity extends Activity {
         int largo = Math.round(getResources().getDisplayMetrics().widthPixels * c.l / (Casa.COLONNE * d));
         int alto = Math.round(pagine.getHeight() > 0 ? pagine.getHeight() * c.a / (Casa.RIGHE * d) : c.a * 90f);
         vista.updateAppWidgetSize(new Bundle(), largo, alto, largo, alto);
+        tingi(vista);
         vista.setOnLongClickListener(x -> {
             prendi(c, null, vista);
             return true;
@@ -1419,8 +1446,67 @@ public class MainActivity extends Activity {
     // ---------------------------------------------------------------- menu, colore, sfondo, vetro, aggiornamenti
 
     private void sfondoEStile() {
-        pannello().titolo("Sfondo e stile")
-                .riga("Colore delle icone", null, this::scegliColore)
+        if (modifica) esciModifica();
+        Pannello p = pannello().chiaro();
+        Voce prova = prova();
+        p.corpo.addView(new Personalizza(this, colore, grandi, m -> {
+            if (prova == null) return null;
+            int modo = new Colore(m, colore.tono, colore.intensita).effettivo(modo() == Colore.SCURE);
+            icona(prova);
+            return disegna(prova, modo, colore.tinta(), latoStrati(), 0);
+        }, new Personalizza.Azioni() {
+            @Override public void colore(Colore nuovo) { usa(nuovo); }
+
+            @Override public void grandi(boolean si) {
+                grandi = si;
+                preferenze().edit().putBoolean("grandi", si).apply();
+                for (Voce v : voci) v.icona = null;
+                mostra();
+                adattatore.notifyDataSetChanged();
+            }
+
+            @Override public void scurisciSfondo() {
+                scurisci = !scurisci;
+                preferenze().edit().putBoolean("scurisci", scurisci).apply();
+                ombra.setVisibility(scurisci ? View.VISIBLE : View.GONE);
+            }
+
+            @Override public Integer coloreDelloSfondo() {
+                try {
+                    android.app.WallpaperColors c = android.app.WallpaperManager.getInstance(MainActivity.this)
+                            .getWallpaperColors(android.app.WallpaperManager.FLAG_SYSTEM);
+                    if (c != null) return c.getPrimaryColor().toArgb();
+                } catch (RuntimeException e) {
+                    // qualche telefono non lo permette
+                }
+                dillo("Il telefono non dice il colore dello sfondo");
+                return null;
+            }
+
+            @Override public void sfondo() {
+                chiudiPannello();
+                sceltaSfondo();
+            }
+
+            @Override public void vetro() {
+                chiudiPannello();
+                regolaVetro();
+            }
+        }));
+        p.mostra(radice);
+    }
+
+    /** L'app usata per le anteprime: il calendario o l'orologio, se ci sono. */
+    private Voce prova() {
+        for (Voce v : voci) {
+            String p = v.dove.getPackageName();
+            if (p.contains("weather") || p.contains("calendar") || p.contains("clock")) return v;
+        }
+        return voci.isEmpty() ? null : voci.get(0);
+    }
+
+    private void sceltaSfondo() {
+        pannello().titolo("Sfondo")
                 .riga("Scegli la foto dello sfondo (per la sfocatura)", null, this::scegliFoto)
                 .riga("Usa lo sfondo del telefono", null, () -> {
                     // e' la copia dentro l'app, non la foto originale
@@ -1429,6 +1515,20 @@ public class MainActivity extends Activity {
                 })
                 .nota("Il vetro sfocato funziona con una foto scelta qui. La foto resta nel telefono.")
                 .mostra(radice);
+    }
+
+    private android.content.SharedPreferences preferenze() {
+        return getSharedPreferences("home", MODE_PRIVATE);
+    }
+
+    private void leggiAspetto() {
+        android.content.SharedPreferences p = preferenze();
+        // chi aveva «colori originali» nella versione prima resta con le icone chiare
+        int primaModo = p.getInt("tinta", -1) == 0 ? Colore.CHIARE : Colore.COLORATE;
+        colore = new Colore(p.getInt("modo", primaModo), p.getInt("tono", Colore.TONO_DI_PARTENZA),
+                p.getInt("intensita", Colore.INTENSITA_DI_PARTENZA));
+        grandi = p.getBoolean("grandi", false);
+        scurisci = p.getBoolean("scurisci", false);
     }
 
     private void impostazioni() {
@@ -1503,36 +1603,49 @@ public class MainActivity extends Activity {
         p.corpo.addView(c, l);
     }
 
-    /** Ruota dei colori con anteprima: il colore si applica con «Applica». */
-    private void scegliColore() {
-        final int[] tinta = {colore.tinta == 0 ? Colore.DI_PARTENZA : colore.tinta};
-        LinearLayout corpo = colonna();
-        corpo.setPadding(dp(16), dp(8), dp(16), 0);
-
-        ImageView anteprima = new ImageView(this);
-        Voce prova = voci.isEmpty() ? null : voci.get(0);
-        Runnable mostra = () -> {
-            if (prova != null) anteprima.setImageBitmap(Disegno.icona(prova.pulita, Colore.da(tinta[0]), latoIcona(), trasparenza));
-        };
-        mostra.run();
-        corpo.addView(anteprima, new LinearLayout.LayoutParams(-1, latoIcona()));
-        corpo.addView(new Ruota(this, c -> {
-            tinta[0] = c;
-            mostra.run();
-        }));
-        Pannello p = pannello().titolo("Colore delle icone");
-        p.corpo.addView(corpo);
-        p.riga("Colori originali delle app", null, () -> usa(0));
-        p.pulsante("Applica", () -> usa(tinta[0]));
-        p.mostra(radice);
+    /** Il nuovo aspetto si vede subito; mentre il dito scorre sulle barre si ridipinge al piu' ogni 60 ms. */
+    private void usa(Colore nuovo) {
+        colore = nuovo;
+        preferenze().edit().putInt("modo", nuovo.modo).putInt("tono", nuovo.tono).putInt("intensita", nuovo.intensita).apply();
+        if (daRidipingere) return;
+        daRidipingere = true;
+        davanti.postDelayed(() -> {
+            daRidipingere = false;
+            for (Voce v : voci) v.icona = null;
+            ridipingi(radice);
+            adattatore.notifyDataSetChanged();
+        }, 60);
     }
 
-    private void usa(int tinta) {
-        colore = Colore.da(tinta);
-        getSharedPreferences("home", MODE_PRIVATE).edit().putInt("tinta", tinta).apply();
-        for (Voce v : voci) v.icona = null;
-        mostra();
-        adattatore.notifyDataSetChanged();
+    /** Cambia le figure dove sono, senza ricostruire la home. */
+    private void ridipingi(View v) {
+        if (v instanceof AppWidgetHostView) {
+            tingi(v);
+            return;
+        }
+        if (v instanceof ImageView && v.getTag() instanceof Voce) ((ImageView) v).setImageBitmap(icona((Voce) v.getTag()));
+        else if (v instanceof ImageView && v.getTag() instanceof Casa.Cosa)
+            ((ImageView) v).setImageBitmap(iconaCartella((Casa.Cosa) v.getTag()));
+        if (v instanceof ViewGroup)
+            for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) ridipingi(((ViewGroup) v).getChildAt(i));
+    }
+
+    /** Con le icone colorate anche i widget prendono il colore, come su iPhone. */
+    private void tingi(View vista) {
+        if (modo() != Colore.COLORATE) {
+            vista.setLayerType(View.LAYER_TYPE_NONE, null);
+            return;
+        }
+        int t = colore.tinta();
+        float r = ((t >> 16) & 255) / 255f, g = ((t >> 8) & 255) / 255f, b = (t & 255) / 255f;
+        android.graphics.ColorMatrix m = new android.graphics.ColorMatrix(new float[]{
+                .2126f * r, .7152f * r, .0722f * r, 0, 0,
+                .2126f * g, .7152f * g, .0722f * g, 0, 0,
+                .2126f * b, .7152f * b, .0722f * b, 0, 0,
+                0, 0, 0, 1, 0});
+        Paint p = new Paint();
+        p.setColorFilter(new android.graphics.ColorMatrixColorFilter(m));
+        vista.setLayerType(View.LAYER_TYPE_HARDWARE, p);
     }
 
     private String versione() {

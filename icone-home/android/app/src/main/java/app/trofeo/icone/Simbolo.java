@@ -9,14 +9,18 @@ import android.graphics.drawable.Drawable;
 
 /** I disegni dei pulsanti della modifica (fatti a mano, su una griglia di 24). */
 final class Simbolo extends Drawable {
-    static final int WIDGET = 0, PENNELLO = 1, TRASPARENZA = 2, IMPOSTAZIONI = 3, CASA = 4, TOGLI = 5, CARTELLA = 6, CHIUDI = 7;
+    static final int WIDGET = 0, PENNELLO = 1, TRASPARENZA = 2, IMPOSTAZIONI = 3, CASA = 4, TOGLI = 5, CARTELLA = 6, CHIUDI = 7, SOLE = 8, CONTAGOCCE = 9;
 
     private final int quale;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     Simbolo(int quale) {
+        this(quale, 0xFFFFFFFF);
+    }
+
+    Simbolo(int quale, int colore) {
         this.quale = quale;
-        p.setColor(0xFFFFFFFF);
+        p.setColor(colore);
         p.setStrokeWidth(2);
         p.setStrokeCap(Paint.Cap.ROUND);
         p.setStrokeJoin(Paint.Join.ROUND);
@@ -70,6 +74,22 @@ final class Simbolo extends Drawable {
                 break;
             case CARTELLA:
                 for (int i = 0; i < 4; i++) tela.drawRoundRect(4 + i % 2 * 9, 4 + i / 2 * 9, 11 + i % 2 * 9, 11 + i / 2 * 9, 2, 2, p);
+                break;
+            case SOLE:
+                tela.drawCircle(12, 12, 4.5f, p);
+                for (int i = 0; i < 8; i++) {
+                    float c = (float) Math.cos(Math.PI / 4 * i), s = (float) Math.sin(Math.PI / 4 * i);
+                    tela.drawLine(12 + 7.5f * c, 12 + 7.5f * s, 12 + 10 * c, 12 + 10 * s, p);
+                }
+                break;
+            case CONTAGOCCE:
+                tela.save();
+                tela.rotate(45, 12, 12);
+                tela.drawRoundRect(9, 1, 15, 8, 3, 3, p);
+                tela.drawRoundRect(7, 7.5f, 17, 10, 1, 1, p);
+                p.setStyle(Paint.Style.STROKE);
+                tela.drawRoundRect(10, 10, 14, 21, 2, 2, p);
+                tela.restore();
                 break;
             default:   // TOGLI e CHIUDI: una croce
                 p.setStyle(Paint.Style.STROKE);

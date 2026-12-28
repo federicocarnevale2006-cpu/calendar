@@ -1,23 +1,33 @@
 package app.trofeo.icone;
 
-/** Calcoli sui colori delle icone, senza Android: cosi' si provano in automatico. Pixel in formato ARGB. */
+import java.util.Arrays;
+
+/**
+ * Il modo di ridisegnare le icone come fa iPhone, senza Android: cosi' si prova in automatico.
+ * Si separa il disegno dal fondo; il disegno tiene forma e sfumature; sotto va un riquadro scuro. «Scure» tiene i
+ * colori dell'app, «Colorate» passa tutto in grigio e moltiplica per il colore scelto. Pixel in formato ARGB.
+ */
 final class Tinta {
     private Tinta() {}
+
+    /** Il disegno staccato dal fondo: quanto copre ogni punto, il suo colore vero e il suo tono di grigio. */
+    static final class Strati {
+        final int lato;
+        final float[] copre, tono;
+        final int[] rgb, scuro;   // colore originale, e colore per le icone «scure»
+
+        Strati(int lato) {
+            this.lato = lato;
+            copre = new float[lato * lato];
+            tono = new float[lato * lato];
+            rgb = new int[lato * lato];
+            scuro = new int[lato * lato];
+        }
+    }
 
     /** Luminosita' percepita, da 0 (nero) a 1 (bianco). */
     static float luce(int c) {
         return (0.2126f * ((c >> 16) & 255) + 0.7152f * ((c >> 8) & 255) + 0.0722f * (c & 255)) / 255f;
-    }
-
-    /** Luminosita' media dei pixel visibili. */
-    static float media(int[] px) {
-        float somma = 0, peso = 0;
-        for (int c : px) {
-            float a = (c >>> 24) / 255f;
-            somma += luce(c) * a;
-            peso += a;
-        }
-        return peso == 0 ? 0 : somma / peso;
     }
 
     /** Quanta parte del riquadro e' coperta dal disegno, da 0 a 1. */
@@ -36,45 +46,109 @@ final class Tinta {
         return 0xFF000000 | (r << 16) | (g << 8) | b;
     }
 
-    /**
-     * Prepara il simbolo come fa Apple con le icone colorate: bianco, e la forza di ogni punto (trasparenza) dice
-     * quanto si accendera' col colore scelto. Un disegno a tinta unita diventa pieno; uno con ombre le tiene; uno
-     * scuro (nato su fondo chiaro) si inverte, per vederlo sul riquadro scuro.
-     */
-    static void maschera(int[] px, boolean invertibile) {
-        float min = 1, max = 0, somma = 0, peso = 0;
-        for (int c : px) {
-            int a = c >>> 24;
-            if (a < 128) continue;
-            float l = luce(c);
-            min = Math.min(min, l);
-            max = Math.max(max, l);
-            somma += l;
-            peso++;
-        }
-        boolean unita = max - min < 0.2f;
-        boolean scuro = invertibile && peso > 0 && somma / peso < 0.45f;
-        for (int i = 0; i < px.length; i++) {
-            int a = px[i] >>> 24;
-            if (a == 0) continue;
-            float t = 1;
-            if (!unita) {
-                t = Math.max(0, Math.min(1, (luce(px[i]) - min) / (max - min)));
-                if (scuro) t = 1 - t;
-                t = 0.38f + 0.62f * t;
-            }
-            px[i] = (Math.round(a * t) << 24) | 0x00FFFFFF;
-        }
+    /** Quanto due colori sono diversi, da 0 a 1. */
+    static float distanza(int a, int b) {
+        int r = ((a >> 16) & 255) - ((b >> 16) & 255);
+        int g = ((a >> 8) & 255) - ((b >> 8) & 255);
+        int bl = (a & 255) - (b & 255);
+        return (float) Math.sqrt((r * r + g * g + bl * bl) / (3f * 255 * 255));
+    }
+
+    private static float pieno(int c) {
+        int r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+        return (Math.max(r, Math.max(g, b)) - Math.min(r, Math.min(g, b))) / 255f;
     }
 
     /**
-     * Separa il simbolo dal fondo in un'icona tutta d'un pezzo (quadrata, lato x lato). Il fondo si stima dal
-     * bordo, anche sfumato dall'alto in basso; cio' che gli somiglia diventa trasparente, e il margine si butta.
-     * Falso se il bordo non e' uniforme (un disegno o una foto): allora non si tocca niente.
+     * «intera» e' l'icona completa, quadrata e senza maschera; «disegno» e' il suo strato in primo piano, se l'app
+     * lo tiene separato dal fondo (icone moderne), altrimenti null.
      */
-    static boolean scontorna(int[] px, int lato) {
+    static Strati separa(int[] intera, int[] disegno, int lato) {
+        Strati s = new Strati(lato);
+        int n = lato * lato;
+        int[] fondo = null;            // il colore di fondo sotto ogni punto, se c'e' un fondo
+        float quanto = disegno == null ? 0 : copertura(disegno);
+        if (quanto > 0.03f && quanto < 0.72f) {
+            fondo = new int[n];
+            long r = 0, g = 0, b = 0, q = 0;
+            for (int i = 0; i < n; i++)
+                if ((disegno[i] >>> 24) < 20) {
+                    r += (intera[i] >> 16) & 255;
+                    g += (intera[i] >> 8) & 255;
+                    b += intera[i] & 255;
+                    q++;
+                }
+            int medio = q == 0 ? 0xFF000000 : (int) (0xFF000000L | (r / q) << 16 | (g / q) << 8 | b / q);
+            Arrays.fill(fondo, medio);
+            for (int i = 0; i < n; i++) {
+                s.copre[i] = (disegno[i] >>> 24) / 255f;
+                s.rgb[i] = disegno[i] | 0xFF000000;
+            }
+        } else if (copertura(intera) < 0.72f) {   // gia' una sagoma su trasparente
+            for (int i = 0; i < n; i++) {
+                s.copre[i] = (intera[i] >>> 24) / 255f;
+                s.rgb[i] = intera[i] | 0xFF000000;
+            }
+        } else if ((fondo = fondo(intera, lato)) != null) {
+            int margine = Math.max(1, lato * 4 / 100);
+            for (int y = margine; y < lato - margine; y++)
+                for (int x = margine; x < lato - margine; x++) {
+                    int i = y * lato + x;
+                    float a = Math.max(0, Math.min(1, (distanza(intera[i], fondo[i]) - 0.055f) / 0.17f));
+                    s.copre[i] = a * ((intera[i] >>> 24) / 255f);
+                    // il colore vero anche sui bordi sfumati: si toglie la parte di fondo mescolata
+                    s.rgb[i] = smescola(intera[i], fondo[i], Math.max(0.35f, a));
+                }
+            bordi(s);
+        } else {                       // foto o illustrazione piena: resta intera
+            for (int i = 0; i < n; i++) {
+                s.copre[i] = (intera[i] >>> 24) / 255f;
+                s.rgb[i] = intera[i] | 0xFF000000;
+            }
+        }
+        toni(s, fondo);
+        return s;
+    }
+
+    private static int smescola(int c, int fondo, float a) {
+        int esito = 0xFF000000;
+        for (int sposta = 0; sposta <= 16; sposta += 8) {
+            float v = ((fondo >> sposta) & 255) + (((c >> sposta) & 255) - ((fondo >> sposta) & 255)) / a;
+            esito |= Math.max(0, Math.min(255, Math.round(v))) << sposta;
+        }
+        return esito;
+    }
+
+    /** I punti di bordo prendono il colore dell'interno vicino: niente aloni. */
+    private static void bordi(Strati s) {
+        int l = s.lato;
+        int[] prima = s.rgb.clone();
+        for (int y = 0; y < l; y++)
+            for (int x = 0; x < l; x++) {
+                int i = y * l + x;
+                if (s.copre[i] <= 0 || s.copre[i] > 0.9f) continue;
+                int r = 0, g = 0, b = 0, q = 0;
+                for (int dy = -2; dy <= 2; dy++)
+                    for (int dx = -2; dx <= 2; dx++) {
+                        int u = x + dx, v = y + dy;
+                        if (u < 0 || v < 0 || u >= l || v >= l || s.copre[v * l + u] <= 0.9f) continue;
+                        int c = prima[v * l + u];
+                        r += (c >> 16) & 255;
+                        g += (c >> 8) & 255;
+                        b += c & 255;
+                        q++;
+                    }
+                if (q > 0) s.rgb[i] = 0xFF000000 | (r / q) << 16 | (g / q) << 8 | b / q;
+            }
+    }
+
+    /**
+     * Il fondo di un'icona tutta d'un pezzo, stimato dai lati alto e basso (anche sfumato dall'alto in basso).
+     * Null se il bordo non e' uniforme: allora e' un disegno pieno.
+     */
+    private static int[] fondo(int[] px, int lato) {
         int dentro = Math.max(1, lato / 10), da = lato / 4, a = lato - lato / 4;
-        int sopra = mediana(px, da, a, dentro * lato, 1), sotto = mediana(px, da, a, (lato - 1 - dentro) * lato, 1);
+        int sopra = mediana(px, da, a, dentro * lato), sotto = mediana(px, da, a, (lato - 1 - dentro) * lato);
         int vicini = 0, tutti = 0;
         for (int i = da; i < a; i++) {
             int[] punti = {dentro * lato + i, (lato - 1 - dentro) * lato + i, i * lato + dentro, i * lato + lato - 1 - dentro};
@@ -84,44 +158,91 @@ final class Tinta {
                 tutti++;
             }
         }
-        if (tutti == 0 || vicini < tutti * 0.8f) return false;
-        int margine = lato * 8 / 100;
-        for (int y = 0; y < lato; y++) {
-            int fondo = mescola(sopra, sotto, (y - dentro) / (float) Math.max(1, lato - 1 - 2 * dentro));
-            for (int x = 0; x < lato; x++) {
-                int i = y * lato + x;
-                if (x < margine || y < margine || x >= lato - margine || y >= lato - margine) {
-                    px[i] = 0;
-                    continue;
-                }
-                float q = Math.max(0, Math.min(1, (distanza(px[i], fondo) - 0.08f) / 0.14f));
-                px[i] = (Math.round((px[i] >>> 24) * q) << 24) | (px[i] & 0x00FFFFFF);
-            }
-        }
-        return true;
+        if (tutti == 0 || vicini < tutti * 0.75f) return null;
+        int[] f = new int[lato * lato];
+        for (int y = 0; y < lato; y++)
+            Arrays.fill(f, y * lato, (y + 1) * lato,
+                    mescola(sopra, sotto, (y - dentro) / (float) Math.max(1, lato - 1 - 2 * dentro)));
+        return f;
     }
 
-    /** Quanto due colori sono diversi, da 0 a 1. */
-    static float distanza(int a, int b) {
-        int r = ((a >> 16) & 255) - ((b >> 16) & 255);
-        int g = ((a >> 8) & 255) - ((b >> 8) & 255);
-        int bl = (a & 255) - (b & 255);
-        return (float) Math.sqrt((r * r + g * g + bl * bl) / (3f * 255 * 255));
-    }
-
-    /** Il colore di mezzo di una fila di pixel, canale per canale. */
-    private static int mediana(int[] px, int da, int a, int inizio, int passo) {
+    private static int mediana(int[] px, int da, int a, int inizio) {
         int n = Math.max(1, a - da);
         int[] r = new int[n], g = new int[n], b = new int[n];
         for (int i = 0; i < n; i++) {
-            int c = px[inizio + (da + i) * passo];
+            int c = px[inizio + da + i];
             r[i] = (c >> 16) & 255;
             g[i] = (c >> 8) & 255;
             b[i] = c & 255;
         }
-        java.util.Arrays.sort(r);
-        java.util.Arrays.sort(g);
-        java.util.Arrays.sort(b);
+        Arrays.sort(r);
+        Arrays.sort(g);
+        Arrays.sort(b);
         return 0xFF000000 | (r[n / 2] << 16) | (g[n / 2] << 8) | b[n / 2];
+    }
+
+    /** Sceglie i grigi per «colorate» e i colori per «scure». */
+    private static void toni(Strati s, int[] fondo) {
+        int n = s.copre.length, q = 0;
+        float[] luci = new float[n], pieni = new float[n], stacco = new float[n];
+        for (int i = 0; i < n; i++) {
+            if (s.copre[i] <= 0.6f) continue;
+            luci[q] = luce(s.rgb[i]);
+            pieni[q] = pieno(s.rgb[i]);
+            stacco[q] = fondo == null ? 0 : distanza(s.rgb[i], fondo[i]);
+            q++;
+        }
+        Arrays.sort(luci, 0, q);
+        Arrays.sort(pieni, 0, q);
+        Arrays.sort(stacco, 0, q);
+        float basso = q == 0 ? 0 : luci[q / 50], alto = q == 0 ? 1 : luci[q - 1 - q / 50];
+        boolean grigio = q > 0 && pieni[q / 2] < 0.24f;
+        boolean fondoChiaro = fondo != null && luce(fondo[n / 2]) > 0.55f;
+        boolean fondoColorato = fondo != null && pieno(fondo[n / 2]) > 0.25f;
+        boolean inverti = grigio && fondoChiaro;                       // disegno scuro nato su bianco
+        boolean prendeFondo = grigio && fondoColorato && alto > 0.75f; // disegno bianco su fondo colorato
+        float forte = q == 0 ? 1 : Math.max(0.05f, stacco[q * 9 / 10]);
+        for (int i = 0; i < n; i++) {
+            float l = luce(s.rgb[i]), t;
+            if (fondo == null && q > n / 2) {                          // immagine piena: tutti i suoi toni
+                t = Math.max(0, Math.min(1, (l - basso) / Math.max(0.2f, alto - basso)));
+            } else if (inverti) {
+                t = Math.max(0, Math.min(1, distanza(s.rgb[i], fondo[i]) / forte));
+            } else {
+                float ampio = alto - basso;
+                t = ampio <= 0.02f ? 0.94f
+                        : Math.max(0, Math.min(1, 0.52f + 0.48f * (l - basso) / Math.max(ampio, 0.35f)
+                        + Math.max(0, 0.35f - ampio)));
+            }
+            s.tono[i] = t;
+            if (inverti) {
+                int v = Math.round(60 + 185 * t);
+                s.scuro[i] = 0xFF000000 | v << 16 | v << 8 | v;
+            } else if (prendeFondo) {
+                // come iPhone: il simbolo bianco diventa del colore del suo fondo
+                s.scuro[i] = mescola(0xFF000000, mescola(fondo[i], 0xFFFFFFFF, 0.2f), 0.45f + 0.55f * t);
+            } else {
+                s.scuro[i] = s.rgb[i];
+            }
+        }
+    }
+
+    /** Il disegno per le icone «scure»: i colori dell'app, da posare sul riquadro scuro. */
+    static int[] scura(Strati s) {
+        int[] px = new int[s.copre.length];
+        for (int i = 0; i < px.length; i++) px[i] = Math.round(255 * s.copre[i]) << 24 | (s.scuro[i] & 0xFFFFFF);
+        return px;
+    }
+
+    /** Il disegno per le icone «colorate»: grigio moltiplicato per il colore, un po' piu' acceso in alto. */
+    static int[] colorata(Strati s, int tinta) {
+        int[] px = new int[s.copre.length];
+        for (int i = 0; i < px.length; i++) {
+            float t = s.tono[i] * (1 - 0.16f * (i / s.lato) / s.lato);
+            int c = mescola(0xFF000000, tinta, t / 0.84f);
+            if (t > 0.84f) c = mescola(c, 0xFFFFFFFF, (t - 0.84f) / 0.16f * 0.4f);
+            px[i] = Math.round(255 * s.copre[i]) << 24 | (c & 0xFFFFFF);
+        }
+        return px;
     }
 }

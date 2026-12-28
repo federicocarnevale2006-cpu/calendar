@@ -31,21 +31,6 @@ PY
 }
 vedo() { leggi; grep -qF "$1" /tmp/u.xml || { echo "::error::non vedo «$1»"; foto errore; adb logcat -d -s IconeHome:I AndroidRuntime:E ActivityManager:W | tail -40; exit 1; }; }
 sleep 20   # al primo avvio il telefono finto e' ancora occupato
-# tocca un punto della ruota: $1 e $2 = spostamento dal centro, in centesimi del raggio
-ruota() {
-  leggi
-  xy=$(python3 - "$1" "$2" <<'PY'
-import re, sys, xml.etree.ElementTree as E
-for n in E.parse('/tmp/u.xml').iter('node'):
-    if n.get('content-desc') == 'Ruota dei colori':
-        x1, y1, x2, y2 = map(int, re.findall(r'\d+', n.get('bounds')))
-        r = min(x2 - x1, y2 - y1) / 2 * 0.7
-        print(int((x1 + x2) / 2 + r * int(sys.argv[1]) / 100), int((y1 + y2) / 2 + r * int(sys.argv[2]) / 100)); break
-else: sys.exit('non trovo la ruota')
-PY
-)
-  adb shell input tap $xy
-}
 # il permesso per i widget lo da' l'utente con una finestra; nel telefono finto si da' da qui
 adb shell appwidget grantbind --package $P --user 0 || true
 # centro di cio' che ha quella scritta o descrizione
@@ -117,10 +102,22 @@ adb push /tmp/sfondo.png /data/local/tmp/s.png >/dev/null
 adb shell "cat /data/local/tmp/s.png | run-as $P sh -c 'mkdir -p files && cat > files/sfondo.jpg'"
 adb shell am force-stop $P; adb shell input keyevent HOME; sleep 6; vedo "Cartella"; foto 10-vetro
 premi "⌕  Cerca"; tocca_d "Trasparenza"; vedo "Sfocatura"; foto 11-regolazioni; tocca "Fatto"; sleep 1
-# colore
-tocca_d "Sfondo e stile"; tocca "Colore delle icone"; sleep 1; ruota -50 80; foto 12-ruota; tocca "Applica"; sleep 2
-adb shell input keyevent BACK; sleep 2; foto 13-verde
-cmp -s "$OUT/10-vetro.png" "$OUT/13-verde.png" && { echo "::error::il colore non cambia"; exit 1; }
+# il foglio «Personalizza»: i quattro aspetti e le barre del colore
+entra_stile() { adb shell input swipe 540 1500 540 1500 900; sleep 3; tocca_d "Sfondo e stile"; sleep 2; vedo "Colorate"; }
+entra_stile; foto 12-colorate
+barra() { leggi; xy=$(python3 -c "
+import re,sys,xml.etree.ElementTree as E
+for n in E.parse('/tmp/u.xml').iter('node'):
+    if n.get('content-desc')==sys.argv[1]:
+        a=list(map(int,re.findall(r'\d+',n.get('bounds')))); print(int(a[0]+(a[2]-a[0])*float(sys.argv[2])),(a[1]+a[3])//2); break" "$1" "$2"); adb shell input tap $xy; sleep 3; }
+barra "Colore" 0.04; foto 13-rosso
+cmp -s "$OUT/12-colorate.png" "$OUT/13-rosso.png" && { echo "::error::il colore non cambia"; exit 1; }
+barra "Colore" 0.36; foto 13b-verde
+tocca_d "Scure"; sleep 3; foto 13c-scure; non_vedo "Colore"
+tocca_d "Chiare"; sleep 3; foto 13d-chiare
+tocca_d "Colorate"; sleep 2; tocca "Grandi"; sleep 3; foto 13e-grandi; tocca "Piccole"; sleep 2
+disposizione; adb shell run-as $P cat shared_prefs/home.xml | grep -q 'name="modo" value="3"' || { echo "::error::l'aspetto non si salva"; exit 1; }
+adb shell input keyevent BACK; sleep 2; vedo "Cartella"
 # il fumetto di un'app
 premi "Contacts"; vedo "Informazioni app"; foto 14-fumetto; adb shell input keyevent BACK; sleep 1
 adb shell input keyevent BACK; sleep 1; vedo "Cartella"

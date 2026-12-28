@@ -50,6 +50,16 @@ final class Pannello extends FrameLayout {
         scheda.addView(scorri);
     }
 
+    /** Il foglio chiaro di iPhone, per «Personalizza». */
+    Pannello chiaro() {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(0xEBF2F2F6);
+        g.setCornerRadius(dp(36));
+        scheda.setBackground(g);
+        scheda.setPadding(dp(10), dp(16), dp(10), dp(16));
+        return this;
+    }
+
     Pannello titolo(String scritta) {
         TextView t = testo(scritta, 18);
         t.setPadding(dp(14), dp(4), dp(14), dp(10));
