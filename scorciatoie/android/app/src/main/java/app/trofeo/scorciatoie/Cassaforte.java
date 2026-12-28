@@ -15,7 +15,7 @@ import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
-/** La chiave dell'AI: cifrata con una chiave del telefono che non esce mai. Non finisce nei file esportati. */
+/** Chiavi e password (AI, posta): cifrate con una chiave del telefono che non esce mai. Non finisce nei file esportati. */
 final class Cassaforte {
     private Cassaforte() { }
     private static final String NOME = "scorciatoie-ai";
@@ -48,7 +48,7 @@ final class Cassaforte {
 
     static String leggi(Context c, String servizio) throws Exception {
         String s = p(c).getString("k_" + servizio, null);
-        if (s == null) throw new Exception("manca la chiave AI: Impostazioni → Intelligenza artificiale");
+        if (s == null) throw new Exception("manca la chiave: controlla le Impostazioni");
         byte[] t = Base64.decode(s, Base64.NO_WRAP);
         Cipher x = Cipher.getInstance("AES/GCM/NoPadding");
         x.init(Cipher.DECRYPT_MODE, chiave(), new GCMParameterSpec(128, t, 0, 12));

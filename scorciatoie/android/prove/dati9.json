@@ -1,0 +1,223 @@
+{
+ "automazioni": [
+  {
+   "id": "v1",
+   "nome": "V1",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "WIFIRADIO_OFF",
+     "p": {}
+    }
+   ],
+   "se": [],
+   "fai": [
+    {
+     "tipo": "JAVA",
+     "p": {
+      "codice": "int x = 6; s.scrivi(\"j\", x * 7); return \"ok\";",
+      "nome": "esito"
+     }
+    },
+    {
+     "tipo": "REGISTRO",
+     "p": {
+      "testo": "g-java-{v:j}-{v:esito}"
+     }
+    },
+    {
+     "tipo": "RISPOSTA_WEB",
+     "p": {
+      "quale": "v9",
+      "quale_nome": "V9",
+      "testo": "{\"risposta\":\"g-web\"}"
+     }
+    },
+    {
+     "tipo": "EMAIL_INVIA",
+     "p": {
+      "a": "prova@esempio.it",
+      "oggetto": "x",
+      "testo": "y"
+     }
+    }
+   ]
+  },
+  {
+   "id": "v2",
+   "nome": "V2",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "WIFIRADIO_OFF",
+     "p": {}
+    }
+   ],
+   "se": [],
+   "fai": [
+    {
+     "tipo": "ATTENDI",
+     "p": {
+      "secondi": "2"
+     }
+    },
+    {
+     "tipo": "APPUNTI",
+     "p": {
+      "testo": "parola-copiata"
+     }
+    },
+    {
+     "tipo": "ATTENDI",
+     "p": {
+      "secondi": "1"
+     }
+    },
+    {
+     "tipo": "APPUNTI_LEGGI",
+     "p": {
+      "nome": "app"
+     }
+    },
+    {
+     "tipo": "REGISTRO",
+     "p": {
+      "testo": "g-appunti-{v:app}"
+     }
+    }
+   ]
+  },
+  {
+   "id": "v3",
+   "nome": "V3",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "WIFIRADIO_OFF",
+     "p": {}
+    }
+   ],
+   "se": [],
+   "fai": [
+    {
+     "tipo": "ATTENDI",
+     "p": {
+      "secondi": "5"
+     }
+    },
+    {
+     "tipo": "BOLLA",
+     "p": {
+      "testo": "B",
+      "nome": "prova"
+     }
+    },
+    {
+     "tipo": "ATTENDI",
+     "p": {
+      "secondi": "12"
+     }
+    },
+    {
+     "tipo": "SCENA_MOSTRA",
+     "p": {
+      "scena": "sc1",
+      "scena_nome": "Prova"
+     }
+    }
+   ]
+  },
+  {
+   "id": "v4",
+   "nome": "V4",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "BOLLA_TOCCATA",
+     "p": {
+      "nome": "prova"
+     }
+    }
+   ],
+   "se": [],
+   "fai": [
+    {
+     "tipo": "REGISTRO",
+     "p": {
+      "testo": "g-bolla"
+     }
+    },
+    {
+     "tipo": "BOLLA_TOGLI",
+     "p": {
+      "nome": "prova"
+     }
+    }
+   ]
+  },
+  {
+   "id": "v6",
+   "nome": "V6",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "WIDGET",
+     "p": {}
+    }
+   ],
+   "se": [],
+   "fai": [
+    {
+     "tipo": "REGISTRO",
+     "p": {
+      "testo": "g-pulsante"
+     }
+    }
+   ]
+  },
+  {
+   "id": "v7",
+   "nome": "V7",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "COMANDO_INTERNET",
+     "p": {
+      "codice": "@SEGRETO@"
+     }
+    }
+   ],
+   "se": [],
+   "fai": [
+    {
+     "tipo": "REGISTRO",
+     "p": {
+      "testo": "g-internet-{testo}"
+     }
+    }
+   ]
+  },
+  {
+   "id": "v9",
+   "nome": "V9",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "WEBHOOK",
+     "p": {
+      "codice": "0123456789abcdef01234567"
+     }
+    }
+   ],
+   "se": [],
+   "fai": [
+    {
+     "tipo": "REGISTRO",
+     "p": {
+      "testo": "g-rete"
+     }
+    }
+   ]
+  }
+ ]
+}

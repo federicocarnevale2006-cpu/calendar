@@ -22,6 +22,47 @@ final class Strumenti {
     private Strumenti() { }
     private static final Handler filo = new Handler(Looper.getMainLooper());
 
+    private static final java.util.Map<String, View> bolle = new java.util.HashMap<>();    // solo sul filo principale
+
+    static void bolla(Context c, String nome, String testo) {
+        filo.post(() -> {
+            togli(c, nome);
+            if (bolle.size() >= 5) { App.nota("Troppe bolle: togline una"); return; }
+            Stile s = new Stile(c);
+            WindowManager w = c.getSystemService(WindowManager.class);
+            TextView t = s.scritta(testo.length() > 6 ? testo.substring(0, 6) : testo, 20, Stile.TESTO, true);
+            t.setGravity(Gravity.CENTER);
+            t.setBackground(s.forma(0xF07B5CE0, 32));
+            WindowManager.LayoutParams p = new WindowManager.LayoutParams(s.dp(64), s.dp(64), WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
+            p.gravity = Gravity.TOP | Gravity.START;
+            p.x = s.dp(16);
+            p.y = s.dp(160) + bolle.size() * s.dp(76);
+            float[] da = new float[4];
+            boolean[] mosso = new boolean[1];
+            t.setOnTouchListener((v, e) -> {
+                switch (e.getAction()) {
+                    case MotionEvent.ACTION_DOWN: da[0] = e.getRawX(); da[1] = e.getRawY(); da[2] = p.x; da[3] = p.y; mosso[0] = false; break;
+                    case MotionEvent.ACTION_MOVE:
+                        if (Math.abs(e.getRawX() - da[0]) + Math.abs(e.getRawY() - da[1]) > s.dp(12)) mosso[0] = true;
+                        if (mosso[0]) { p.x = (int) (da[2] + e.getRawX() - da[0]); p.y = (int) (da[3] + e.getRawY() - da[1]); w.updateViewLayout(t, p); }
+                        break;
+                    case MotionEvent.ACTION_UP: if (!mosso[0]) Motore.manda(c, new Regole.Evento("BOLLA_TOCCATA", "nome", nome)); break;
+                    default: break;
+                }
+                return true;
+            });
+            try { w.addView(t, p); bolle.put(nome, t); } catch (RuntimeException x) { App.nota("Non riesco a mostrare la bolla"); }
+        });
+    }
+
+    private static void togli(Context c, String nome) {
+        View v = bolle.remove(nome);
+        if (v != null && v.isAttachedToWindow()) c.getSystemService(WindowManager.class).removeView(v);
+    }
+
+    static void togliBolla(Context c, String nome) { filo.post(() -> togli(c, nome)); }
+
     static void grafico(Context c, String titolo, double[] v) {
         filo.post(() -> {
             Stile s = new Stile(c);

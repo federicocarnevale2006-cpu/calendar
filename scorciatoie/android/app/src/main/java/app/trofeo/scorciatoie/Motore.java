@@ -413,6 +413,7 @@ public final class Motore extends Service implements Regole.Stato {
             return p.length < 3 ? "" : Extra.impostazione(this, p[1], p[2]);
         }
         switch (cosa) {
+            case "attivita": return Sentinelle.attivitaOra;
             case "cella": return Sentinelle.cella(this);
             case "reteMobile": return Sentinelle.reteMobile(this);
             case "segnale": { int t = Sentinelle.segnale(this); return t < 0 ? "" : String.valueOf(t); }
@@ -614,6 +615,12 @@ public final class Motore extends Service implements Regole.Stato {
             if (i.hasExtra("notifica")) getSystemService(NotificationManager.class).cancel(i.getIntExtra("notifica", 0));   // toccato un pulsante: via
             arriva(e);
             if ("ORA".equals(e.tipo) || "OGNI".equals(e.tipo) || e.tipo.startsWith("CAL_") || "ALBA".equals(e.tipo) || "TRAMONTO".equals(e.tipo)) programma(this);
+        } else if (i != null && Sentinelle.SONNO.equals(i.getAction())) {
+            aggiornaSensori();
+            if (extra != null) extra.controllaSonno();
+        } else if (i != null && Sentinelle.INTERNET.equals(i.getAction())) {
+            aggiornaSensori();
+            if (extra != null) extra.giroInternet();
         } else if (i != null && ESEGUI.equals(i.getAction())) {
             Automazione a = App.trova(this, i.getStringExtra("id"), i.getStringExtra("nome"));
             if (a == null) App.nota("Automazione da eseguire non trovata");

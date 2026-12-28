@@ -45,8 +45,12 @@ final class Sentinelle {
 
     void aggiorna() {
         sensori();
-        movimento(!quando("MOVIMENTO").isEmpty());
+        boolean sonno = !quando("ADDORMENTATO").isEmpty() || !quando("SVEGLIATO").isEmpty();
+        attivita(serveAttivita());
+        dormi(sonno);
+        movimento(sonno || attivita != null || !quando("MOVIMENTO").isEmpty());
         smsDati();
+        internet(!quando("COMANDO_INTERNET").isEmpty());
         giro(!quando("CELLA_ENTRA").isEmpty() || !quando("RETE_MOBILE").isEmpty() || !quando("SEGNALE").isEmpty());
         meteo(!quando("METEO_CAMBIA").isEmpty());
         registro(!quando("REGISTRO_SISTEMA").isEmpty());
@@ -56,6 +60,7 @@ final class Sentinelle {
         c.getSystemService(SensorManager.class).unregisterListener(sensore);
         accesi = "";
         movimento(false);
+        attivita(false); dormi(false); internet(false);
         giro(false); meteo(false); registro(false);
         if (sms != null) { c.unregisterReceiver(sms); sms = null; porte = ""; }
     }
@@ -104,6 +109,8 @@ final class Sentinelle {
             io.post(() -> {
                 if (!cercaMovimento) return;
                 arriva.accept(new Regole.Evento("MOVIMENTO"));
+                fermoDa = android.os.SystemClock.elapsedRealtime();
+                if (attivita != null) { guardaFino = fermoDa + 600_000; io.removeCallbacks(giroAttivita); io.post(giroAttivita); }
                 chiediMovimento();          // il sensore avvisa una volta sola: si richiede
             });
         }
@@ -123,6 +130,157 @@ final class Sentinelle {
             SensorManager m = c.getSystemService(SensorManager.class);
             Sensor s = m.getDefaultSensor(Sensor.TYPE_SIGNIFICANT_MOTION);
             if (s != null) m.cancelTriggerSensor(mosso, s);
+        }
+    }
+
+    // ---- sonno (stima): schermo spento e niente movimento nelle ore scelte ----
+
+    private BroadcastReceiver notte;
+    private long fermoDa;
+    static final String SONNO = "app.trofeo.scorciatoie.SONNO";
+
+    private void dormi(boolean serve) {
+        if (serve == (notte != null)) return;
+        if (!serve) { c.unregisterReceiver(notte); notte = null; sveglia(-1); return; }
+        notte = new BroadcastReceiver() {
+            @Override public void onReceive(Context x, Intent i) {
+                if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) { fermoDa = android.os.SystemClock.elapsedRealtime(); controllaSonno(); }
+                else if (Intent.ACTION_USER_PRESENT.equals(i.getAction())) {
+                    sveglia(-1);
+                    if (c.getSharedPreferences("sonno", Context.MODE_PRIVATE).getBoolean("dorme", false)) {
+                        c.getSharedPreferences("sonno", Context.MODE_PRIVATE).edit().putBoolean("dorme", false).apply();
+                        arriva.accept(new Regole.Evento("SVEGLIATO"));
+                    }
+                }
+            }
+        };
+        IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        f.addAction(Intent.ACTION_USER_PRESENT);
+        c.registerReceiver(notte, f);
+    }
+
+    private void sveglia(int fraMinuti) {
+        android.app.AlarmManager am = c.getSystemService(android.app.AlarmManager.class);
+        android.app.PendingIntent p = android.app.PendingIntent.getForegroundService(c, 77, new Intent(c, Motore.class).setAction(SONNO),
+                android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+        if (fraMinuti < 0) am.cancel(p);
+        else am.setAndAllowWhileIdle(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                android.os.SystemClock.elapsedRealtime() + fraMinuti * 60_000L, p);
+    }
+
+    /** Chiamata allo spegnimento dello schermo e dalla sveglia. */
+    void controllaSonno() {
+        if (notte == null || c.getSystemService(android.os.PowerManager.class).isInteractive()) return;
+        if (c.getSharedPreferences("sonno", Context.MODE_PRIVATE).getBoolean("dorme", false)) return;
+        java.util.Calendar k = java.util.Calendar.getInstance();
+        int ora = k.get(java.util.Calendar.HOUR_OF_DAY) * 60 + k.get(java.util.Calendar.MINUTE);
+        if (fermoDa == 0) fermoDa = android.os.SystemClock.elapsedRealtime();
+        int fermo = (int) ((android.os.SystemClock.elapsedRealtime() - fermoDa) / 60_000);
+        int prossimo = -1;
+        for (Blocco b : quando("ADDORMENTATO")) {
+            int m = Sonno.mancano(ora, fermo, b.n("minuti", 45), Regole.minutiDi(b.s("dalle")), Regole.minutiDi(b.s("alle")));
+            if (m == 0) {
+                c.getSharedPreferences("sonno", Context.MODE_PRIVATE).edit().putBoolean("dorme", true).apply();
+                arriva.accept(new Regole.Evento("ADDORMENTATO", "minuti", b.s("minuti"), "dalle", b.s("dalle"), "alle", b.s("alle")));
+                return;
+            }
+            if (prossimo < 0 || m < prossimo) prossimo = m;
+        }
+        if (prossimo > 0) sveglia(prossimo);
+    }
+
+    // ---- a piedi / in auto: passi dal sensore, velocità dal GPS solo dopo che ti sei mosso ----
+
+    static volatile String attivitaOra = Attivita.FERMO;
+    private Attivita attivita;
+    private long guardaFino;
+
+    private boolean serveAttivita() {
+        for (Automazione a : App.tutte(c)) if (a.attiva) {
+            for (Blocco b : a.quando) if (b.tipo.equals("ATTIVITA")) return true;
+            for (Blocco b : a.se) if (b.tipo.equals("S_ATTIVITA")) return true;
+            for (Blocco b : a.fai) if (b.s("c_tipo").equals("S_ATTIVITA")) return true;
+        }
+        return false;
+    }
+
+    private void cambia(String nuovo) {
+        if (nuovo == null) return;
+        attivitaOra = nuovo;
+        arriva.accept(new Regole.Evento("ATTIVITA", "che", nuovo));
+    }
+
+    private final SensorEventListener passi = new SensorEventListener() {
+        @Override public void onSensorChanged(SensorEvent e) { if (attivita != null) cambia(attivita.passo(android.os.SystemClock.elapsedRealtime())); }
+        @Override public void onAccuracyChanged(Sensor s, int a) { }
+    };
+
+    private final Runnable giroAttivita = new Runnable() {
+        @Override public void run() {
+            if (attivita == null) return;
+            long t = android.os.SystemClock.elapsedRealtime();
+            cambia(attivita.tic(t));
+            boolean guarda = t < guardaFino || !attivita.stato().equals(Attivita.FERMO);
+            if (!guarda) return;
+            if (c.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == 0) try {
+                c.getSystemService(android.location.LocationManager.class).getCurrentLocation(android.location.LocationManager.GPS_PROVIDER,
+                        null, c.getMainExecutor(), posto -> {
+                            if (attivita != null && posto != null && posto.hasSpeed())
+                                cambia(attivita.velocita(android.os.SystemClock.elapsedRealtime(), posto.getSpeed()));
+                        });
+            } catch (RuntimeException e) { App.nota("Non riesco a leggere la velocità"); }
+            io.removeCallbacks(this);
+            io.postDelayed(this, 60_000);
+        }
+    };
+
+    private void attivita(boolean serve) {
+        if (serve == (attivita != null)) return;
+        SensorManager m = c.getSystemService(SensorManager.class);
+        if (!serve) { attivita = null; m.unregisterListener(passi); io.removeCallbacks(giroAttivita); attivitaOra = Attivita.FERMO; return; }
+        attivita = new Attivita();
+        Sensor s = m.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR);
+        if (s != null) m.registerListener(passi, s, SensorManager.SENSOR_DELAY_NORMAL, io);
+        guardaFino = android.os.SystemClock.elapsedRealtime() + 600_000;
+        io.post(giroAttivita);
+    }
+
+    // ---- comandi da internet: si chiede ogni 45 secondi; a telefono addormentato Android lascia solo ogni ~10 minuti ----
+
+    static final String INTERNET = "app.trofeo.scorciatoie.INTERNET";
+    private ScheduledExecutorService rete;
+
+    private void internet(boolean serve) {
+        if (serve == (rete != null)) return;
+        if (!serve) { rete.shutdownNow(); rete = null; sveglieRete(false); return; }
+        rete = Executors.newSingleThreadScheduledExecutor();
+        rete.scheduleWithFixedDelay(this::ritira, 3, 45, TimeUnit.SECONDS);
+        sveglieRete(true);
+    }
+
+    private void sveglieRete(boolean si) {
+        android.app.AlarmManager am = c.getSystemService(android.app.AlarmManager.class);
+        android.app.PendingIntent p = android.app.PendingIntent.getForegroundService(c, 78, new Intent(c, Motore.class).setAction(INTERNET),
+                android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+        if (!si) am.cancel(p);
+        else am.setAndAllowWhileIdle(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP, android.os.SystemClock.elapsedRealtime() + 600_000, p);
+    }
+
+    /** Dalla sveglia: un giro subito e la prossima sveglia. */
+    void giroInternet() {
+        if (rete == null) return;
+        rete.execute(this::ritira);
+        sveglieRete(true);
+    }
+
+    private synchronized void ritira() {
+        java.util.Set<String> segreti = new java.util.LinkedHashSet<>();
+        for (Blocco b : quando("COMANDO_INTERNET")) if (b.s("codice").length() == 48) segreti.add(b.s("codice"));
+        for (String segreto : segreti) {
+            try {
+                for (String testo : Internet.ritira(segreto))
+                    io.post(() -> arriva.accept(new Regole.Evento("COMANDO_INTERNET", "codice", segreto, "testo", testo)));
+            } catch (Exception e) { /* senza rete si riprova al giro dopo */ }
         }
     }
 

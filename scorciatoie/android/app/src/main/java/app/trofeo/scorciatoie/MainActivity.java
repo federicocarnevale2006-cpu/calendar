@@ -592,6 +592,31 @@ public final class MainActivity extends Activity {
         f.mostra();
     }
 
+    private void posta() {
+        android.content.SharedPreferences p = getSharedPreferences("posta", MODE_PRIVATE);
+        boolean c = Cassaforte.ha(this, "posta");
+        android.widget.EditText chi = st.campo("Il tuo indirizzo Gmail", p.getString("indirizzo", ""),
+                android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        android.widget.EditText pw = st.campo(c ? "Password salvata (lascia vuoto per tenerla)" : "Password per app (16 lettere)", "",
+                android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        Foglio g = new Foglio(st, "Email automatica")
+                .testo("Non la tua password di Google: una «password per app», che crei su myaccount.google.com/apppasswords (serve la verifica in due passaggi). "
+                        + "Resta cifrata sul telefono e va solo a Gmail. La puoi revocare quando vuoi.")
+                .aggiungi(chi).aggiungi(pw)
+                .pulsante("Salva", true, 0, () -> {
+                    try {
+                        String indirizzo = Posta.indirizzo(chi.getText().toString());
+                        String s = pw.getText().toString().replace(" ", "");
+                        if (!s.isEmpty()) Cassaforte.salva(this, "posta", s);
+                        p.edit().putString("indirizzo", indirizzo).apply();
+                    } catch (Exception x) { Toast.makeText(this, "Indirizzo non valido: non ho salvato", Toast.LENGTH_LONG).show(); }
+                });
+        if (c) g.pulsante("Togli la password", false, Stile.ROSSO, () -> {
+            try { Cassaforte.salva(this, "posta", ""); } catch (Exception ignorato) { }
+        });
+        g.mostra();
+    }
+
     private void preparaTag(Fatto f) {
         android.nfc.NfcAdapter n = android.nfc.NfcAdapter.getDefaultAdapter(this);
         if (n == null || !n.isEnabled()) { Toast.makeText(this, n == null ? "Questo telefono non ha l'NFC" : "Accendi l'NFC e riprova", Toast.LENGTH_LONG).show(); return; }
@@ -676,6 +701,37 @@ public final class MainActivity extends Activity {
                 break;
             }
             case SCORCIATOIA: scorciatoiaAltraApp(c, avanti); break;
+            case SCENA: elencoScene(avanti); break;
+            case PLUGIN: scegliPlugin(Plugin.CONFIGURA, avanti); break;
+            case PLUGIN_CONDIZIONE: scegliPlugin(Plugin.CONFIGURA_CONDIZIONE, avanti); break;
+            case PROGRAMMA: {
+                Foglio g = new Foglio(st, c.nome);
+                g.testo("s.leggi(\"nome\"), s.scrivi(\"nome\", valore), s.diario(testo), contesto. L'ultima riga è il risultato. Incolla solo codice che capisci: può fare tutto quello che fa l'app.");
+                android.widget.EditText e = st.campo("", b.s(c.chiave), android.text.InputType.TYPE_CLASS_TEXT
+                        | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+                e.setSingleLine(false);
+                e.setMinLines(8);
+                e.setTypeface(android.graphics.Typeface.MONOSPACE);
+                g.aggiungi(e).pulsante("Fatto", true, 0, () -> {
+                    String t = e.getText().toString();
+                    avanti.con(t.length() > 4000 ? t.substring(0, 4000) : t, null);
+                }).mostra();
+                break;
+            }
+            case SEGRETO: {
+                String segreto = b.s(c.chiave).length() == 48 ? b.s(c.chiave) : Catalogo.codice() + Catalogo.codice();
+                String comando = Internet.comando(segreto);
+                new Foglio(st, "Comando da internet")
+                        .testo("Passa dal Supabase del Calendario, che lo tiene al massimo 10 minuti. Chi ha questo comando può far partire l'automazione: non darlo in giro. "
+                                + "Cambia «ciao» con il testo che vuoi. Arriva entro un minuto circa; a telefono fermo da tempo anche dopo 10.\n\n" + comando)
+                        .pulsante("Copia", true, 0, () -> {
+                            getSystemService(android.content.ClipboardManager.class).setPrimaryClip(android.content.ClipData.newPlainText("Scorciatoie", comando));
+                            avanti.con(segreto, null);
+                        })
+                        .pulsante("Crea un codice nuovo", false, Stile.ROSSO, () -> avanti.con(Catalogo.codice() + Catalogo.codice(), null))
+                        .pulsante("Chiudi", false, Stile.TESTO, () -> avanti.con(segreto, null)).mostra();
+                break;
+            }
             case CELLA: {
                 if (!ha("posizione")) { chiedi("posizione"); break; }
                 String qui = Sentinelle.cella(this);
@@ -799,6 +855,7 @@ public final class MainActivity extends Activity {
             case "sms_ricevi": return checkSelfPermission(Manifest.permission.RECEIVE_SMS) == 0;
             case "sms_invia": return checkSelfPermission(Manifest.permission.SEND_SMS) == 0;
             case "telefono": return checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) == 0;
+            case "attivita": return checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) == 0 && ha("posizione");
             case "registro": return checkSelfPermission(Manifest.permission.WRITE_CALL_LOG) == 0;
             case "rete_tel": return checkSelfPermission(Manifest.permission.READ_PHONE_STATE) == 0;
             case "admin": return getSystemService(android.app.admin.DevicePolicyManager.class).isAdminActive(new android.content.ComponentName(this, Guardia.class));
@@ -860,6 +917,10 @@ public final class MainActivity extends Activity {
                 case "sms_ricevi": requestPermissions(new String[]{Manifest.permission.RECEIVE_SMS}, 1); break;
                 case "sms_invia": requestPermissions(new String[]{Manifest.permission.SEND_SMS}, 1); break;
                 case "telefono": requestPermissions(new String[]{Manifest.permission.ANSWER_PHONE_CALLS}, 1); break;
+                case "attivita":
+                    if (checkSelfPermission(Manifest.permission.ACTIVITY_RECOGNITION) != 0) requestPermissions(new String[]{Manifest.permission.ACTIVITY_RECOGNITION}, 1);
+                    else chiedi("posizione");
+                    break;
                 case "registro": requestPermissions(new String[]{Manifest.permission.WRITE_CALL_LOG}, 1); break;
                 case "rete_tel": requestPermissions(new String[]{Manifest.permission.READ_PHONE_STATE}, 1); break;
                 case "admin": startActivity(new Intent(android.app.admin.DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
@@ -907,6 +968,7 @@ public final class MainActivity extends Activity {
                 case "sms_ricevi": n = new String[]{"Ricevere SMS", "Per reagire agli SMS"}; break;
                 case "sms_invia": n = new String[]{"Inviare SMS", "Per mandare gli SMS delle tue automazioni"}; break;
                 case "telefono": n = new String[]{"Rispondere alle chiamate", "Per rispondere o chiudere"}; break;
+                case "attivita": n = new String[]{"Passi e posizione", "Per capire se cammini o sei in auto. Resta sul telefono"}; break;
                 case "registro": n = new String[]{"Registro chiamate", "Per cancellare le voci, sempre con conferma"}; break;
                 case "rete_tel": n = new String[]{"Stato del telefono", "Per sapere se sei in 4G o 5G"}; break;
                 case "admin": n = new String[]{"Amministratore (solo sblocchi)", "Per sapere quando uno sblocco è sbagliato"}; break;
@@ -955,6 +1017,7 @@ public final class MainActivity extends Activity {
             });
         });
         f.voce("fulmine", "Intelligenza artificiale", null, false, () -> { f.chiudi(); intelligenza(); });
+        f.voce("testo", "Email automatica", "Gmail con password per app", false, () -> { f.chiudi(); posta(); });
         f.voce("testo", "Variabili", null, false, () -> { f.chiudi(); variabili(); });
         f.voce("testo", "Salva una copia", "Le tue automazioni in un file", false, () -> {
             f.chiudi();
@@ -991,6 +1054,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onActivityResult(int che, int esito, Intent dati) {
+        if (che == SCEGLI_PLUGIN && esito == RESULT_OK && dati != null) { pluginConfigurato(dati); return; }
         if (che == SCEGLI_SCORCIATOIA && esito == RESULT_OK && dati != null) { scorciatoiaScelta(dati); return; }
         if (che == SCEGLI_SUONERIA && esito == RESULT_OK && dati != null) {
             android.net.Uri u = dati.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
@@ -1014,6 +1078,9 @@ public final class MainActivity extends Activity {
                 try (OutputStream out = getContentResolver().openOutputStream(dati.getData(), "wt")) {
                     List<Automazione> copie = Automazione.leggiTutte(Automazione.scriviTutte(App.tutte(this)));
                     for (Automazione a : copie) for (Blocco k : a.fai) if (k.tipo.equals("HOTSPOT_SHIZUKU")) k.p.remove("password");
+                    for (Automazione a : copie) for (Blocco k : a.fai) if (k.tipo.startsWith("PLUGIN")) k.p.remove("plugin");
+                    // il segreto dei comandi da internet non esce dal telefono
+                    for (Automazione a : copie) for (Blocco k : a.quando) if (k.tipo.equals("COMANDO_INTERNET")) k.p.remove("codice");
                     out.write(Automazione.scriviTutte(copie).getBytes(StandardCharsets.UTF_8));
                 }
                 Toast.makeText(this, "Copia salvata", Toast.LENGTH_SHORT).show();
@@ -1022,13 +1089,17 @@ public final class MainActivity extends Activity {
                 try (InputStream in = getContentResolver().openInputStream(dati.getData())) { b = App.leggi(in, 1_000_000); }
                 List<Automazione> nuove = Automazione.leggiTutte(new String(b, StandardCharsets.UTF_8));
                 new Foglio(st, "Aggiungere " + nuove.size() + " automazioni?")
-                        .testo("Arrivano spente: controllale e accendile." + (nuove.stream().anyMatch(x -> x.quando.stream().anyMatch(y -> y.tipo.equals("WEBHOOK") || y.tipo.equals("INTENT_RICEVUTO"))) || nuove.stream().anyMatch(x -> x.fai.stream().anyMatch(y -> y.tipo.equals("WEB") || y.tipo.equals("SMS_INVIA") || y.tipo.equals("WHATSAPP") || y.tipo.equals("CHIAMA_SUBITO") || y.tipo.equals("NOTIFICA_RISPONDI") || y.tipo.equals("VIDEO") || y.tipo.equals("METEO") || y.tipo.equals("INTENT_INVIA") || y.tipo.equals("SHELL") || y.tipo.equals("INTERRUTTORE_SHIZUKU") || y.tipo.equals("CHIUDI_APP") || y.tipo.equals("OCR_LEGGI") || y.tipo.equals("JAVASCRIPT") || y.tipo.equals("AI_CHIEDI") || y.tipo.startsWith("CANCELLA_") || y.tipo.equals("SMS_DATI_INVIA") || y.tipo.equals("CONTATTA") || y.tipo.equals("RUMORE") || y.tipo.equals("TASTIERA_SCEGLI") || y.tipo.equals("ASSISTENTE_SCEGLI") || y.tipo.equals("LEGGI_SCHERMATA") || y.tipo.equals("COLORE_PUNTO") || y.tipo.equals("CERCA_IMMAGINE") || y.tipo.equals("IMPOSTAZIONE") || y.tipo.equals("MODO_AUTO") || y.tipo.equals("BLOCCA_TOCCHI") || y.tipo.equals("APP_ATTIVA") || y.tipo.equals("RIAVVIA") || y.tipo.equals("UDP") || y.tipo.equals("PING") || y.tipo.equals("FILE_SPOSTA") || y.tipo.equals("FILE_NUOVO_METTI") || y.tipo.equals("HOTSPOT_SHIZUKU") || y.tipo.equals("SCHERMO_LEGGI") || y.tipo.equals("NOTIFICHE_ELENCO") || y.tipo.equals("FOTO") || y.tipo.equals("REGISTRA") || y.tipo.startsWith("TOCCA") || y.tipo.equals("SCRIVI_CAMPO")))
+                        .testo("Arrivano spente: controllale e accendile." + (nuove.stream().anyMatch(x -> x.quando.stream().anyMatch(y -> y.tipo.equals("WEBHOOK") || y.tipo.equals("INTENT_RICEVUTO") || y.tipo.equals("COMANDO_INTERNET"))) || nuove.stream().anyMatch(x -> x.fai.stream().anyMatch(y -> y.tipo.equals("WEB") || y.tipo.equals("SMS_INVIA") || y.tipo.equals("WHATSAPP") || y.tipo.equals("CHIAMA_SUBITO") || y.tipo.equals("NOTIFICA_RISPONDI") || y.tipo.equals("VIDEO") || y.tipo.equals("METEO") || y.tipo.equals("INTENT_INVIA") || y.tipo.equals("SHELL") || y.tipo.equals("INTERRUTTORE_SHIZUKU") || y.tipo.equals("CHIUDI_APP") || y.tipo.equals("OCR_LEGGI") || y.tipo.equals("JAVASCRIPT") || y.tipo.equals("AI_CHIEDI") || y.tipo.equals("EMAIL_INVIA") || y.tipo.equals("JAVA") || y.tipo.startsWith("PLUGIN") || y.tipo.equals("RISPOSTA_WEB") || y.tipo.startsWith("CANCELLA_") || y.tipo.equals("SMS_DATI_INVIA") || y.tipo.equals("CONTATTA") || y.tipo.equals("RUMORE") || y.tipo.equals("TASTIERA_SCEGLI") || y.tipo.equals("ASSISTENTE_SCEGLI") || y.tipo.equals("LEGGI_SCHERMATA") || y.tipo.equals("COLORE_PUNTO") || y.tipo.equals("CERCA_IMMAGINE") || y.tipo.equals("IMPOSTAZIONE") || y.tipo.equals("MODO_AUTO") || y.tipo.equals("BLOCCA_TOCCHI") || y.tipo.equals("APP_ATTIVA") || y.tipo.equals("RIAVVIA") || y.tipo.equals("UDP") || y.tipo.equals("PING") || y.tipo.equals("FILE_SPOSTA") || y.tipo.equals("FILE_NUOVO_METTI") || y.tipo.equals("HOTSPOT_SHIZUKU") || y.tipo.equals("SCHERMO_LEGGI") || y.tipo.equals("NOTIFICHE_ELENCO") || y.tipo.equals("FOTO") || y.tipo.equals("REGISTRA") || y.tipo.startsWith("TOCCA") || y.tipo.equals("SCRIVI_CAMPO")))
                                 ? "\n\nAttenzione: alcune mandano dati o SMS, toccano lo schermo, scattano o registrano da sole. Controllale bene prima di accenderle." : ""))
                         .pulsante("Aggiungi", true, 0, () -> {
                             for (Automazione a : nuove) { a.id = ""; a.attiva = false;
                                 // i collegamenti segreti arrivati da fuori li conosce anche chi ha fatto il file: se ne creano di nuovi
                                 for (Blocco k : a.quando) if (k.tipo.equals("WEBHOOK") || k.tipo.equals("INTENT_RICEVUTO")) k.p.put("codice", Catalogo.codice());
-                                for (Blocco k : a.fai) if (k.tipo.equals("SCORCIATOIA_APRI")) k.p.remove("scorciatoia"); App.salva(this, a); }
+                                for (Blocco k : a.quando) if (k.tipo.equals("COMANDO_INTERNET")) k.p.put("codice", Catalogo.codice() + Catalogo.codice());
+                                for (Blocco k : a.fai) if (k.tipo.equals("SCORCIATOIA_APRI")) k.p.remove("scorciatoia");
+                                    else if (k.tipo.equals("JAVA")) k.p.remove("codice");
+                                    else if (k.tipo.startsWith("PLUGIN")) k.p.remove("plugin");
+                                App.salva(this, a); }
                             casa();
                         }).pulsante("Annulla", false, Stile.TESTO, null).mostra();
             }
@@ -1053,6 +1124,119 @@ public final class MainActivity extends Activity {
                 App.nota(testo);
                 new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> Toast.makeText(app, testo, Toast.LENGTH_LONG).show());
             }).start();
+        });
+    }
+
+    private static final int SCEGLI_PLUGIN = 45;
+    private Fatto sceltaPlugin;
+    private String pluginScelto;
+
+    private void scegliPlugin(String azione, Fatto f) {
+        PackageManager pm = getPackageManager();
+        List<ResolveInfo> l = pm.queryIntentActivities(new Intent(azione), 0);
+        l.removeIf(x -> !x.activityInfo.exported);
+        if (l.isEmpty()) { Toast.makeText(this, "Non hai plugin di Tasker installati per questa cosa", Toast.LENGTH_LONG).show(); return; }
+        String[] nomi = new String[l.size()];
+        for (int i = 0; i < nomi.length; i++) nomi[i] = l.get(i).loadLabel(pm).toString();
+        Foglio.scegli(st, "Plugin", nomi, "", i -> {
+            sceltaPlugin = f;
+            pluginScelto = l.get(i).activityInfo.packageName;
+            try {
+                startActivityForResult(new Intent(azione).setClassName(pluginScelto, l.get(i).activityInfo.name), SCEGLI_PLUGIN);
+            } catch (RuntimeException x) { Toast.makeText(this, "Non riesco ad aprire il plugin", Toast.LENGTH_LONG).show(); }
+        });
+    }
+
+    private void pluginConfigurato(Intent dati) {
+        try {
+            android.os.Bundle pacco = dati.getBundleExtra(Plugin.PACCO);
+            if (pacco == null || sceltaPlugin == null) return;
+            String frase = dati.getStringExtra(Plugin.FRASE);
+            sceltaPlugin.con(Plugin.salva(pluginScelto, pacco), frase == null || frase.isEmpty() ? "plugin configurato" : frase.length() > 60 ? frase.substring(0, 60) : frase);
+        } catch (RuntimeException x) { Toast.makeText(this, "Questo plugin usa dati che non so salvare", Toast.LENGTH_LONG).show(); }
+    }
+
+    // ---------------------------------------------------------------- schermate disegnate
+
+    private void elencoScene(Fatto f) {
+        Foglio g = new Foglio(st, "Le tue schermate");
+        for (Scene.Una u : Scene.tutte(this)) {
+            g.voce(null, u.nome, u.pezzi.size() + " pezzi", false, () -> {
+                g.chiudi();
+                new Foglio(st, u.nome)
+                        .pulsante("Usa questa", true, 0, () -> f.con(u.id, u.nome))
+                        .pulsante("Modifica", false, Stile.TESTO, () -> disegna(u, f))
+                        .pulsante("Elimina", false, Stile.TESTO, () -> {
+                            List<Scene.Una> l = Scene.tutte(this);
+                            l.removeIf(x -> x.id.equals(u.id));
+                            Scene.salva(this, l);
+                            elencoScene(f);
+                        }).mostra();
+            });
+        }
+        g.pulsante("Nuova schermata", true, 0, () -> Foglio.scrivi(st, "Nome della schermata", "", nome -> {
+            Scene.Una u = new Scene.Una();
+            u.nome = nome.isEmpty() ? "Schermata" : nome.length() > 40 ? nome.substring(0, 40) : nome;
+            salvaScena(u);
+            disegna(u, f);
+        })).mostra();
+    }
+
+    private void salvaScena(Scene.Una u) {
+        List<Scene.Una> l = Scene.tutte(this);
+        int i = 0;
+        while (i < l.size() && !l.get(i).id.equals(u.id)) i++;
+        if (i < l.size()) l.set(i, u); else l.add(u);
+        Scene.salva(this, l);
+    }
+
+    /** L'editor: i pezzi uno sotto l'altro, nell'ordine in cui si vedranno. */
+    private void disegna(Scene.Una u, Fatto f) {
+        Foglio g = new Foglio(st, u.nome);
+        for (int i = 0; i < u.pezzi.size(); i++) {
+            Blocco b = u.pezzi.get(i);
+            int k = i;
+            String tipo = b.tipo;
+            for (int j = 0; j < Scene.TIPI.length; j++) if (Scene.TIPI[j].equals(b.tipo)) tipo = Scene.NOMI[j];
+            g.voce(null, b.s("testo"), tipo, false, () -> {
+                g.chiudi();
+                Foglio m = new Foglio(st, b.s("testo"));
+                m.pulsante("Modifica", true, 0, () -> pezzo(b, () -> { salvaScena(u); disegna(u, f); }));
+                if (k > 0) m.pulsante("Sposta su", false, Stile.TESTO, () -> { u.pezzi.remove(k); u.pezzi.add(k - 1, b); salvaScena(u); disegna(u, f); });
+                m.pulsante("Togli", false, Stile.TESTO, () -> { u.pezzi.remove(k); salvaScena(u); disegna(u, f); }).mostra();
+            });
+        }
+        g.pulsante("Aggiungi un pezzo", false, Stile.TESTO, () -> Foglio.scegli(st, "Che pezzo?", Scene.NOMI, "", i -> {
+            if (u.pezzi.size() >= 30) { Toast.makeText(this, "Al massimo 30 pezzi", Toast.LENGTH_SHORT).show(); disegna(u, f); return; }
+            Blocco b = new Blocco(Scene.TIPI[i]);
+            pezzo(b, () -> { u.pezzi.add(b); salvaScena(u); disegna(u, f); });
+        }));
+        g.pulsante("Fatto, usa questa", true, 0, () -> f.con(u.id, u.nome)).mostra();
+    }
+
+    private void pezzo(Blocco b, Runnable poi) {
+        Foglio.scrivi(st, b.tipo.equals("campo") ? "Suggerimento nella casella" : "Scritta", b.s("testo"), t -> {
+            b.p.put("testo", t.length() > 200 ? t.substring(0, 200) : t);
+            if (b.tipo.equals("pulsante")) {
+                List<Automazione> l = App.tutte(this);
+                String[] nomi = new String[l.size()];
+                for (int i = 0; i < nomi.length; i++) nomi[i] = l.get(i).nome;
+                if (nomi.length == 0) { Toast.makeText(this, "Prima salva un'automazione da far partire", Toast.LENGTH_LONG).show(); return; }
+                Foglio.scegli(st, "Cosa fa partire", nomi, b.s("azione_nome"), i -> {
+                    b.p.put("azione", l.get(i).id);
+                    b.p.put("azione_nome", l.get(i).nome);
+                    Foglio.scegli(st, "Dopo il tocco la schermata", new String[]{"si chiude", "resta aperta"}, "", j -> {
+                        b.p.put("chiudi", j == 0 ? "sì" : "no");
+                        poi.run();
+                    });
+                });
+            } else if (b.tipo.equals("campo") || b.tipo.equals("interruttore") || b.tipo.equals("cursore")) {
+                Foglio.scrivi(st, "Salva nella variabile", b.s("var"), v -> {
+                    if (v.isEmpty()) { Toast.makeText(this, "Serve il nome della variabile", Toast.LENGTH_SHORT).show(); return; }
+                    b.p.put("var", v.length() > 60 ? v.substring(0, 60) : v);
+                    poi.run();
+                });
+            } else poi.run();
         });
     }
 

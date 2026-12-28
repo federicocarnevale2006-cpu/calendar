@@ -13,7 +13,7 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * Riceve richieste dalla rete di casa: http://telefono:8723/CODICE?v=testo. Acceso solo se un'automazione lo usa.
- * Risponde solo a indirizzi della rete locale, legge solo la prima riga e non dà mai informazioni.
+ * Risponde solo a indirizzi della rete locale, legge solo la prima riga e restituisce solo la risposta preparata per quel codice.
  */
 final class ServerLocale {
     static final int PORTA = 8723;
@@ -42,8 +42,13 @@ final class ServerLocale {
                 String[] richiesta = leggi(primaRiga(x.getInputStream()));
                 boolean buona = richiesta != null;
                 try (OutputStream o = x.getOutputStream()) {
-                    o.write(("HTTP/1.1 " + (buona ? "204 No Content" : "404 Not Found") + "\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
-                            .getBytes(StandardCharsets.US_ASCII));
+                    String r = buona ? c.getSharedPreferences("risposte", Context.MODE_PRIVATE).getString(richiesta[0], "") : "";
+                    byte[] corpo = r.getBytes(StandardCharsets.UTF_8);
+                    String tipo = r.startsWith("{") || r.startsWith("[") ? "application/json" : "text/plain";
+                    o.write(("HTTP/1.1 " + (!buona ? "404 Not Found" : corpo.length == 0 ? "204 No Content" : "200 OK")
+                            + (corpo.length == 0 ? "" : "\r\nContent-Type: " + tipo + "; charset=utf-8\r\nX-Content-Type-Options: nosniff")
+                            + "\r\nContent-Length: " + corpo.length + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                    o.write(corpo);
                 }
                 if (buona) Motore.manda(c, new Regole.Evento("WEBHOOK", "codice", richiesta[0], "testo", richiesta[1]));
                 Thread.sleep(250);      // al massimo poche richieste al secondo: indovinare il codice è impossibile

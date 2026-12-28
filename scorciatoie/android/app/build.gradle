@@ -69,5 +69,7 @@ dependencies {
     implementation "dev.rikka.shizuku:provider:13.1.5"
     // traduzione: esegue i modelli sul telefono
     implementation "com.microsoft.onnxruntime:onnxruntime-android:1.22.0"
+    // esegue il codice Java scritto da te nelle automazioni
+    implementation "org.apache-extras.beanshell:bsh:2.0b6"
     testImplementation "junit:junit:4.13.2"
 }

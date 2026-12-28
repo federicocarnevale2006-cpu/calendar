@@ -44,6 +44,7 @@ public final class Domanda extends Activity {
         String modo = String.valueOf(getIntent().getStringExtra("modo"));
         if (modo.equals("impronta")) { impronta(); return; }
         if (modo.equals("voce")) { if (b == null) voce(); return; }
+        if (modo.equals("appunti")) return;      // si legge quando la finestra ha il fuoco
         Stile s = new Stile(this);
         String testo = getIntent().getStringExtra("testo");
         String[] scelte = getIntent().getStringArrayExtra("scelte");
@@ -53,6 +54,15 @@ public final class Domanda extends Activity {
             f.aggiungi(e).pulsante("Ok", true, 0, () -> rispondi(e.getText().toString()));
         } else for (String x : scelte) f.voce(null, x, null, false, () -> { rispondi(x); f.chiudi(); });
         f.pulsante("Annulla", false, Stile.TESTO, null).mostra();
+    }
+
+    /** Android lascia leggere gli appunti solo a chi ha la finestra davanti: un attimo, poi si chiude. */
+    @Override public void onWindowFocusChanged(boolean fuoco) {
+        super.onWindowFocusChanged(fuoco);
+        if (!fuoco || attesa == null || !"appunti".equals(getIntent().getStringExtra("modo"))) return;
+        android.content.ClipData d = getSystemService(android.content.ClipboardManager.class).getPrimaryClip();
+        CharSequence t = d == null || d.getItemCount() == 0 ? null : d.getItemAt(0).getText();
+        rispondi(t == null || t.length() == 0 ? NIENTE : t.toString());
     }
 
     private void impronta() {

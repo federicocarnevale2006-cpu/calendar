@@ -49,7 +49,12 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.WRITE_CALL_LOG" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <queries>
+        <intent><action android:name="com.twofortyfouram.locale.intent.action.EDIT_SETTING" /></intent>
+        <intent><action android:name="com.twofortyfouram.locale.intent.action.EDIT_CONDITION" /></intent>
+        <intent><action android:name="com.twofortyfouram.locale.intent.action.FIRE_SETTING" /></intent>
+        <intent><action android:name="com.twofortyfouram.locale.intent.action.QUERY_CONDITION" /></intent>
         <intent><action android:name="android.view.InputMethod" /></intent>
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
@@ -197,6 +202,9 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <activity android:name=".Scena" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar"
+            android:excludeFromRecents="true" android:taskAffinity="" android:windowSoftInputMode="adjustResize" />
 
         <receiver android:name=".Installato" android:exported="false" />
     </application>

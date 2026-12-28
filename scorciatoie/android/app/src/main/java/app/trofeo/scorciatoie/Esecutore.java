@@ -66,6 +66,15 @@ final class Esecutore {
         return true;
     }
 
+    private static final java.util.ArrayDeque<Long> email = new java.util.ArrayDeque<>();
+    private static synchronized boolean frenoEmail() {
+        long ora = android.os.SystemClock.elapsedRealtime();
+        while (!email.isEmpty() && ora - email.peekFirst() > 3600_000L) email.pollFirst();
+        if (email.size() >= 10) return false;
+        email.addLast(ora);
+        return true;
+    }
+
     private static final java.util.ArrayDeque<Long> chiamate = new java.util.ArrayDeque<>();
     private static synchronized boolean frenoChiamate() {
         long ora = android.os.SystemClock.elapsedRealtime();
@@ -234,6 +243,8 @@ final class Esecutore {
             case "volume": return "android.settings.panel.action.VOLUME";
             case "NFC": return "android.settings.panel.action.NFC";
             case "posizione": return Settings.ACTION_LOCATION_SOURCE_SETTINGS;
+            case "accessibilità": return Settings.ACTION_ACCESSIBILITY_SETTINGS;
+            case "blocco schermo": return Settings.ACTION_SECURITY_SETTINGS;
             case "aereo": return Settings.ACTION_AIRPLANE_MODE_SETTINGS;
             case "batteria": return Settings.ACTION_BATTERY_SAVER_SETTINGS;
             default: return Settings.ACTION_DISPLAY_SETTINGS;
@@ -896,6 +907,63 @@ final class Esecutore {
                 android.telephony.SmsManager sm = Build.VERSION.SDK_INT >= 31 ? c.getSystemService(android.telephony.SmsManager.class)
                         : android.telephony.SmsManager.getDefault();
                 sm.sendDataMessage(numero, null, (short) Math.max(1, Math.min(65535, b.n("porta", 6000))), dati, null, null);
+                break;
+            }
+            case "BOLLA": {
+                esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
+                Strumenti.bolla(c, b.s("nome").trim(), riempi(b.s("testo"), e));
+                break;
+            }
+            case "BOLLA_TOGLI": Strumenti.togliBolla(c, b.s("nome").trim()); break;
+            case "APPUNTI_LEGGI": {
+                esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
+                String letto = Domanda.chiedi(c, "", null, "appunti");
+                if (letto == null) throw new Exception("gli appunti sono vuoti");
+                Variabili.scrivi(c, b.s("nome").trim().isEmpty() ? "appunti" : b.s("nome"), letto);
+                break;
+            }
+            case "RISPOSTA_WEB": {
+                Automazione x = App.trova(c, b.s("quale"), b.s("quale_nome"));
+                String codice = null;
+                if (x != null) for (Blocco k : x.quando) if (k.tipo.equals("WEBHOOK")) codice = k.s("codice");
+                if (codice == null) throw new Exception("scegli un'automazione con il comando di rete");
+                String t = riempi(b.s("testo"), e);
+                c.getSharedPreferences("risposte", android.content.Context.MODE_PRIVATE).edit()
+                        .putString(codice, t.length() > 4000 ? t.substring(0, 4000) : t).apply();
+                break;
+            }
+            case "SCENA_MOSTRA": {
+                esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
+                if (Scene.trova(c, b.s("scena")) == null) throw new Exception("scegli la schermata");
+                mostra(new Intent(c, Scena.class).putExtra("id", b.s("scena")));
+                break;
+            }
+            case "PLUGIN": Plugin.fai(c, b.s("plugin")); break;
+            case "PLUGIN_CHIEDI": Variabili.scrivi(c, b.s("nome"), Plugin.chiedi(c, b.s("plugin")) ? "sì" : "no"); break;
+            case "JAVA": {
+                String r = Codice.esegui(c, b.s("codice"));
+                if (!b.s("nome").trim().isEmpty()) Variabili.scrivi(c, b.s("nome"), r.length() > 500 ? r.substring(0, 500) : r);
+                break;
+            }
+            case "EMAIL_INVIA": {
+                String da = c.getSharedPreferences("posta", android.content.Context.MODE_PRIVATE).getString("indirizzo", "");
+                if (da.isEmpty() || !Cassaforte.ha(c, "posta")) throw new Exception("manca la posta: Impostazioni → Email automatica");
+                String a = Posta.indirizzo(b.s("a"));
+                if (!frenoEmail()) throw new Exception("troppe email: al massimo 10 in un'ora");
+                javax.net.ssl.SSLSocket s = (javax.net.ssl.SSLSocket) javax.net.ssl.SSLSocketFactory.getDefault().createSocket();
+                try {
+                    s.connect(new java.net.InetSocketAddress(java.net.InetAddress.getByName("smtp.gmail.com"), 465), 15000);
+                    s.setSoTimeout(20000);
+                    javax.net.ssl.SSLParameters p = s.getSSLParameters();
+                    p.setEndpointIdentificationAlgorithm("HTTPS");          // il certificato deve essere di smtp.gmail.com
+                    s.setSSLParameters(p);
+                    s.startHandshake();
+                    javax.net.ssl.SSLSession sessione = s.getSession();
+                    if (!javax.net.ssl.HttpsURLConnection.getDefaultHostnameVerifier().verify("smtp.gmail.com", sessione))
+                        throw new Exception("il certificato della posta non torna");
+                    Posta.invia(s.getInputStream(), s.getOutputStream(), da, Cassaforte.leggi(c, "posta"), a,
+                            riempi(b.s("oggetto"), e), riempi(b.s("testo"), e));
+                } finally { s.close(); }
                 break;
             }
             case "TRADUCI": {

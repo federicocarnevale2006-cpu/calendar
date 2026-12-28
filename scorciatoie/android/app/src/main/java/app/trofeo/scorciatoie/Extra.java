@@ -52,6 +52,10 @@ final class Extra {
 
     private Sentinelle sentinelle;
 
+    void giroInternet() { if (sentinelle != null) sentinelle.giroInternet(); }
+
+    void controllaSonno() { if (sentinelle != null) sentinelle.controllaSonno(); }
+
     void aggiorna() {
         if (sentinelle == null) sentinelle = new Sentinelle(c, arriva);
         sentinelle.aggiorna();

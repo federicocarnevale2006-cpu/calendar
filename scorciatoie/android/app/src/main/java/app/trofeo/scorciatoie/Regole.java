@@ -60,6 +60,9 @@ final class Regole {
             case "IMPOSTAZIONE_CAMBIATA": return b.s("tabella").equals(e.s("tabella")) && b.s("nome").trim().equals(e.s("nome"));
             case "CRONO_SUPERA": return b.s("crono").trim().equals(e.s("crono")) && b.s("secondi").equals(e.s("secondi"));
             case "DATI_SUPERA": return b.s("mb").equals(e.s("mb"));
+            case "ATTIVITA": return b.s("che").equals(e.s("che"));
+            case "ADDORMENTATO": return b.s("minuti").equals(e.s("minuti")) && b.s("dalle").equals(e.s("dalle")) && b.s("alle").equals(e.s("alle"));
+            case "BOLLA_TOCCATA": return b.s("nome").trim().equalsIgnoreCase(e.s("nome"));
             case "TASTO_CUFFIE": return b.s("quale").equals("qualsiasi") || b.s("quale").equals(e.s("quale"));
             case "SENSORE_VALORE": return b.s("sensore").equals(e.s("sensore")) && b.s("verso").equals(e.s("verso")) && b.s("valore").equals(e.s("valore"));
             case "METEO_CAMBIA": return b.s("zona").equals(e.s("zona")) && b.s("cosa").equals(e.s("cosa")) && b.s("gradi").equals(e.s("gradi"));
@@ -90,7 +93,7 @@ final class Regole {
                 return !a.id.equals(e.s("id")) && (b.s("quale").isEmpty() || b.s("quale").equals(e.s("id")) || b.s("quale_nome").equals(e.s("nome")));
             case "TAG_NFC":
                 return !b.s("tag").isEmpty() && b.s("tag").equals(e.s("tag"));
-            case "WEBHOOK": case "INTENT_RICEVUTO":
+            case "WEBHOOK": case "INTENT_RICEVUTO": case "COMANDO_INTERNET":
                 return !b.s("codice").isEmpty() && b.s("codice").equals(e.s("codice"));
             case "VAR_CAMBIATA":
                 return !b.s("nome").isEmpty() && b.s("nome").equals(e.s("nome"));
@@ -211,6 +214,7 @@ final class Regole {
             case "S_MIC_MUTO": return uguale(s, "micMuto", b.s("stato"));
             case "S_HOTSPOT": return uguale(s, "hotspot", b.s("stato"));
             case "S_NFC": return uguale(s, "nfc", b.s("stato"));
+            case "S_ATTIVITA": return uguale(s, "attivita", b.s("che"));
             case "S_CELLA": return !b.s("cella").isEmpty() && b.s("cella").equals(s.info("cella"));
             case "S_RETE_MOBILE": return uguale(s, "reteMobile", b.s("tipo"));
             case "S_SEGNALE": {

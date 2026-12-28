@@ -12,7 +12,7 @@ final class Catalogo {
     static final int QUANDO = 0, SE = 1, FAI = 2;
 
     /** Come si sceglie un valore. */
-    enum Come { SCELTA, NUMERO, TESTO, ORA, GIORNI, BLUETOOTH, APP, APP_O_TUTTE, AUTOMAZIONE, VARIABILE, CONDIZIONE, ZONA, IMMAGINE, TAG, CODICE, FILE, CARTELLA, SCORCIATOIA, SUONERIA, CELLA, TASTIERA }
+    enum Come { SCELTA, NUMERO, TESTO, ORA, GIORNI, BLUETOOTH, APP, APP_O_TUTTE, AUTOMAZIONE, VARIABILE, CONDIZIONE, ZONA, IMMAGINE, TAG, CODICE, FILE, CARTELLA, SCORCIATOIA, SUONERIA, CELLA, TASTIERA, SCENA, PLUGIN, PLUGIN_CONDIZIONE, PROGRAMMA, SEGRETO }
 
     static final class Campo {
         final String chiave, nome, iniziale; final Come come; final String[] scelte; final int min, max;
@@ -30,7 +30,7 @@ final class Catalogo {
         }
         Blocco nuovo() {
             Blocco b = new Blocco(id);
-            for (Campo c : campi) b.p.put(c.chiave, c.come == Come.CODICE ? codice() : c.iniziale);
+            for (Campo c : campi) b.p.put(c.chiave, c.come == Come.CODICE ? codice() : c.come == Come.SEGRETO ? codice() + codice() : c.iniziale);
             return b;
         }
     }
@@ -166,7 +166,7 @@ final class Catalogo {
         f("SVEGLIA", "Data/Orario", "⏰", "Metti una sveglia", "sopra", di("ora", "Ora", Come.ORA, "07:00"), testo("nome", "Nome", "Sveglia"));
         f("TIMER", "Data/Orario", "⏱️", "Avvia un timer", "sopra", numero("minuti", "Minuti", 10, 1, 1440), testo("nome", "Nome", "Timer"));
         f("HOME", "Applicazioni", "🏠", "Vai alla schermata principale", "sopra");
-        f("PANNELLO", "Connettività", "⚙️", "Apri un pannello del telefono", "sopra", scelta("quale", "Quale", "internet", "Wi-Fi", "Bluetooth", "volume", "NFC", "posizione", "aereo", "batteria", "schermo"));
+        f("PANNELLO", "Connettività", "⚙️", "Apri un pannello del telefono", "sopra", scelta("quale", "Quale", "internet", "Wi-Fi", "Bluetooth", "volume", "NFC", "posizione", "aereo", "batteria", "schermo", "accessibilità", "blocco schermo"));
         f("CHIAMA", "Telefono", "📞", "Prepara una chiamata (premi tu)", "sopra", testo("numero", "Numero", ""));
         f("SMS_PRONTO", "Messaggistica", "✉️", "Prepara un SMS (invii tu)", "sopra", testo("numero", "Numero", ""), testo("testo", "Testo", ""));
         f("NAVIGA", "Località", "🗺️", "Apri le mappe su un posto", "sopra", testo("posto", "Indirizzo o posto", ""));
@@ -502,6 +502,21 @@ final class Catalogo {
         f("GRAFICO", "Schermo", "📈", "Mostra un grafico", "sopra", testo("titolo", "Titolo", "Grafico"), testo("numeri", "Numeri separati da virgola", "{v:numeri}"));
         f("WIDGET_TESTO", "Schermo", "🔤", "Cambia la scritta di un widget", "", di("quale", "Widget di quale automazione", Come.AUTOMAZIONE, ""), testo("testo", "Scritta", "{ora}"));
         f("SMS_DATI_INVIA", "Telefono", "📤", "Manda un SMS di dati", "sms_invia", testo("numero", "Numero", ""), numero("porta", "Porta", 6000, 1, 65535), testo("testo", "Testo", ""));
+        q("ADDORMENTATO", "Sensori", "😴", "Ti addormenti (stima)", "", numero("minuti", "Telefono fermo e spento da", 45, 10, 180), di("dalle", "Dalle", Come.ORA, "22:00"), di("alle", "Alle", Come.ORA, "08:00"));
+        q("SVEGLIATO", "Sensori", "🥱", "Ti svegli (stima)", "");
+        q("ATTIVITA", "Sensori", "🏃", "Cosa stai facendo cambia", "attivita", scelta("che", "Diventa", "a piedi", "in auto", "fermo"));
+        s("S_ATTIVITA", "Sensori", "🏃", "Cosa stai facendo", "attivita", scelta("che", "Deve essere", "a piedi", "in auto", "fermo"));
+        q("BOLLA_TOCCATA", "Input utente", "🫧", "Tocchi una bolla", "", testo("nome", "Nome della bolla", "bolla"));
+        f("BOLLA", "Schermo", "🫧", "Mostra una bolla", "sopra", testo("testo", "Dentro la bolla", "⚡"), testo("nome", "Nome della bolla", "bolla"));
+        f("BOLLA_TOGLI", "Schermo", "💨", "Togli una bolla", "", testo("nome", "Nome della bolla", "bolla"));
+        f("APPUNTI_LEGGI", "Variabili", "📋", "Leggi gli appunti", "sopra", di("nome", "Salva nella variabile", Come.VARIABILE, ""));
+        f("RISPOSTA_WEB", "Interazioni web", "📨", "Prepara la risposta a un comando di rete", "", di("quale", "Automazione con il comando di rete", Come.AUTOMAZIONE, ""), testo("testo", "Risposta (testo o JSON)", "{\"ora\":\"{ora}\"}"));
+        f("SCENA_MOSTRA", "Schermo", "🖼️", "Mostra una tua schermata", "sopra", di("scena", "Quale schermata", Come.SCENA, ""));
+        f("PLUGIN", "Applicazioni", "🔧", "Plugin di Tasker: fai", "sopra", di("plugin", "Quale plugin", Come.PLUGIN, ""));
+        f("PLUGIN_CHIEDI", "Applicazioni", "🔍", "Plugin di Tasker: controlla", "", di("plugin", "Quale plugin", Come.PLUGIN_CONDIZIONE, ""), di("nome", "Salva sì / no nella variabile", Come.VARIABILE, ""));
+        f("JAVA", "Azioni del dispositivo", "☕", "Esegui codice Java", "", di("codice", "Il codice", Come.PROGRAMMA, ""), di("nome", "Risultato nella variabile (facoltativo)", Come.VARIABILE, ""));
+        q("COMANDO_INTERNET", "Connettività", "🌍", "Arriva un comando da internet", "", di("codice", "Il comando da mandare", Come.SEGRETO, ""));
+        f("EMAIL_INVIA", "Messaggistica", "📧", "Manda un'email da sola", "", testo("a", "A chi (email)", ""), testo("oggetto", "Oggetto", "Da Scorciatoie"), testo("testo", "Testo", ""));
         f("TRASCRIVI", "File", "📝", "Trascrivi un audio (sul telefono)", "",
                 scelta("da", "Quale audio", "il file condiviso o aperto", "l'ultima registrazione", "il file scelto"),
                 di("file", "Il file (solo con «il file scelto»)", Come.FILE, ""),
@@ -563,6 +578,10 @@ final class Catalogo {
             else if (c.come == Come.TAG) v = v.isEmpty() ? "prepara il tag" : "tag preparato";
             else if (c.come == Come.IMMAGINE) v = v.isEmpty() ? "scegli l'immagine" : "immagine scelta";
             else if (c.come == Come.CELLA) v = v.isEmpty() ? "scegli la cella" : "la cella scelta";
+            else if (c.come == Come.SEGRETO) v = "tocca per il comando";
+            else if (c.come == Come.SCENA) v = v.isEmpty() ? "scegli la schermata" : b.s(c.chiave + "_nome");
+            else if (c.come == Come.PLUGIN || c.come == Come.PLUGIN_CONDIZIONE) v = v.isEmpty() ? "scegli il plugin" : b.s(c.chiave + "_nome");
+            else if (c.come == Come.PROGRAMMA) v = v.isEmpty() ? "scrivi il codice" : "codice scritto";
             else if (c.come == Come.TASTIERA) v = v.isEmpty() ? "scegli la tastiera" : b.s(c.chiave + "_nome");
             else if (c.come == Come.SUONERIA) v = v.isEmpty() ? "scegli il suono" : b.s(c.chiave + "_nome");
             else if (c.come == Come.SCORCIATOIA) v = v.isEmpty() ? "scegli la scorciatoia" : b.s(c.chiave + "_nome");
