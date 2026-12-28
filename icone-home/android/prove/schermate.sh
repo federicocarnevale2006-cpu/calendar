@@ -29,8 +29,8 @@ PY
 )
   adb shell input tap $xy
 }
-vedo() { leggi; grep -qF "$1" /tmp/u.xml || { echo "::error::non vedo «$1»"; foto errore; exit 1; }; }
-sleep 8
+vedo() { leggi; grep -qF "$1" /tmp/u.xml || { echo "::error::non vedo «$1»"; foto errore; adb logcat -d -s IconeHome:I AndroidRuntime:E ActivityManager:W | tail -40; exit 1; }; }
+sleep 20   # al primo avvio il telefono finto e' ancora occupato
 # tocca un punto della ruota: $1 e $2 = spostamento dal centro, in centesimi del raggio
 ruota() {
   leggi

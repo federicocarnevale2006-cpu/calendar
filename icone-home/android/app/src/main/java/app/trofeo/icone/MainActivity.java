@@ -419,6 +419,8 @@ public class MainActivity extends Activity {
     private void carica() {
         if (dietro.isShutdown()) return;   // la schermata e' gia' stata chiusa
         final int mio = ++giro;
+        final Colore tinta = colore;
+        final int lato = latoIcona(), vetrosita = trasparenza;
         dietro.execute(() -> {
             List<Voce> nuove = new ArrayList<>();
             UserManager utenti = getSystemService(UserManager.class);
@@ -435,6 +437,11 @@ public class MainActivity extends Activity {
                     if (!u.equals(Process.myUserHandle())) v.nome += " (2)";
                     v.originale = a.getIcon(0);
                     v.pulita = pulita(a);
+                    try {
+                        v.icona = Disegno.icona(tinta.tinta == 0 ? v.originale : v.pulita, tinta, lato, vetrosita);
+                    } catch (RuntimeException e) {
+                        v.icona = null;   // si riprova quando serve
+                    }
                     nuove.add(v);
                 }
             }
@@ -442,6 +449,7 @@ public class MainActivity extends Activity {
             nuove.sort((x, y) -> ordine.compare(x.nome, y.nome));
             davanti.post(() -> {
                 if (mio != giro) return;
+                if (tinta != colore || vetrosita != trasparenza) for (Voce v : nuove) v.icona = null;   // cambiati intanto
                 voci.clear();
                 voci.addAll(nuove);
                 letto = true;
