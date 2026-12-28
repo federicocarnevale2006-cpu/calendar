@@ -127,9 +127,9 @@ public class CasaTest {
     }
 
     @Test public void conservaLaDisposizioneDiPrima() {
-        Casa c = Casa.leggi("a|0|p/.A0#0\nc|8|Shopping|p/.B#0|p/.C#0\na|12|p/.D#0\nw|5|180|1\nw|6|180|1\nw|7|270|0\n");
-        assertEquals(5, c.trova("p/.A0#0").y);
-        assertEquals(Casa.CARTELLA, c.in(0, 3, 6).tipo);
+        Casa c = Casa.leggi("a|0|p/.A0#0\nc|8|Shopping|p/.B#0|p/.C#0\na|12|p/.D#0\nw|5|180|1\nw|6|180|1\nw|7|180|0\n");
+        assertEquals(Casa.RIGHE - 2, c.trova("p/.A0#0").y);
+        assertEquals(Casa.CARTELLA, c.in(0, 3, Casa.RIGHE - 1).tipo);
         assertEquals(Casa.BARRA, c.trova("p/.D#0").pagina);
         assertEquals(2, c.trova("p/.D#0").x);
         assertEquals(5, c.in(0, 0, 0).widget);

@@ -11,6 +11,25 @@ final class Tinta {
     private Tinta() {}
 
     /** Il disegno staccato dal fondo: quanto copre ogni punto, il suo colore vero e il suo tono di grigio. */
+    /**
+     * Quanto bordo vuoto ha intorno un'icona quadrata (alcuni telefoni la rimpiccioliscono dentro il suo riquadro).
+     * Zero se non e' quadrata o se il bordo e' cosi' largo da essere voluto: allora si lascia com'e'.
+     */
+    static int margine(int[] px, int lato) {
+        int sx = lato, su = lato, dx = -1, giu = -1;
+        for (int y = 0; y < lato; y++)
+            for (int x = 0; x < lato; x++)
+                if ((px[y * lato + x] >>> 24) > 128) {
+                    sx = Math.min(sx, x);
+                    dx = Math.max(dx, x);
+                    su = Math.min(su, y);
+                    giu = Math.max(giu, y);
+                }
+        if (dx < 0 || Math.abs((dx - sx) - (giu - su)) > lato * 0.04f) return 0;
+        int m = Math.max(0, Math.min(Math.min(sx, su), Math.min(lato - 1 - dx, lato - 1 - giu)));
+        return m > lato * 0.15f ? 0 : m;
+    }
+
     static final class Strati {
         final int lato;
         final float[] copre, tono;

@@ -11,7 +11,7 @@ import java.util.Set;
  * piu' la barra in basso. Resta solo nel telefono. Senza parti di Android, cosi' si prova in automatico.
  */
 final class Casa {
-    static final int COLONNE = 5, RIGHE = 7;
+    static final int COLONNE = 5, RIGHE = 6;
     static final int BARRA = -1, FUORI = -2;                 // «pagina» della barra in basso e di cio' che non e' ancora messo
     static final int APP = 0, CARTELLA = 1, WIDGET = 2;
     private static final int MAX_PAGINE = 40;

@@ -73,4 +73,16 @@ public class TintaTest {
         assertEquals(1f, s.copre[ANGOLO], 0f);
         assertEquals(1f, s.copre[CENTRO], 0f);
     }
+
+    private static int[] quadrato(int lato, int da, int a) {
+        int[] px = new int[lato * lato];
+        for (int y = da; y < a; y++) for (int x = da; x < a; x++) px[y * lato + x] = 0xFF000000;
+        return px;
+    }
+
+    @org.junit.Test public void ilBordoVuotoSiTrovaSoloSePiccolo() {
+        org.junit.Assert.assertEquals(5, Tinta.margine(quadrato(100, 5, 95), 100));
+        org.junit.Assert.assertEquals(0, Tinta.margine(quadrato(100, 30, 70), 100));
+        org.junit.Assert.assertEquals(0, Tinta.margine(new int[100], 10));
+    }
 }

@@ -89,8 +89,14 @@ final class Disegno {
         d.draw(tela);
     }
 
+    /** Un'icona gia' pronta riempie tutto il riquadro, senza il bordo vuoto che certi telefoni le mettono intorno. */
     private static void piena(Canvas tela, Drawable d, int lato) {
+        Bitmap prova = vuota(lato);
         d.setBounds(0, 0, lato, lato);
+        d.draw(new Canvas(prova));
+        int margine = Tinta.margine(pixel(prova), lato);
+        int oltre = Math.round(margine * lato / (float) (lato - 2 * margine));
+        d.setBounds(-oltre, -oltre, lato + oltre, lato + oltre);
         d.draw(tela);
     }
 }

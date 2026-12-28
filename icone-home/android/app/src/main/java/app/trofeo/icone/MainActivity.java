@@ -313,7 +313,9 @@ public class MainActivity extends Activity {
         pagine.cambiata = this::puntini;
         pagina.addView(pagine, new LinearLayout.LayoutParams(-1, 0, 1));
         puntini = testo("", 12);
-        pagina.addView(puntini, new LinearLayout.LayoutParams(-1, dp(18)));
+        LinearLayout.LayoutParams sotto = new LinearLayout.LayoutParams(-1, dp(18));
+        sotto.topMargin = Math.round(getResources().getDisplayMetrics().widthPixels * 0.046f);
+        pagina.addView(puntini, sotto);
 
         tastoNuova = testo("", 14);
         tastoNuova.setTextColor(0xFFFFD166);
@@ -335,12 +337,13 @@ public class MainActivity extends Activity {
         pagina.addView(pillola, p);
 
         barra = new LinearLayout(this);
-        barra.setBackground(vetro.lastra(barra, dp(30)));
-        barra.setPadding(dp(4), dp(10), dp(4), dp(10));
+        barra.setBackground(vetro.lastra(barra, largo * 0.09f));
+        int aria = Math.max(dp(4), Math.round(largo * 0.2f - latoIcona()) / 2);
+        barra.setPadding(dp(4), aria, dp(4), aria);
         barra.setOnLongClickListener(v -> entraModifica());
         LinearLayout.LayoutParams b = new LinearLayout.LayoutParams(-2, -2);
         b.gravity = Gravity.CENTER_HORIZONTAL;
-        b.setMargins(dp(10), 0, dp(10), dp(8));
+        b.setMargins(Math.round(largo * 0.03f), 0, Math.round(largo * 0.03f), 0);
         pagina.addView(barra, b);
         azioni = new LinearLayout(this);
         azioni.setVisibility(View.GONE);
@@ -402,6 +405,9 @@ public class MainActivity extends Activity {
             android.graphics.Insets s = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()
                     | WindowInsets.Type.ime());
             pagina.setPadding(s.left, s.top, s.right, s.bottom);
+            LinearLayout.LayoutParams griglia = (LinearLayout.LayoutParams) pagine.getLayoutParams();
+            griglia.topMargin = Math.max(0, Math.round(getResources().getDisplayMetrics().widthPixels * 0.1375f) - s.top);
+            pagine.setLayoutParams(griglia);
             cassetto.setPadding(s.left + dp(8), s.top, s.right + dp(8), s.bottom);
             altoSicuro = s.top;
             bassoSicuro = s.bottom;
@@ -641,10 +647,10 @@ public class MainActivity extends Activity {
         barra.removeAllViews();
         for (Casa.Cosa c : casa.barra()) {
             View v = vista(c, false);
-            if (v != null) barra.addView(v, new LinearLayout.LayoutParams(postoBarra(), latoIcona() + dp(8)));
+            if (v != null) barra.addView(v, new LinearLayout.LayoutParams(postoBarra(), latoIcona()));
         }
         if (barra.getChildCount() == 0) {   // vuota: non si vede, ma ci si puo' lasciare un'app
-            barra.addView(new View(this), new LinearLayout.LayoutParams(postoBarra(), latoIcona() + dp(8)));
+            barra.addView(new View(this), new LinearLayout.LayoutParams(postoBarra(), latoIcona()));
         }
         if (!modifica) barra.setVisibility(casa.barra().isEmpty() ? View.INVISIBLE : View.VISIBLE);
         if (modifica) azioni();
@@ -854,12 +860,18 @@ public class MainActivity extends Activity {
             angolo.leftMargin = latoIcona() / 2 - dp(5);
             quadro.addView(pallino, angolo);
         }
-        cella.addView(quadro, new LinearLayout.LayoutParams(-1, latoIcona() + dp(8)));
+        cella.addView(quadro, new LinearLayout.LayoutParams(-1, latoIcona()));
         if (conNome && !grandi) {   // le icone grandi, come su iPhone, stanno senza nome
+            // come su Honor: l'icona sta in mezzo alla casella e il nome sotto, anche su due righe
+            int casella = Math.round(getResources().getDisplayMetrics().widthPixels * 0.27f);
+            cella.setGravity(Gravity.CENTER_HORIZONTAL);
+            cella.setPadding(0, Math.max(0, (casella - latoIcona()) / 2 - dp(5)), 0, 0);
             TextView t = testo(nome, 12);
-            t.setSingleLine(true);
+            t.setMaxLines(2);
             t.setEllipsize(TextUtils.TruncateAt.END);
-            cella.addView(t, new LinearLayout.LayoutParams(-1, dp(20)));
+            t.setIncludeFontPadding(false);
+            t.setPadding(0, dp(3), 0, 0);
+            cella.addView(t, new LinearLayout.LayoutParams(-1, -2));
         }
         cella.setContentDescription(nome);
         cella.setOnClickListener(x -> {
