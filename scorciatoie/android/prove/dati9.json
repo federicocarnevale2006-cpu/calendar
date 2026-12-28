@@ -84,6 +84,30 @@
      "p": {
       "testo": "g-appunti-{v:app}"
      }
+    },
+    {
+     "tipo": "MUSICA",
+     "p": {
+      "comando": "pausa"
+     }
+    },
+    {
+     "tipo": "MUSICA",
+     "p": {
+      "comando": "riprendi"
+     }
+    },
+    {
+     "tipo": "MUSICA",
+     "p": {
+      "comando": "avanti"
+     }
+    },
+    {
+     "tipo": "REGISTRO",
+     "p": {
+      "testo": "g-musica"
+     }
     }
    ]
   },

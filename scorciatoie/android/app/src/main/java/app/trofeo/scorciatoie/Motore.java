@@ -49,6 +49,8 @@ public final class Motore extends Service implements Regole.Stato {
     static final String EVENTO = "evento", ESEGUI = "esegui";
     private static final Set<String> btCollegati = new HashSet<>();
     static volatile boolean pausataDaNoi;
+    /** Le app di musica che abbiamo messo in pausa noi: la ripresa riparte solo da lì. */
+    static final java.util.Set<String> pausate = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private static final java.util.Map<String, Integer> inCorso = new java.util.concurrent.ConcurrentHashMap<>();
     private final java.util.Map<String, Boolean> accese = new java.util.HashMap<>();

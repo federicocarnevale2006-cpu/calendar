@@ -146,7 +146,8 @@ final class Catalogo {
         f("VOLUME_PASSO", "Volume", "🎚️", "Volume di un passo", "", canale, scelta("verso", "Verso", "su", "giù"));
         f("SUONERIA", "Volume", "📳", "Suona, vibra o silenzioso", "dnd", scelta("modo", "Modo", "silenzioso", "vibrazione", "suona"));
         f("DND", "Volume", "⛔", "Non disturbare", "dnd", scelta("stato", "Stato", "acceso", "spento"));
-        f("MUSICA", "Media", "🎵", "Comanda la musica", "", scelta("comando", "Cosa fare", "pausa", "riprendi", "play/pausa", "avanti", "indietro", "non riprendere più"));
+        f("MUSICA", "Media", "🎵", "Comanda la musica", "ascolto", scelta("comando", "Cosa fare", "pausa", "riprendi", "play/pausa", "avanti", "indietro", "non riprendere più"),
+                scelta("dove", "Quali app", "solo app di musica", "anche video e siti"));
         f("APRI_APP", "Applicazioni", "📦", "Apri un'app", "sopra", di("app", "Quale app", Come.APP, ""));
         f("APRI_SITO", "Applicazioni", "🌐", "Apri un sito", "sopra", testo("url", "Indirizzo (https://…)", "https://"));
         f("DNS", "Connettività", "🛡️", "VPN senza pubblicità", "vpn", scelta("stato", "Cosa fare", "accendi", "spegni", "inverti"), testo("server", "Indirizzo del DNS", "dns.adguard-dns.com"));

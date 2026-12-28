@@ -208,6 +208,64 @@ final class Esecutore {
         }
     }
 
+    /** Comanda solo i lettori di musica: YouTube, browser e altri video restano come sono. */
+    private void soloMusica(String comando) throws Exception {
+        android.content.ComponentName noi = new android.content.ComponentName(c, Notifiche.class);
+        esigi(c.getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(noi),
+                "accesso alle notifiche (serve per comandare solo le app di musica)");
+        java.util.List<android.media.session.MediaController> tutti =
+                c.getSystemService(android.media.session.MediaSessionManager.class).getActiveSessions(noi), musica = new java.util.ArrayList<>();
+        boolean altroSuona = false;
+        for (android.media.session.MediaController m : tutti) {
+            boolean audio = false;
+            try {
+                audio = c.getPackageManager().getApplicationInfo(m.getPackageName(), 0).category == android.content.pm.ApplicationInfo.CATEGORY_AUDIO;
+            } catch (android.content.pm.PackageManager.NameNotFoundException ignorato) { }
+            if (Musica.diMusica(m.getPackageName(), audio)) musica.add(m);
+            else if (suona(m)) altroSuona = true;
+        }
+        switch (comando) {
+            case "pausa":
+                for (android.media.session.MediaController m : musica) if (suona(m)) {
+                    m.getTransportControls().pause();
+                    Motore.pausate.add(m.getPackageName());
+                    Motore.pausataDaNoi = true;
+                }
+                break;
+            case "riprendi": {
+                boolean avevamo = !Motore.pausate.isEmpty();
+                // se intanto stai guardando un video, la musica non ci parte sopra
+                if (!altroSuona)
+                    for (android.media.session.MediaController m : musica)
+                        if (!avevamo || Motore.pausate.contains(m.getPackageName())) { m.getTransportControls().play(); break; }
+                // nessun lettore aperto (es. cuffie appena collegate): come il tasto play
+                if (!avevamo && tutti.isEmpty()) tasto(KeyEvent.KEYCODE_MEDIA_PLAY);
+                Motore.pausataDaNoi = false;
+                Motore.pausate.clear();
+                break;
+            }
+            default: {
+                android.media.session.MediaController scelto = null;
+                for (android.media.session.MediaController m : musica) if (scelto == null || suona(m) && !suona(scelto)) scelto = m;
+                int k = comando.equals("avanti") ? KeyEvent.KEYCODE_MEDIA_NEXT : comando.equals("indietro") ? KeyEvent.KEYCODE_MEDIA_PREVIOUS
+                        : KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE;
+                if (scelto != null) {
+                    android.media.session.MediaController.TransportControls t = scelto.getTransportControls();
+                    if (comando.equals("avanti")) t.skipToNext();
+                    else if (comando.equals("indietro")) t.skipToPrevious();
+                    else if (suona(scelto)) t.pause();
+                    else t.play();
+                } else if (tutti.isEmpty()) tasto(k);
+            }
+        }
+    }
+
+    private static boolean suona(android.media.session.MediaController m) {
+        android.media.session.PlaybackState s = m.getPlaybackState();
+        return s != null && (s.getState() == android.media.session.PlaybackState.STATE_PLAYING
+                || s.getState() == android.media.session.PlaybackState.STATE_BUFFERING);
+    }
+
     private void tasto(int codice) {
         AudioManager a = c.getSystemService(AudioManager.class);
         a.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, codice));
@@ -286,6 +344,8 @@ final class Esecutore {
                         : NotificationManager.INTERRUPTION_FILTER_ALL);
                 break;
             case "MUSICA":
+                // le automazioni fatte prima non hanno la scelta: valgono «solo app di musica»
+                if (!"anche video e siti".equals(b.s("dove")) && !"non riprendere più".equals(b.s("comando"))) { soloMusica(b.s("comando")); break; }
                 switch (b.s("comando")) {
                     case "pausa":
                         if (audio.isMusicActive()) Motore.pausataDaNoi = true;
@@ -294,7 +354,7 @@ final class Esecutore {
                     case "play/pausa": tasto(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE); break;
                     case "avanti": tasto(KeyEvent.KEYCODE_MEDIA_NEXT); break;
                     case "indietro": tasto(KeyEvent.KEYCODE_MEDIA_PREVIOUS); break;
-                    default: Motore.pausataDaNoi = false;
+                    default: Motore.pausataDaNoi = false; Motore.pausate.clear();
                 }
                 break;
             case "APRI_APP": {

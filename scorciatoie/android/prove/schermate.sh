@@ -367,6 +367,7 @@ sed "s/@SEGRETO@/$SEGRETO/" prove/dati9.json | adb shell "run-as $P sh -c 'cat >
 adb shell "run-as $P sh -c 'mkdir -p shared_prefs && cat > shared_prefs/scene.xml'" <<'XML'
 <?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><string name="tutte">[{"id":"sc1","nome":"Prova","pezzi":[{"tipo":"titolo","p":{"testo":"La mia schermata"}},{"tipo":"pulsante","p":{"testo":"Premi qui","azione":"v6","azione_nome":"V6","chiudi":"no"}},{"tipo":"campo","p":{"testo":"Scrivi qualcosa","var":"c"}},{"tipo":"interruttore","p":{"testo":"Acceso","var":"i"}},{"tipo":"cursore","p":{"testo":"Quanto","var":"q"}}]}]</string></map>
 XML
+adb shell cmd notification allow_listener $P/$P.Notifiche
 adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 5
 curl -sS --max-time 20 -X POST https://ittsmkvywqnoqyugfckh.supabase.co/rest/v1/rpc/sc_comando_invia \
   -H "apikey: $(grep -o 'CHIAVE = "[^"]*"' app/src/main/java/app/trofeo/scorciatoie/Internet.java | cut -d'"' -f2)" \
@@ -383,7 +384,8 @@ curl -sS --max-time 10 http://127.0.0.1:8723/0123456789abcdef01234567 | tee /tmp
 grep -q g-web /tmp/web.txt || { echo "::error::la risposta al comando di rete non arriva"; exit 1; }
 adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3
 tocca "Diario" || { indietro; tocca "Diario"; }; sleep 2; foto 34-diario
-for v in "g-java-42-ok" "manca la posta" g-appunti-parola-copiata g-bolla g-pulsante g-internet-ciao g-rete; do vedo "$v"; done
+for v in g-musica "g-java-42-ok" "manca la posta" g-appunti-parola-copiata g-bolla g-pulsante g-internet-ciao g-rete; do vedo "$v"; done
+if adb exec-out cat /sdcard/u.xml | grep -qF "Comanda la musica: "; then echo "::error::il comando della musica è fallito"; exit 1; fi
 
 # popup dell'aggiornamento: app vecchia, senza rete all'apertura, e poi la rete torna mentre si è in un'altra schermata
 adb shell am force-stop $P
