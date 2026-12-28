@@ -77,6 +77,10 @@ for n in E.parse('/tmp/u.xml').iter('node'):
         a=list(map(int,re.findall(r'\d+',n.get('bounds')))); x=(a[0]+a[2])//2; print(x,a[3]-3,x,a[1]+(a[3]-a[1])//2); break")
 adb shell input swipe $maniglia 800; sleep 3; dopo=$(riga_w); echo "widget: $prima -> $dopo"; [ "$prima" != "$dopo" ] || { echo "::error::il widget non cambia misura"; foto errore; exit 1; }
 foto 9c-ridotto; adb shell input keyevent BACK; sleep 1
+# un widget puo' tenere i suoi colori, e poi tornare colorato
+premi "December"; tocca "Lascia i suoi colori"; sleep 3; adb shell run-as $P cat shared_prefs/home.xml | grep -q 'widget_originali' || { echo "::error::la scelta del widget non si salva"; foto errore; exit 1; }
+foto 9d-suoi-colori; cmp -s "$OUT/9-widget.png" "$OUT/9d-suoi-colori.png" && { echo "::error::il widget non cambia colore"; exit 1; }
+premi "December"; vedo "Colora come le icone"; foto 9e-cornice-scelta; adb shell input keyevent BACK; sleep 1
 # un'app portata nella barra in basso
 porta "Clock" "$(punto Phone)"; adb shell run-as $P cat shared_prefs/home.xml | grep -q 'a|-1|[0-9]|0|com.google.android.deskclock\|c|-1|.*deskclock' || { echo "::error::non entra nella barra"; foto errore; exit 1; }
 # app portata sul bordo destro: si apre una seconda pagina

@@ -1187,7 +1187,9 @@ public class MainActivity extends Activity {
     /** La cornice con le maniglie attorno a un widget. */
     private void cornice(Casa.Cosa c, View vista) {
         chiudiCornice();
-        cornice = new Cornice(this, new Cornice.Azioni() {
+        String scelta = modo() != Colore.COLORATE ? null
+                : originale(c.widget) ? "Colora come le icone" : "Lascia i suoi colori";
+        cornice = new Cornice(this, scelta, new Cornice.Azioni() {
             @Override public void misura(android.graphics.RectF r) { nuovaMisura(c, r); }
 
             @Override public void togli() {
@@ -1196,6 +1198,15 @@ public class MainActivity extends Activity {
             }
 
             @Override public void chiudi() { chiudiCornice(); }
+
+            @Override public void colore() {
+                java.util.Set<String> lista = new java.util.HashSet<>(originali());
+                String id = String.valueOf(c.widget);
+                if (!lista.remove(id)) lista.add(id);
+                preferenze().edit().putStringSet("widget_originali", lista).apply();
+                chiudiCornice();
+                ridipingi(radice);
+            }
         });
         radice.addView(cornice, new FrameLayout.LayoutParams(-1, -1));
         attorno(cornice, c);
@@ -1639,15 +1650,25 @@ public class MainActivity extends Activity {
      * scritte colorate, quelli gia' scuri si tingono soltanto.
      */
     private void tingi(View vista) {
-        if (modo() != Colore.COLORATE) {
+        int id = vista instanceof AppWidgetHostView ? ((AppWidgetHostView) vista).getAppWidgetId() : -1;
+        if (modo() != Colore.COLORATE || originale(id)) {
             vista.setLayerType(View.LAYER_TYPE_NONE, null);
             return;
         }
         velaDiColore(vista, false);
         // il contenuto del widget arriva un attimo dopo: allora si guarda se e' chiaro
         vista.postDelayed(() -> {
-            if (modo() == Colore.COLORATE && chiaro(vista)) velaDiColore(vista, true);
+            if (modo() == Colore.COLORATE && !originale(id) && chiaro(vista)) velaDiColore(vista, true);
         }, 500);
+    }
+
+    /** I widget che l'utente vuole coi loro colori anche quando le icone sono colorate. */
+    private java.util.Set<String> originali() {
+        return preferenze().getStringSet("widget_originali", java.util.Collections.emptySet());
+    }
+
+    private boolean originale(int widgetId) {
+        return originali().contains(String.valueOf(widgetId));
     }
 
     private static boolean chiaro(View vista) {

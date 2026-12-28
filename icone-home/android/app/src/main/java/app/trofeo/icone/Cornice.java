@@ -17,6 +17,7 @@ final class Cornice extends FrameLayout {
         /** Il nuovo rettangolo scelto, nelle coordinate di questa vista. */
         void misura(RectF r);
         void togli();
+        void colore();   // colorato come le icone oppure coi suoi colori
         void chiudi();
     }
 
@@ -26,11 +27,12 @@ final class Cornice extends FrameLayout {
     private final float d;
     private final Azioni azioni;
     private final View area;          // occupa il posto del widget (serve anche a chi usa la lettura dello schermo)
-    private final TextView togli;
+    private final TextView togli, colore;
     private int lato;                 // 0 niente, 1 sinistra, 2 sopra, 3 destra, 4 sotto, 5 tutto
     private float x0, y0;
 
-    Cornice(Context c, Azioni azioni) {
+    /** «scelta» e' la scritta del pulsante del colore; null se le icone non sono colorate. */
+    Cornice(Context c, String scelta, Azioni azioni) {
         super(c);
         this.azioni = azioni;
         d = c.getResources().getDisplayMetrics().density;
@@ -38,17 +40,23 @@ final class Cornice extends FrameLayout {
         area = new View(c);
         area.setContentDescription("Cornice del widget");
         addView(area, new LayoutParams(0, 0, Gravity.TOP | Gravity.LEFT));
-        togli = new TextView(c);
-        togli.setText("✕  Togli il widget");
-        togli.setTextColor(0xFFFFFFFF);
-        togli.setTextSize(14);
-        togli.setGravity(Gravity.CENTER);
+        togli = pulsante("✕  Togli il widget", azioni::togli);
+        colore = scelta == null ? null : pulsante(scelta, azioni::colore);
+    }
+
+    private TextView pulsante(String scritta, Runnable cosa) {
+        TextView t = new TextView(getContext());
+        t.setText(scritta);
+        t.setTextColor(0xFFFFFFFF);
+        t.setTextSize(14);
+        t.setGravity(Gravity.CENTER);
         GradientDrawable g = new GradientDrawable();
         g.setColor(0xE6202026);
         g.setCornerRadius(20 * d);
-        togli.setBackground(g);
-        togli.setOnClickListener(v -> azioni.togli());
-        addView(togli, new LayoutParams(Math.round(180 * d), Math.round(40 * d), Gravity.TOP | Gravity.LEFT));
+        t.setBackground(g);
+        t.setOnClickListener(v -> cosa.run());
+        addView(t, new LayoutParams(Math.round(210 * d), Math.round(40 * d), Gravity.TOP | Gravity.LEFT));
+        return t;
     }
 
     void su(float sinistra, float sopra, float destra, float sotto) {
@@ -63,12 +71,20 @@ final class Cornice extends FrameLayout {
         a.leftMargin = Math.round(r.left);
         a.topMargin = Math.round(r.top);
         area.setLayoutParams(a);
-        LayoutParams t = (LayoutParams) togli.getLayoutParams();
-        t.leftMargin = Math.round(r.centerX() - t.width / 2f);
-        float sotto = r.bottom + 18 * d;
-        t.topMargin = Math.round(sotto + t.height < getHeight() - 30 * d || r.top < 80 * d ? sotto : r.top - t.height - 18 * d);
-        togli.setLayoutParams(t);
+        // i pulsanti sotto il widget; se non ci stanno, sopra
+        float passo = 48 * d, alti = colore == null ? 40 * d : 40 * d + passo, sotto = r.bottom + 18 * d;
+        float da = sotto + alti < getHeight() - 30 * d || r.top < alti + 40 * d ? sotto : r.top - alti - 18 * d;
+        da = Math.max(0, Math.min(da, getHeight() - alti - 30 * d));
+        metti(togli, da);
+        if (colore != null) metti(colore, da + passo);
         invalidate();
+    }
+
+    private void metti(View v, float alto) {
+        LayoutParams l = (LayoutParams) v.getLayoutParams();
+        l.leftMargin = Math.round(r.centerX() - l.width / 2f);
+        l.topMargin = Math.round(alto);
+        v.setLayoutParams(l);
     }
 
     @Override protected void dispatchDraw(Canvas tela) {
