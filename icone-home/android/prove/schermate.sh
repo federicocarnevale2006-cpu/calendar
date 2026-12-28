@@ -13,7 +13,7 @@ guasto() {
   foto errore
   python3 -c "import xml.etree.ElementTree as E; print('SCRITTE:',[n.get('text') or n.get('content-desc')+' '+n.get('bounds') for n in E.parse('/tmp/u.xml').iter('node') if n.get('text') or n.get('content-desc')])"
   adb shell dumpsys appwidget | grep -iE -B2 -A4 'trofeo' | head -60
-  adb logcat -d | grep -iE 'appwidget|trofeo' | tail -40
+  adb logcat -d -s IconeHome:I AndroidRuntime:E | tail -30
 }
 trap guasto ERR
 tocca() {
@@ -31,6 +31,21 @@ PY
 }
 vedo() { leggi; grep -qF "$1" /tmp/u.xml || { echo "::error::non vedo «$1»"; foto errore; exit 1; }; }
 sleep 8
+# tocca un punto della ruota: $1 e $2 = spostamento dal centro, in centesimi del raggio
+ruota() {
+  leggi
+  xy=$(python3 - "$1" "$2" <<'PY'
+import re, sys, xml.etree.ElementTree as E
+for n in E.parse('/tmp/u.xml').iter('node'):
+    if n.get('content-desc') == 'Ruota dei colori':
+        x1, y1, x2, y2 = map(int, re.findall(r'\d+', n.get('bounds')))
+        r = min(x2 - x1, y2 - y1) / 2 * 0.7
+        print(int((x1 + x2) / 2 + r * int(sys.argv[1]) / 100), int((y1 + y2) / 2 + r * int(sys.argv[2]) / 100)); break
+else: sys.exit('non trovo la ruota')
+PY
+)
+  adb shell input tap $xy
+}
 # il permesso per i widget lo da' l'utente con una finestra; nel telefono finto si da' da qui
 adb shell appwidget grantbind --package $P --user 0 || true
 vedo "Cerca"; vedo "Phone"; foto 1-home
@@ -50,7 +65,8 @@ t=[n.get('text') for n in E.parse(sys.argv[1]).iter('node') if ' · ' in (n.get(
 o=[x for x in t if x.startswith('Clock')] or [x for x in t if x.startswith('Calendar')] or t
 print(o[0])" <(adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb exec-out cat /sdcard/u.xml))
 tocca "$widget"; sleep 5; foto 3-widget
-echo "SCELTO: $widget"; adb shell dumpsys appwidget | grep -iE -A4 'trofeo' | head -30; adb logcat -d | grep -iE 'appwidget|trofeo' | tail -30
+adb logcat -d -s IconeHome:I
+adb shell dumpsys appwidget | grep -q 'widgets.size=0' && { echo "::error::il widget non si aggancia"; adb shell dumpsys activity activities | grep -i resumed; foto errore; exit 1; }
 # cartella in un posto vuoto
 premi "Posto 0"; tocca "Una cartella"; sleep 1; adb shell input text Google; tocca "AVANTI"; tocca "Chrome"; tocca "Drive"; tocca "Gmail"; tocca "Maps"; tocca "FATTO"; vedo "Google"
 foto 4-cartella

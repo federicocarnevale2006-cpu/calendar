@@ -30,6 +30,7 @@ import android.provider.Settings;
 import android.text.Editable;
 import android.text.TextUtils;
 import android.text.TextWatcher;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -379,7 +380,7 @@ public class MainActivity extends Activity {
         Bitmap b = Bitmap.createBitmap(lato, lato, Bitmap.Config.ARGB_8888);
         Canvas tela = new Canvas(b);
         Paint pennello = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        pennello.setColor(0x66202024);
+        pennello.setColor(0x66B0B0B8);
         tela.drawRoundRect(0, 0, lato, lato, lato * 0.26f, lato * 0.26f, pennello);
         pennello.setColor(0xFF000000);
         float margine = lato * 0.11f, passo = (lato - 2 * margine) / 3, piccola = passo * 0.86f;
@@ -655,6 +656,7 @@ public class MainActivity extends Activity {
 
     private void lega(AppWidgetProviderInfo info) {
         inArrivo = ospite.allocateAppWidgetId();
+        traccia("scelto " + info.provider.flattenToShortString());
         if (widget.bindAppWidgetIdIfAllowed(inArrivo, info.getProfile(), info.provider, null)) {
             configura();
             return;
@@ -671,6 +673,7 @@ public class MainActivity extends Activity {
 
     private void configura() {
         AppWidgetProviderInfo info = widget.getAppWidgetInfo(inArrivo);
+        traccia("legato " + (info != null));
         if (info == null) {
             annullaWidget();
             return;
@@ -696,11 +699,13 @@ public class MainActivity extends Activity {
             casa.riquadri.add(new Casa.Riquadro(inArrivo, Math.max(110, alto), false));
             salva();
             mostraWidget();
+            traccia("aggiunto, alto " + alto);
         }
         inArrivo = -1;
     }
 
     private void annullaWidget() {
+        traccia("annullato");
         if (inArrivo >= 0) ospite.deleteAppWidgetId(inArrivo);
         inArrivo = -1;
     }
@@ -708,6 +713,7 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int richiesta, int esito, Intent dati) {
         super.onActivityResult(richiesta, esito, dati);
         if (richiesta != CHIEDI_WIDGET && richiesta != CONFIGURA_WIDGET) return;
+        traccia("risposta " + richiesta + " " + esito);
         if (esito != RESULT_OK) annullaWidget();
         else if (richiesta == CHIEDI_WIDGET) configura();
         else tieni();
@@ -857,6 +863,11 @@ public class MainActivity extends Activity {
     }
 
     // ---------------------------------------------------------------- aiuti
+
+    /** Solo i passaggi dei widget, per capire i problemi: nel registro non finiscono dati personali. */
+    private static void traccia(String cosa) {
+        Log.i("IconeHome", cosa);
+    }
 
     private void apri(Voce v) {
         try {
