@@ -1630,22 +1630,58 @@ public class MainActivity extends Activity {
             for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) ridipingi(((ViewGroup) v).getChildAt(i));
     }
 
-    /** Con le icone colorate anche i widget prendono il colore, come su iPhone. */
+    /**
+     * Con le icone colorate anche i widget prendono il colore, come su iPhone: quelli chiari diventano scuri con le
+     * scritte colorate, quelli gia' scuri si tingono soltanto.
+     */
     private void tingi(View vista) {
         if (modo() != Colore.COLORATE) {
             vista.setLayerType(View.LAYER_TYPE_NONE, null);
             return;
         }
+        velaDiColore(vista, false);
+        // il contenuto del widget arriva un attimo dopo: allora si guarda se e' chiaro
+        vista.postDelayed(() -> {
+            if (modo() == Colore.COLORATE && chiaro(vista)) velaDiColore(vista, true);
+        }, 500);
+    }
+
+    private static boolean chiaro(View vista) {
+        if (vista.getWidth() <= 0 || vista.getHeight() <= 0) return false;
+        try {
+            Bitmap b = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(b);
+            c.scale(48f / vista.getWidth(), 48f / vista.getHeight());
+            vista.draw(c);
+            float somma = 0;
+            int quanti = 0;
+            for (int y = 0; y < 48; y++)
+                for (int x = 0; x < 48; x++) {
+                    int p = b.getPixel(x, y);
+                    if ((p >>> 24) < 200) continue;
+                    somma += Tinta.luce(p);
+                    quanti++;
+                }
+            return quanti > 0 && somma / quanti > 0.55f;
+        } catch (RuntimeException e) {
+            return false;   // widget che non si lascia disegnare: resta tinto e basta
+        }
+    }
+
+    private void velaDiColore(View vista, boolean inverti) {
         int t = colore.tinta();
-        float r = ((t >> 16) & 255) / 255f, g = ((t >> 8) & 255) / 255f, b = (t & 255) / 255f;
-        android.graphics.ColorMatrix m = new android.graphics.ColorMatrix(new float[]{
-                .2126f * r, .7152f * r, .0722f * r, 0, 0,
-                .2126f * g, .7152f * g, .0722f * g, 0, 0,
-                .2126f * b, .7152f * b, .0722f * b, 0, 0,
-                0, 0, 0, 1, 0});
+        float[] m = new float[20];
+        float[] luce = {.2126f, .7152f, .0722f};
+        for (int canale = 0; canale < 3; canale++) {
+            float acceso = ((t >> (16 - 8 * canale)) & 255) / 255f, fondo = 0.14f;
+            float quanto = inverti ? fondo - acceso : acceso;
+            for (int k = 0; k < 3; k++) m[canale * 5 + k] = luce[k] * quanto;
+            m[canale * 5 + 4] = inverti ? acceso * 255 : 0;
+        }
+        m[18] = 1;
         Paint p = new Paint();
         p.setColorFilter(new android.graphics.ColorMatrixColorFilter(m));
-        // disegnato dal processore: un widget sta fermo, e il filtro sulla scheda grafica blocca il telefono di prova
+        // disegnato dal processore: un widget sta fermo
         vista.setLayerType(View.LAYER_TYPE_SOFTWARE, p);
     }
 
