@@ -307,18 +307,20 @@ adb shell input keyevent HOME; sleep 2
 dpi=$(adb shell wm density | grep -o '[0-9]*' | tail -1); larga=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | cut -dx -f1)
 for dp in 80 95 110 125; do adb shell input tap $((larga / 2)) $((dp * dpi / 160)); sleep 1; done
 adb shell cmd statusbar expand-notifications; sleep 3; foto 27-pulsanti
-# i pulsanti si vedono solo con la notifica aperta: la si trascina in giù
+# i pulsanti si vedono solo con la notifica aperta: si tocca la freccia «Expand» che segue il suo testo
 if ! tocca "Vai" && ! tocca "VAI"; then
   adb exec-out cat /sdcard/u.xml > /tmp/u.xml
   xy=$(python3 - <<'PY'
 import re, xml.etree.ElementTree as E
+vista = False
 for n in E.parse('/tmp/u.xml').iter('node'):
-    if n.get('text') in ('Scegli', 'Prova'):
+    vista = vista or n.get('text') == 'Scegli'
+    if vista and n.get('content-desc') == 'Expand':
         a = list(map(int, re.findall(r'\d+', n.get('bounds'))))
-        print((a[0] + a[2]) // 2, (a[1] + a[3]) // 2, (a[0] + a[2]) // 2, (a[1] + a[3]) // 2 + 500); break
+        print((a[0] + a[2]) // 2, (a[1] + a[3]) // 2); break
 PY
 )
-  [ -n "$xy" ] && adb shell input swipe $xy 400; sleep 2
+  [ -n "$xy" ] && adb shell input tap $xy; sleep 2
   tocca "Vai" || tocca "VAI" || adb exec-out cat /sdcard/u.xml | grep -o 'text="[^"]\+"\|content-desc="[^"]\+"' | tr '\n' ' '
 fi
 sleep 2
