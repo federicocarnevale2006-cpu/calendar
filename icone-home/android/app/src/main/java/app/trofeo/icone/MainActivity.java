@@ -97,6 +97,7 @@ public class MainActivity extends Activity {
     private FrameLayout velo;                                  // la cartella aperta
     private EditText cerca;
     private Cornice cornice;
+    private boolean toccando, daMostrare;
     private Pannello aperto;                                   // il menu o la finestra a video
     private int altoSicuro, bassoSicuro;                       // le fasce di sistema (e la tastiera)
 
@@ -212,6 +213,15 @@ public class MainActivity extends Activity {
         ditoX = e.getRawX();
         ditoY = e.getRawY();
         int cosa = e.getActionMasked();
+        if (cosa == MotionEvent.ACTION_DOWN) toccando = true;
+        else if (cosa == MotionEvent.ACTION_UP || cosa == MotionEvent.ACTION_CANCEL) {
+            toccando = false;
+            if (daMostrare) davanti.post(() -> {
+                if (!daMostrare || toccando || presa != null) return;
+                daMostrare = false;
+                mostra();
+            });
+        }
         if (presaPagina >= 0) {
             if (cosa == MotionEvent.ACTION_MOVE) trascinaPagina();
             else if (cosa == MotionEvent.ACTION_UP || cosa == MotionEvent.ACTION_CANCEL) lasciaPagina();
@@ -460,7 +470,10 @@ public class MainActivity extends Activity {
                 // tutte le app sulle pagine, anche quelle appena installate
                 if (casa.completa(ids) || primo) salva();
                 filtra();
-                if (presa == null) mostra();
+                traccia("app lette");
+                // col dito sullo schermo non si ridisegna: si perderebbe quello che sta facendo
+                if (presa == null && !toccando) mostra();
+                else daMostrare = true;
             });
         });
     }
@@ -911,6 +924,7 @@ public class MainActivity extends Activity {
     /** Tenendo premuto si «prende» in mano: si trascina, oppure si lascia li' per avere il menu. */
     private void prendi(Casa.Cosa c, String id, View da) {
         if (presa != null || da.getWidth() == 0) return;
+        traccia("preso");
         presa = c;
         daCartella = id;
         vistaPresa = da;

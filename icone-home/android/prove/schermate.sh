@@ -56,7 +56,7 @@ for n in E.parse('/tmp/u.xml').iter('node'):
         a=list(map(int,re.findall(r'\d+',n.get('bounds')))); print((a[0]+a[2])//2,(a[1]+a[3])//2); break
 else: sys.exit('non trovo '+sys.argv[1])" "$1"; }
 non_vedo() { leggi; if grep -qF "\"$1\"" /tmp/u.xml; then echo "::error::vedo ancora «$1»"; foto errore; exit 1; fi; }
-premi() { xy=$(punto "$1"); adb shell input swipe $xy $xy 900; sleep 2; }
+premi() { xy=$(punto "$1"); adb shell input swipe $xy $xy 1200; sleep 3; }
 porta() { da=$(punto "$1"); a="$2"; adb shell input draganddrop $da $a 2000; sleep 2; }
 # tutte le app sono gia' sulla home
 vedo "Cerca"; vedo "Phone"; vedo "Settings"; vedo "Chrome"; vedo "Maps"; foto 1-home
