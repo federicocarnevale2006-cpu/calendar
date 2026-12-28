@@ -302,7 +302,10 @@ adb shell settings put secure enabled_accessibility_services $P/$P.Accesso
 adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 6
 adb shell svc wifi disable; sleep 8
 foto 26-veli
-tocca "Toccami qui"; sleep 2
+# il riquadro sopra lo schermo non compare nell'elenco degli elementi: si tocca dov'è, in alto al centro, stando sulla home
+adb shell input keyevent HOME; sleep 2
+dpi=$(adb shell wm density | grep -o '[0-9]*' | tail -1); larga=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | cut -dx -f1)
+for dp in 80 95 110 125; do adb shell input tap $((larga / 2)) $((dp * dpi / 160)); sleep 1; done
 adb shell cmd statusbar expand-notifications; sleep 3; foto 27-pulsanti
 tocca "Vai" || tocca "VAI"; sleep 2
 adb shell cmd statusbar collapse; sleep 2
