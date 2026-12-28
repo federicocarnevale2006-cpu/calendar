@@ -82,7 +82,7 @@ tocca "Settings"; sleep 3
 adb shell dumpsys activity activities | grep -m1 -i resumed | grep -q com.android.settings || { echo "::error::l'app non si apre"; exit 1; }
 adb shell input keyevent HOME; sleep 3; vedo "Google"
 # colore
-vuoto; tocca "Colore delle icone"; ruota -50 80; tocca "APPLICA"; foto 7-verde
+premi "⌕  Cerca"; tocca "Colore delle icone"; ruota -50 80; tocca "APPLICA"; foto 7-verde
 cmp -s "$OUT/4-cartella.png" "$OUT/7-verde.png" && { echo "::error::il colore non cambia"; exit 1; }
 # la home resta dopo essere stata chiusa
 adb shell am force-stop $P; adb shell input keyevent HOME; sleep 6; vedo "Google"
