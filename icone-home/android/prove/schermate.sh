@@ -106,6 +106,7 @@ PY
 adb push /tmp/sfondo.png /data/local/tmp/s.png >/dev/null
 adb shell "cat /data/local/tmp/s.png | run-as $P sh -c 'mkdir -p files && cat > files/sfondo.jpg'"
 adb shell am force-stop $P; adb shell input keyevent HOME; sleep 6; vedo "Cartella"; foto 10-vetro
+tocca "Cartella"; sleep 1; foto 10b-cartella-vetro; adb shell input keyevent BACK; sleep 2; vedo "Cartella"; foto 10c-rientro
 premi "⌕  Cerca"; tocca_d "Trasparenza"; vedo "Sfocatura"; foto 11-regolazioni; tocca "Fatto"; sleep 1
 # il foglio «Personalizza»: i quattro aspetti e le barre del colore
 entra_stile() { echo "STILE modifica"; adb shell input swipe 540 1500 540 1500 900; sleep 3; vedo "Sfondo e stile"; echo "STILE foglio"; tocca_d "Sfondo e stile"; sleep 4; echo "STILE aperto"; vedo "Colorate"; }

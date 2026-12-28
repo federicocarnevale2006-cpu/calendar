@@ -76,7 +76,7 @@ public class MainActivity extends Activity {
         Tinta.Strati strati;   // disegno staccato dal fondo: si calcola una volta sola
     }
 
-    private static final int CHIEDI_WIDGET = 1, CONFIGURA_WIDGET = 2, SCEGLI_FOTO = 3;
+    private static final int CHIEDI_WIDGET = 1, CONFIGURA_WIDGET = 2, SCEGLI_FOTO = 3, SCEGLI_FILE = 4;
     private static final long OGNI = 60 * 60_000L;          // un controllo all'ora al massimo
     private static final long RIPROPONI = 6 * 60 * 60_000L; // dopo «Più tardi»
 
@@ -318,14 +318,17 @@ public class MainActivity extends Activity {
         tastoNuova.setVisibility(View.GONE);
         pagina.addView(tastoNuova, new LinearLayout.LayoutParams(-1, dp(32)));
 
-        pillola = testo("⌕  Cerca", 14);
-        pillola.setPadding(dp(20), 0, dp(20), 0);
-        pillola.setBackground(vetro.lastra(pillola, dp(18)));
+        // misure prese dalla home di Honor, in rapporto alla larghezza dello schermo
+        int largo = getResources().getDisplayMetrics().widthPixels;
+        pillola = testo("⌕  Cerca", 12);
+        pillola.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, largo * 0.031f);
+        pillola.setIncludeFontPadding(false);
+        pillola.setBackground(vetro.lastra(pillola, largo * 0.031f));
         pillola.setOnClickListener(v -> apriCassetto());
         pillola.setOnLongClickListener(v -> entraModifica());
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, dp(36));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(Math.round(largo * 0.18f), Math.round(largo * 0.062f));
         p.gravity = Gravity.CENTER_HORIZONTAL;
-        p.setMargins(0, dp(4), 0, dp(8));
+        p.setMargins(0, dp(4), 0, Math.round(largo * 0.02f));
         pagina.addView(pillola, p);
 
         barra = new LinearLayout(this);
@@ -868,19 +871,30 @@ public class MainActivity extends Activity {
         pallino.setShadowLayer(0, 0, 0, 0);
     }
 
+    /** La cartella aperta come su Honor: niente riquadro, tutto lo sfondo sfocato e le app sopra. */
     private void apriCartella(Casa.Cosa c) {
         chiudiCartella();
+        int largo = getResources().getDisplayMetrics().widthPixels;
         velo = new FrameLayout(this);
-        pagina.setAlpha(0);   // le icone si nascondono, lo sfondo resta com'e'
+        pagina.setAlpha(0);   // le icone si nascondono, resta lo sfondo
+        ImageView dietroVelo = new ImageView(this);
+        dietroVelo.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        dietroVelo.setImageBitmap(vetro.sfocata());
+        velo.addView(dietroVelo, new FrameLayout.LayoutParams(-1, -1));
+        View scuro = new View(this);
+        scuro.setBackgroundColor(0x4D000000);
+        velo.addView(scuro, new FrameLayout.LayoutParams(-1, -1));
+        sfocaDietro(vetro.sfocata() == null);
         velo.setOnClickListener(v -> chiudiCartella());
+
         LinearLayout scheda = colonna();
-        scheda.setClickable(true);
-        scheda.setPadding(dp(12), dp(12), dp(12), dp(16));
-        scheda.setBackground(vetro.lastra(scheda, dp(28)));
-        TextView titolo = testo(c.nome, 20);
+        scheda.setGravity(Gravity.CENTER_HORIZONTAL);
+        TextView titolo = testo(c.nome, 30);
+        titolo.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         titolo.setOnClickListener(v -> rinomina(c));
-        scheda.addView(titolo, new LinearLayout.LayoutParams(-1, dp(44)));
+        scheda.addView(titolo, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout corpo = colonna();
+        corpo.setClickable(false);
         LinearLayout riga = null;
         int n = 0;
         for (String id : c.app) {
@@ -888,17 +902,19 @@ public class MainActivity extends Activity {
             if (v == null) continue;
             if (n % 3 == 0) {
                 riga = new LinearLayout(this);
-                riga.setPadding(0, dp(8), 0, dp(8));
+                riga.setPadding(0, Math.round(largo * 0.045f), 0, 0);
                 corpo.addView(riga);
             }
             LinearLayout cella = colonna();
             cella.setGravity(Gravity.CENTER_HORIZONTAL);
             ImageView figura = new ImageView(this);
             figura.setImageBitmap(icona(v));
+            figura.setTag(v);
             cella.addView(figura, new LinearLayout.LayoutParams(latoIcona(), latoIcona()));
             TextView t = testo(v.nome, 12);
             t.setSingleLine(true);
             t.setEllipsize(TextUtils.TruncateAt.END);
+            t.setPadding(0, dp(6), 0, 0);
             cella.addView(t);
             cella.setOnClickListener(x -> {
                 chiudiCartella();
@@ -914,16 +930,28 @@ public class MainActivity extends Activity {
         }
         while (riga != null && riga.getChildCount() < 3) riga.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         ScrollView scorri = new ScrollView(this);
+        scorri.setVerticalScrollBarEnabled(false);
         scorri.addView(corpo);
-        scheda.addView(scorri, new LinearLayout.LayoutParams(-1, -2));
+        scheda.addView(scorri, new LinearLayout.LayoutParams(Math.round(largo * 0.78f), -2));
         FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER);
-        p.setMargins(dp(28), dp(80), dp(28), dp(80));
+        p.setMargins(0, dp(72), 0, dp(56));
         velo.addView(scheda, p);
         radice.addView(velo, radice.indexOfChild(cestino));
     }
 
+    /** Con lo sfondo del telefono la sfocatura la puo' fare solo Android, e non tutti i telefoni la permettono. */
+    private void sfocaDietro(boolean si) {
+        if (android.os.Build.VERSION.SDK_INT < 31) return;
+        android.view.WindowManager.LayoutParams w = getWindow().getAttributes();
+        if (si) w.flags |= android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND;
+        else w.flags &= ~android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND;
+        w.setBlurBehindRadius(si ? dp(30) : 0);
+        getWindow().setAttributes(w);
+    }
+
     private void chiudiCartella() {
         if (velo == null) return;
+        sfocaDietro(false);
         radice.removeView(velo);
         pagina.setAlpha(1);
         velo = null;
@@ -1451,6 +1479,7 @@ public class MainActivity extends Activity {
                 dillo("Non riesco a leggere questa foto");
             }
         }
+        if (richiesta == SCEGLI_FILE && esito == RESULT_OK && dati != null && dati.getData() != null) importa(dati.getData());
         if (richiesta != CHIEDI_WIDGET && richiesta != CONFIGURA_WIDGET) return;
         traccia("risposta " + richiesta + " " + esito);
         if (esito != RESULT_OK) annullaWidget();
@@ -1549,6 +1578,8 @@ public class MainActivity extends Activity {
     private void impostazioni() {
         pannello().titolo("Impostazioni")
                 .riga("Cambia home (torna a Honor)", null, this::cambiaHome)
+                .riga("Importa disposizione", null, this::scegliDisposizione)
+                .riga("Torna alla disposizione di prima", null, this::disposizioneDiPrima)
                 .riga("Cerca aggiornamenti", null, () -> controlla(true))
                 .nota("Icone Home " + versione())
                 .mostra(radice);
@@ -1561,6 +1592,57 @@ public class MainActivity extends Activity {
         } catch (RuntimeException e) {
             dillo("Non trovo da dove scegliere la foto");
         }
+    }
+
+    private void scegliDisposizione() {
+        try {
+            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("*/*"), SCEGLI_FILE);
+        } catch (RuntimeException e) {
+            dillo("Non trovo da dove scegliere il file");
+        }
+    }
+
+    /** Legge il file scelto e, dopo conferma, mette le app come dice. La disposizione di adesso si tiene da parte. */
+    private void importa(Uri da) {
+        List<String[]> app = new ArrayList<>();
+        for (Voce v : voci) app.add(new String[]{v.id, v.nome});
+        Importa.Esito esito;
+        try (java.io.InputStream in = getContentResolver().openInputStream(da)) {
+            esito = Importa.leggi(Importa.testo(in), app, casa);
+        } catch (java.io.IOException | RuntimeException e) {
+            dillo("Non riesco a leggere questo file");
+            return;
+        }
+        if (esito == null) {
+            dillo("Questo file non è una disposizione per questo telefono");
+            return;
+        }
+        Pannello p = pannello().titolo("Importare la disposizione?")
+                .nota("Metto a posto " + esito.messe + " app. Quella di adesso resta salvata.");
+        if (!esito.mancanti.isEmpty()) p.nota("Non trovate: " + TextUtils.join(", ", esito.mancanti));
+        p.riga("Importa", null, () -> {
+            preferenze().edit().putString("casa_prima", casa.scrivi()).apply();
+            casa = esito.casa;
+            salva();
+            mostra();
+        }).riga("Annulla", null, () -> { }).mostra(radice);
+    }
+
+    private void disposizioneDiPrima() {
+        String prima = preferenze().getString("casa_prima", null);
+        if (prima == null) {
+            dillo("Non c'è una disposizione di prima");
+            return;
+        }
+        String adesso = casa.scrivi();
+        casa = Casa.leggi(prima);
+        preferenze().edit().putString("casa_prima", adesso).apply();
+        List<String> ids = new ArrayList<>();
+        for (Voce v : voci) ids.add(v.id);
+        casa.completa(ids);
+        salva();
+        mostra();
     }
 
     private void caricaSfondo() {

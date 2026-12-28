@@ -7,7 +7,7 @@ final class Sfocatura {
     static void sfoca(int[] px, int larghezza, int altezza, int raggio) {
         if (raggio < 1) return;
         int[] appoggio = new int[px.length];
-        for (int giro = 0; giro < 2; giro++) {
+        for (int giro = 0; giro < 3; giro++) {
             passa(px, appoggio, larghezza, altezza, raggio, 1, larghezza);
             passa(appoggio, px, altezza, larghezza, raggio, larghezza, 1);
         }
