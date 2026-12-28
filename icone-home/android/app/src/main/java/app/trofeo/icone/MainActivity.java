@@ -405,9 +405,9 @@ public class MainActivity extends Activity {
             android.graphics.Insets s = i.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()
                     | WindowInsets.Type.ime());
             pagina.setPadding(s.left, s.top, s.right, s.bottom);
-            LinearLayout.LayoutParams griglia = (LinearLayout.LayoutParams) pagine.getLayoutParams();
-            griglia.topMargin = Math.max(0, Math.round(getResources().getDisplayMetrics().widthPixels * 0.1375f) - s.top);
-            pagine.setLayoutParams(griglia);
+            LinearLayout.LayoutParams misure = (LinearLayout.LayoutParams) pagine.getLayoutParams();
+            misure.topMargin = Math.max(0, Math.round(getResources().getDisplayMetrics().widthPixels * 0.1375f) - s.top);
+            pagine.setLayoutParams(misure);
             cassetto.setPadding(s.left + dp(8), s.top, s.right + dp(8), s.bottom);
             altoSicuro = s.top;
             bassoSicuro = s.bottom;
