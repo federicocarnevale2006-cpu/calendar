@@ -21,7 +21,7 @@
     {
      "tipo": "VAR_SOMMA",
      "p": {
-      "nome": "giri",
+      "nome": "g8giri",
       "quanto": "1"
      }
     },
@@ -29,7 +29,7 @@
      "tipo": "SE",
      "p": {
       "c_tipo": "S_VAR",
-      "c_nome": "giri",
+      "c_nome": "g8giri",
       "c_confronto": "minore di",
       "c_valore": "3"
      }
@@ -47,7 +47,7 @@
     {
      "tipo": "REGISTRO",
      "p": {
-      "testo": "g-giri-{v:giri}"
+      "testo": "g-giri-{v:g8giri}"
      }
     }
    ]
