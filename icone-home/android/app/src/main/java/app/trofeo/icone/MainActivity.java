@@ -1645,7 +1645,8 @@ public class MainActivity extends Activity {
                 0, 0, 0, 1, 0});
         Paint p = new Paint();
         p.setColorFilter(new android.graphics.ColorMatrixColorFilter(m));
-        vista.setLayerType(View.LAYER_TYPE_HARDWARE, p);
+        // disegnato dal processore: un widget sta fermo, e il filtro sulla scheda grafica blocca il telefono di prova
+        vista.setLayerType(View.LAYER_TYPE_SOFTWARE, p);
     }
 
     private String versione() {

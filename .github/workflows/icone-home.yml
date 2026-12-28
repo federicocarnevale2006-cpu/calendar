@@ -84,6 +84,9 @@ jobs:
       - name: Schermate
         working-directory: icone-home/android
         run: ./prove/schermate.sh "$GITHUB_WORKSPACE/schermate"
+      - name: Registro del telefono finto se qualcosa va storto
+        if: failure()
+        run: tail -60 /tmp/emu.log
       # Le foto (solo dati inventati) anche nel registro della prova, per guardarle senza scaricare l'archivio.
       - name: Foto in piccolo
         if: always()
@@ -93,7 +96,8 @@ jobs:
           python3 - <<'PY'
           import base64, glob, io
           from PIL import Image
-          f = sorted(glob.glob('*.png'))
+          import os
+          f = sorted(x for x in glob.glob('*.png') if os.path.getsize(x))
           ims = [Image.open(x).convert('RGB') for x in f]
           w = 360; h = ims[0].height * w // ims[0].width
           tutto = Image.new('RGB', (w * 4 + 30, h * ((len(ims) + 3) // 4) + 10 * ((len(ims) - 1) // 4)), '#888')
