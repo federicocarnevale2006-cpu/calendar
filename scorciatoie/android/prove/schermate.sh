@@ -293,6 +293,28 @@ vedo "meeting tomorrow"
 vedo "minuti"
 adb exec-out cat /sdcard/u.xml | grep -o 'text="[^"]*g-[^"]*"'
 
+# terzo gruppo: pulsanti di notifica, testo toccato, impostazione cambiata, cronometro
+adb shell am force-stop $P
+adb shell "run-as $P sh -c 'cat > files/automazioni.json'" < prove/dati7.json
+adb shell appops set $P WRITE_SETTINGS allow
+adb shell settings put system screen_off_timeout 60000
+adb shell settings put secure enabled_accessibility_services $P/$P.Accesso
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 6
+adb shell svc wifi disable; sleep 8
+foto 26-veli
+tocca "Toccami qui"; sleep 2
+adb shell cmd statusbar expand-notifications; sleep 3; foto 27-pulsanti
+tocca "Vai" || tocca "VAI"; sleep 2
+adb shell cmd statusbar collapse; sleep 2
+adb shell settings put system screen_off_timeout 120000; sleep 20
+adb shell svc wifi enable; sleep 4
+adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3
+tocca "Diario"; sleep 2; foto 28-terzo-gruppo
+for v in g-fatto g-pulsante g-toccato "g-impostazione 120000" g-crono g-solo; do vedo "$v"; done
+if adb exec-out cat /sdcard/u.xml | grep -qF "✖"; then adb exec-out cat /sdcard/u.xml | grep -o 'text="[^"]*✖[^"]*"'; echo "::error::un'azione è fallita"; exit 1; fi
+adb shell settings put system screen_off_timeout 600000
+adb shell settings put secure enabled_accessibility_services none
+
 # popup dell'aggiornamento: app vecchia, senza rete all'apertura, e poi la rete torna mentre si è in un'altra schermata
 adb shell am force-stop $P
 adb install -r -d -g "$RUNNER_TEMP/vecchia.apk" >/dev/null

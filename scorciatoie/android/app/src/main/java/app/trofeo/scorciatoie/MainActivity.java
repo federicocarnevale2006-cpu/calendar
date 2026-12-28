@@ -50,7 +50,7 @@ public final class MainActivity extends Activity {
     private final List<String> daUnire = new ArrayList<>();  // chi entra nella stessa scheda al salvataggio
     private Aggiornamento aggiornamento;
     private int nuovaBuild, proposta;
-    private static final int IMMAGINE = 9, SCEGLI_FILE = 41, SCEGLI_CARTELLA = 42, SCEGLI_SCORCIATOIA = 43;
+    private static final int IMMAGINE = 9, SCEGLI_FILE = 41, SCEGLI_CARTELLA = 42, SCEGLI_SCORCIATOIA = 43, SCEGLI_SUONERIA = 44;
     private Fatto sceltaImmagine;
     private long ultimoControllo, lasciata;
     private final android.os.Handler giroControllo = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -676,6 +676,15 @@ public final class MainActivity extends Activity {
                 break;
             }
             case SCORCIATOIA: scorciatoiaAltraApp(c, avanti); break;
+            case SUONERIA: {
+                sceltaImmagine = avanti;
+                int tipo = "notifiche".equals(b.s("tipo")) ? android.media.RingtoneManager.TYPE_NOTIFICATION
+                        : "sveglia".equals(b.s("tipo")) ? android.media.RingtoneManager.TYPE_ALARM : android.media.RingtoneManager.TYPE_RINGTONE;
+                startActivityForResult(new Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER)
+                        .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE, tipo)
+                        .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false), SCEGLI_SUONERIA);
+                break;
+            }
             case TAG: preparaTag(avanti); break;
             case CODICE: collegamento(t, b, c, avanti); break;
             case CONDIZIONE:
@@ -953,6 +962,13 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int che, int esito, Intent dati) {
         if (che == SCEGLI_SCORCIATOIA && esito == RESULT_OK && dati != null) { scorciatoiaScelta(dati); return; }
+        if (che == SCEGLI_SUONERIA && esito == RESULT_OK && dati != null) {
+            android.net.Uri u = dati.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
+            if (u == null || sceltaImmagine == null) return;
+            android.media.Ringtone suono = android.media.RingtoneManager.getRingtone(this, u);
+            sceltaImmagine.con(u.toString(), suono == null ? "suono scelto" : suono.getTitle(this));
+            return;
+        }
         if (esito != RESULT_OK || dati == null || dati.getData() == null) return;
         try {
             if (che == IMMAGINE) {
@@ -976,7 +992,7 @@ public final class MainActivity extends Activity {
                 try (InputStream in = getContentResolver().openInputStream(dati.getData())) { b = App.leggi(in, 1_000_000); }
                 List<Automazione> nuove = Automazione.leggiTutte(new String(b, StandardCharsets.UTF_8));
                 new Foglio(st, "Aggiungere " + nuove.size() + " automazioni?")
-                        .testo("Arrivano spente: controllale e accendile." + (nuove.stream().anyMatch(x -> x.quando.stream().anyMatch(y -> y.tipo.equals("WEBHOOK") || y.tipo.equals("INTENT_RICEVUTO"))) || nuove.stream().anyMatch(x -> x.fai.stream().anyMatch(y -> y.tipo.equals("WEB") || y.tipo.equals("SMS_INVIA") || y.tipo.equals("WHATSAPP") || y.tipo.equals("CHIAMA_SUBITO") || y.tipo.equals("NOTIFICA_RISPONDI") || y.tipo.equals("VIDEO") || y.tipo.equals("METEO") || y.tipo.equals("INTENT_INVIA") || y.tipo.equals("SHELL") || y.tipo.equals("INTERRUTTORE_SHIZUKU") || y.tipo.equals("CHIUDI_APP") || y.tipo.equals("OCR_LEGGI") || y.tipo.equals("JAVASCRIPT") || y.tipo.equals("AI_CHIEDI") || y.tipo.equals("APP_ATTIVA") || y.tipo.equals("RIAVVIA") || y.tipo.equals("UDP") || y.tipo.equals("PING") || y.tipo.equals("FILE_SPOSTA") || y.tipo.equals("FILE_NUOVO_METTI") || y.tipo.equals("HOTSPOT_SHIZUKU") || y.tipo.equals("SCHERMO_LEGGI") || y.tipo.equals("NOTIFICHE_ELENCO") || y.tipo.equals("FOTO") || y.tipo.equals("REGISTRA") || y.tipo.startsWith("TOCCA") || y.tipo.equals("SCRIVI_CAMPO")))
+                        .testo("Arrivano spente: controllale e accendile." + (nuove.stream().anyMatch(x -> x.quando.stream().anyMatch(y -> y.tipo.equals("WEBHOOK") || y.tipo.equals("INTENT_RICEVUTO"))) || nuove.stream().anyMatch(x -> x.fai.stream().anyMatch(y -> y.tipo.equals("WEB") || y.tipo.equals("SMS_INVIA") || y.tipo.equals("WHATSAPP") || y.tipo.equals("CHIAMA_SUBITO") || y.tipo.equals("NOTIFICA_RISPONDI") || y.tipo.equals("VIDEO") || y.tipo.equals("METEO") || y.tipo.equals("INTENT_INVIA") || y.tipo.equals("SHELL") || y.tipo.equals("INTERRUTTORE_SHIZUKU") || y.tipo.equals("CHIUDI_APP") || y.tipo.equals("OCR_LEGGI") || y.tipo.equals("JAVASCRIPT") || y.tipo.equals("AI_CHIEDI") || y.tipo.equals("IMPOSTAZIONE") || y.tipo.equals("MODO_AUTO") || y.tipo.equals("BLOCCA_TOCCHI") || y.tipo.equals("APP_ATTIVA") || y.tipo.equals("RIAVVIA") || y.tipo.equals("UDP") || y.tipo.equals("PING") || y.tipo.equals("FILE_SPOSTA") || y.tipo.equals("FILE_NUOVO_METTI") || y.tipo.equals("HOTSPOT_SHIZUKU") || y.tipo.equals("SCHERMO_LEGGI") || y.tipo.equals("NOTIFICHE_ELENCO") || y.tipo.equals("FOTO") || y.tipo.equals("REGISTRA") || y.tipo.startsWith("TOCCA") || y.tipo.equals("SCRIVI_CAMPO")))
                                 ? "\n\nAttenzione: alcune mandano dati o SMS, toccano lo schermo, scattano o registrano da sole. Controllale bene prima di accenderle." : ""))
                         .pulsante("Aggiungi", true, 0, () -> {
                             for (Automazione a : nuove) { a.id = ""; a.attiva = false;

@@ -102,7 +102,7 @@ final class Esecutore {
             p.gravity = android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL;
             p.y = s.dp(48);
             Runnable via = () -> { if (t.isAttachedToWindow()) w.removeView(t); };
-            t.setOnClickListener(v -> via.run());      // un tocco lo chiude
+            t.setOnClickListener(v -> { via.run(); Motore.manda(c, new Regole.Evento("TESTO_TOCCATO", "testo", testo)); });      // un tocco lo chiude
             try { w.addView(t, p); } catch (RuntimeException x) { App.nota("Non riesco a mostrare il testo"); return; }
             new Handler(Looper.getMainLooper()).postDelayed(via, secondi * 1000L);
         });
@@ -735,6 +735,63 @@ final class Esecutore {
                 break;
             }
             case "ESPORTA_DIARIO": salva("Diario Scorciatoie", String.join("\n", App.diario())); break;
+            case "NOTIFICA_PULSANTI": {
+                int nid = (int) (System.nanoTime() & 0x7fffffff);
+                boolean alto = b.s("come").startsWith("scende");
+                if (alto) nm.createNotificationChannel(new android.app.NotificationChannel("alto", "Avvisi che scendono dall'alto", NotificationManager.IMPORTANCE_HIGH));
+                Notification.Builder n = new Notification.Builder(c, alto ? "alto" : App.CANALE_AVVISI).setSmallIcon(R.drawable.ic_tasto)
+                        .setContentTitle(riempi(b.s("titolo"), e)).setContentText(riempi(b.s("testo"), e)).setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true);
+                for (int k = 1; k <= 3; k++) {
+                    String scritta = b.s("p" + k).trim();
+                    if (scritta.isEmpty()) continue;
+                    Intent x = new Intent(c, Motore.class).setAction(Motore.EVENTO).setData(Uri.parse("pulsante://" + nid + "/" + k))
+                            .putExtra("tipo", "NOTIFICA_PULSANTE").putExtra("d_testo", scritta).putExtra("notifica", nid);
+                    n.addAction(new Notification.Action.Builder(null, scritta,
+                            android.app.PendingIntent.getForegroundService(c, 0, x, android.app.PendingIntent.FLAG_IMMUTABLE)).build());
+                }
+                nm.notify(nid, n.build());
+                break;
+            }
+            case "LUCE_BORDO":
+                esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
+                Schermi.bordo(c, b.s("colore"), Math.max(1, Math.min(60, b.n("secondi", 5))));
+                break;
+            case "OSCURA":
+                esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
+                Schermi.oscura(c, "togli".equals(b.s("cosa")) ? 0 : Math.max(10, b.n("percento", 50)));
+                break;
+            case "BLOCCA_TOCCHI":
+                esigi(Settings.canDrawOverlays(c), "Mostra sopra le altre app");
+                Schermi.blocca(c, Math.max(5, Math.min(600, b.n("secondi", 30))));
+                break;
+            case "ROTAZIONE_BLOCCA": {
+                esigi(Settings.System.canWrite(c), "Modifica impostazioni");
+                boolean libera = "libera".equals(b.s("verso"));
+                if (!libera) Settings.System.putInt(c.getContentResolver(), Settings.System.USER_ROTATION, "orizzontale".equals(b.s("verso")) ? 1 : 0);
+                Settings.System.putInt(c.getContentResolver(), Settings.System.ACCELEROMETER_ROTATION, libera ? 1 : 0);
+                break;
+            }
+            case "SUONERIA_IMPOSTA": {
+                esigi(Settings.System.canWrite(c), "Modifica impostazioni");
+                int tipo = "notifiche".equals(b.s("tipo")) ? android.media.RingtoneManager.TYPE_NOTIFICATION
+                        : "sveglia".equals(b.s("tipo")) ? android.media.RingtoneManager.TYPE_ALARM : android.media.RingtoneManager.TYPE_RINGTONE;
+                Uri suono = Uri.parse(b.s("suono"));
+                if (!"content".equals(suono.getScheme())) throw new Exception("scegli il suono");
+                android.media.RingtoneManager.setActualDefaultRingtoneUri(c, tipo, suono);
+                break;
+            }
+            case "NOTIFICHE_POSTICIPA": Notifiche.posticipa(b.s("app"), Math.max(1, Math.min(1440, b.n("minuti", 30)))); break;
+            case "ASSISTENTE_VOCALE": mostra(new Intent(Intent.ACTION_VOICE_COMMAND)); break;
+            case "SCANSIONE_WIFI": {
+                esigi(c.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == 0, "Posizione");
+                java.util.TreeSet<String> reti = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+                for (android.net.wifi.ScanResult x : c.getSystemService(android.net.wifi.WifiManager.class).getScanResults())
+                    if (x.SSID != null && !x.SSID.isEmpty()) reti.add(x.SSID);
+                Variabili.scrivi(c, b.s("nome").trim().isEmpty() ? "reti" : b.s("nome"), reti.isEmpty() ? "nessuna" : String.join(", ", reti));
+                break;
+            }
+            case "IMPOSTAZIONE": Shz.esegui(c, Comandi.impostazione(b.s("tabella"), b.s("nome").trim(), riempi(b.s("valore"), e).trim()), new String[0]); break;
+            case "MODO_AUTO": Shz.esegui(c, "cmd uimode car " + ("spegni".equals(b.s("stato")) ? "no" : "yes"), new String[0]); break;
             case "TRADUCI": {
                 String da = riempi(b.s("testo"), e).trim();
                 if (da.isEmpty()) throw new Exception("non c'è niente da tradurre");

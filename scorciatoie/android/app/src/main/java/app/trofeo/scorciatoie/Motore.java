@@ -406,7 +406,14 @@ public final class Motore extends Service implements Regole.Stato {
             long da = getSharedPreferences("cronometri", MODE_PRIVATE).getLong(cosa.substring(6), -1);
             return da >= 0 && da <= android.os.SystemClock.elapsedRealtime() ? "in funzione" : "fermo";
         }
+        if (cosa.startsWith("impostazione:")) {
+            String[] p = cosa.split(":", 3);
+            return p.length < 3 ? "" : Extra.impostazione(this, p[1], p[2]);
+        }
         switch (cosa) {
+            case "auto": return Extra.inAuto(this) ? "collegato" : "scollegato";
+            case "aod": return Settings.Secure.getInt(getContentResolver(), "doze_always_on", 0) == 1 ? "acceso" : "spento";
+            case "tetherUsb": return Extra.tetherUsb(registerReceiver(null, new IntentFilter(Extra.TETHER), RECEIVER_NOT_EXPORTED)) ? "acceso" : "spento";
             case "accessibilita": {
                 String s = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
                 return s != null && s.contains(getPackageName() + "/") ? "accesa" : "spenta";
@@ -597,6 +604,7 @@ public final class Motore extends Service implements Regole.Stato {
         if (i != null && EVENTO.equals(i.getAction()) && i.getExtras() != null) {
             Regole.Evento e = new Regole.Evento(i.getStringExtra("tipo"));
             for (String k : i.getExtras().keySet()) if (k.startsWith("d_")) e.dati.put(k.substring(2), i.getStringExtra(k));
+            if (i.hasExtra("notifica")) getSystemService(NotificationManager.class).cancel(i.getIntExtra("notifica", 0));   // toccato un pulsante: via
             arriva(e);
             if ("ORA".equals(e.tipo) || "OGNI".equals(e.tipo) || e.tipo.startsWith("CAL_") || "ALBA".equals(e.tipo) || "TRAMONTO".equals(e.tipo)) programma(this);
         } else if (i != null && ESEGUI.equals(i.getAction())) {
@@ -631,6 +639,7 @@ public final class Motore extends Service implements Regole.Stato {
                     if (Thread.interrupted()) throw new InterruptedException();
                     try {
                         if (b.tipo.equals("ASPETTA_FINCHE")) aspetta(a, b, e);
+                        else if (b.tipo.equals("SOLO_UNO")) { if (inCorso.getOrDefault(a.id, 0) > 1) throw new ArrestoChiesto(); }
                         else if (b.tipo.equals("FERMA_AUTOMAZIONE")) ferma(b);
                         else new Esecutore(this).fai(b, e);
                     } catch (InterruptedException x) { throw x; }

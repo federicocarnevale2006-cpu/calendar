@@ -12,7 +12,7 @@ final class Catalogo {
     static final int QUANDO = 0, SE = 1, FAI = 2;
 
     /** Come si sceglie un valore. */
-    enum Come { SCELTA, NUMERO, TESTO, ORA, GIORNI, BLUETOOTH, APP, APP_O_TUTTE, AUTOMAZIONE, VARIABILE, CONDIZIONE, ZONA, IMMAGINE, TAG, CODICE, FILE, CARTELLA, SCORCIATOIA }
+    enum Come { SCELTA, NUMERO, TESTO, ORA, GIORNI, BLUETOOTH, APP, APP_O_TUTTE, AUTOMAZIONE, VARIABILE, CONDIZIONE, ZONA, IMMAGINE, TAG, CODICE, FILE, CARTELLA, SCORCIATOIA, SUONERIA }
 
     static final class Campo {
         final String chiave, nome, iniziale; final Come come; final String[] scelte; final int min, max;
@@ -440,6 +440,32 @@ final class Catalogo {
         f("PING", "Connettività", "📶", "Prova se un indirizzo risponde", "", testo("host", "Indirizzo (es. 192.168.1.1)", ""), di("nome", "Salva sì/no nella variabile", Come.VARIABILE, ""));
         f("UDP", "Connettività", "📨", "Manda un comando UDP", "", testo("host", "Indirizzo", ""), numero("porta", "Porta", 9000, 1, 65535), testo("testo", "Testo da mandare", ""));
         f("ESPORTA_DIARIO", "File", "🧾", "Salva il diario in Download", "");
+        q("NOTIFICA_PULSANTE", "Input utente", "🔳", "Tocchi un pulsante di una notifica di Scorciatoie", "", testo("pulsante", "Quale pulsante (vuoto = tutti)", ""));
+        q("TESTO_TOCCATO", "Input utente", "👆", "Tocchi il testo sopra lo schermo", "", testo("contiene", "Nel testo (vuoto = tutti)", ""));
+        q("AUTO_ON", "Connettività", "🚗", "Collegato ad Android Auto", "");
+        q("AUTO_OFF", "Connettività", "🅿️", "Scollegato da Android Auto", "");
+        q("IMPOSTAZIONE_CAMBIATA", "Eventi del dispositivo", "⚙️", "Cambia un'impostazione di Android", "", scelta("tabella", "Dove", "system", "secure", "global"), testo("nome", "Nome dell'impostazione", "screen_off_timeout"));
+        q("CRONO_SUPERA", "Data/Orario", "⏲️", "Il cronometro supera un tempo", "", testo("crono", "Nome del cronometro", "1"), numero("secondi", "Secondi", 60, 1, 86400));
+        q("DATI_SUPERA", "Connettività", "📊", "Dati mobili oltre una soglia (dall'accensione)", "", numero("mb", "MB", 500, 1, 100000));
+        q("TETHER_USB_ON", "Connettività", "🔗", "Internet via USB acceso", "");
+        q("TETHER_USB_OFF", "Connettività", "⛓️", "Internet via USB spento", "");
+        s("S_AUTO", "Connettività", "🚗", "Android Auto", "", scelta("stato", "Deve essere", "collegato", "scollegato"));
+        s("S_AOD", "Stato del dispositivo", "🌙", "Schermo sempre attivo (ambientale)", "", scelta("stato", "Deve essere", "acceso", "spento"));
+        s("S_TETHER_USB", "Connettività", "🔗", "Internet via USB", "", scelta("stato", "Deve essere", "acceso", "spento"));
+        s("S_IMPOSTAZIONE", "Stato del dispositivo", "⚙️", "Valore di un'impostazione di Android", "", scelta("tabella", "Dove", "system", "secure", "global"), testo("nome", "Nome dell'impostazione", "screen_off_timeout"), scelta("confronto", "Deve essere", "uguale a", "diverso da", "maggiore di", "minore di"), testo("valore", "Valore", ""));
+        f("NOTIFICA_PULSANTI", "Notifiche", "🔳", "Notifica con pulsanti", "", testo("titolo", "Titolo", "Scorciatoie"), testo("testo", "Testo", "Cosa faccio?"),
+                testo("p1", "Primo pulsante", "Sì"), testo("p2", "Secondo (facoltativo)", "No"), testo("p3", "Terzo (facoltativo)", ""), scelta("come", "Come appare", "normale", "scende dall'alto"));
+        f("LUCE_BORDO", "Schermo", "🌈", "Luce sul bordo dello schermo", "sopra", scelta("colore", "Colore", "viola", "rosso", "verde", "blu", "bianco"), numero("secondi", "Per quanti secondi", 5, 1, 60));
+        f("OSCURA", "Schermo", "🕶️", "Scurisci lo schermo", "sopra", scelta("cosa", "Cosa fare", "scurisci", "togli"), numero("percento", "Quanto (%)", 50, 10, 80));
+        f("BLOCCA_TOCCHI", "Schermo", "🧤", "Blocca i tocchi per un po'", "sopra", numero("secondi", "Per quanti secondi", 30, 5, 600));
+        f("ROTAZIONE_BLOCCA", "Schermo", "🧭", "Blocca lo schermo in verticale o orizzontale", "scrivi", scelta("verso", "Come", "verticale", "orizzontale", "libera"));
+        f("SUONERIA_IMPOSTA", "Volume", "🎼", "Cambia suoneria o suono", "scrivi", scelta("tipo", "Quale", "suoneria", "notifiche", "sveglia"), di("suono", "Quale suono", Come.SUONERIA, ""));
+        f("NOTIFICHE_POSTICIPA", "Notifiche", "💤", "Nascondi le notifiche di un'app per un po'", "ascolto", di("app", "Quale app", Come.APP, ""), numero("minuti", "Per quanti minuti", 30, 1, 1440));
+        f("ASSISTENTE_VOCALE", "Applicazioni", "🗣️", "Apri la ricerca vocale", "sopra");
+        f("SCANSIONE_WIFI", "Connettività", "📡", "Elenco delle reti Wi-Fi vicine", "posizione", di("nome", "Salva nella variabile", Come.VARIABILE, ""));
+        f("IMPOSTAZIONE", "Azioni del dispositivo", "⚙️", "Cambia un'impostazione di Android (Shizuku)", "shizuku", scelta("tabella", "Dove", "system", "secure", "global"), testo("nome", "Nome dell'impostazione", "screen_off_timeout"), testo("valore", "Valore", ""));
+        f("MODO_AUTO", "Azioni del dispositivo", "🚘", "Modalità auto (Shizuku)", "shizuku", scelta("stato", "Cosa fare", "accendi", "spegni"));
+        f("SOLO_UNO", "Condizioni/Loop", "1️⃣", "Se sta già girando, fermati", "");
         f("TRASCRIVI", "File", "📝", "Trascrivi un audio (sul telefono)", "",
                 scelta("da", "Quale audio", "il file condiviso o aperto", "l'ultima registrazione", "il file scelto"),
                 di("file", "Il file (solo con «il file scelto»)", Come.FILE, ""),
@@ -500,6 +526,7 @@ final class Catalogo {
             else if (c.come == Come.CODICE) v = "codice " + (v.length() < 4 ? "?" : v.substring(0, 4) + "…");
             else if (c.come == Come.TAG) v = v.isEmpty() ? "prepara il tag" : "tag preparato";
             else if (c.come == Come.IMMAGINE) v = v.isEmpty() ? "scegli l'immagine" : "immagine scelta";
+            else if (c.come == Come.SUONERIA) v = v.isEmpty() ? "scegli il suono" : b.s(c.chiave + "_nome");
             else if (c.come == Come.SCORCIATOIA) v = v.isEmpty() ? "scegli la scorciatoia" : b.s(c.chiave + "_nome");
             else if (c.chiave.equals("password")) v = v.isEmpty() ? "" : "password nascosta";
             else if (c.come == Come.FILE) v = v.isEmpty() ? "scegli il file" : b.s(c.chiave + "_nome");

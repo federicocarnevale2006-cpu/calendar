@@ -55,6 +55,11 @@ final class Regole {
                 return b.tipo.equals("BUIO") ? prima >= soglia && ora < soglia : prima <= soglia && ora > soglia;
             }
             case "USB_DISPOSITIVO_ON": case "USB_DISPOSITIVO_OFF": return dentro(e.s("testo"), b.s("contiene"));
+            case "NOTIFICA_PULSANTE": return b.s("pulsante").trim().isEmpty() || b.s("pulsante").trim().equalsIgnoreCase(e.s("testo"));
+            case "TESTO_TOCCATO": return dentro(e.s("testo"), b.s("contiene"));
+            case "IMPOSTAZIONE_CAMBIATA": return b.s("tabella").equals(e.s("tabella")) && b.s("nome").trim().equals(e.s("nome"));
+            case "CRONO_SUPERA": return b.s("crono").trim().equals(e.s("crono")) && b.s("secondi").equals(e.s("secondi"));
+            case "DATI_SUPERA": return b.s("mb").equals(e.s("mb"));
             case "FILE_NUOVO":
                 return !b.s("cartella").isEmpty() && b.s("cartella").equals(e.s("cartella")) && dentro(e.s("testo"), b.s("contiene"));
             case "ZONA_ENTRA": case "ZONA_ESCI":
@@ -198,6 +203,10 @@ final class Regole {
             case "S_MIC_MUTO": return uguale(s, "micMuto", b.s("stato"));
             case "S_HOTSPOT": return uguale(s, "hotspot", b.s("stato"));
             case "S_NFC": return uguale(s, "nfc", b.s("stato"));
+            case "S_AUTO": return uguale(s, "auto", b.s("stato"));
+            case "S_AOD": return uguale(s, "aod", b.s("stato"));
+            case "S_TETHER_USB": return uguale(s, "tetherUsb", b.s("stato"));
+            case "S_IMPOSTAZIONE": return confronta(s.info("impostazione:" + b.s("tabella") + ":" + b.s("nome").trim()), b.s("confronto"), b.s("valore"));
             case "S_ACCESSIBILITA": return uguale(s, "accessibilita", b.s("stato"));
             case "S_SHIZUKU": return uguale(s, "shizuku", b.s("stato"));
             case "S_DEBUG_USB": return uguale(s, "debugUsb", b.s("stato"));

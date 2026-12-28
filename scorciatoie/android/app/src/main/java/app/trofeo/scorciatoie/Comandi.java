@@ -49,6 +49,16 @@ final class Comandi {
         return "settings put system font_scale " + (quanto.startsWith("piccolo") ? "0.85" : quanto.startsWith("molto") ? "1.3" : quanto.startsWith("grande") ? "1.15" : "1.0");
     }
 
+    /** Cambia un'impostazione di Android. Quelle che proteggono il telefono non si toccano. */
+    static String impostazione(String tabella, String nome, String valore) throws Exception {
+        if (!tabella.matches("system|secure|global")) throw new Exception("scegli la tabella");
+        if (!nome.matches("[A-Za-z0-9_.]{1,120}")) throw new Exception("nome dell'impostazione non valido");
+        if (nome.matches("(?i).*(adb|accessibility|install|verifier|lock|password|notification_listener|device_provisioned|user_setup|develop|usb).*"))
+            throw new Exception("questa impostazione protegge il telefono: non la tocco");
+        if (!valore.matches("[A-Za-z0-9_.,:/ -]{1,200}")) throw new Exception("valore non valido");
+        return "settings put " + tabella + " " + nome + " '" + valore + "'";
+    }
+
     /**
      * I testi che arrivano da fuori (SMS, notifiche, rete) NON finiscono mai dentro il comando: il comando li legge
      * come variabili ($TESTO, $V_nome), così non possono trasformarsi in altri comandi.

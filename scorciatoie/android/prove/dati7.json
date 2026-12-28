@@ -1,0 +1,219 @@
+{
+ "automazioni": [
+  {
+   "id": "p1",
+   "nome": "P1",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "WIFIRADIO_OFF",
+     "p": {}
+    }
+   ],
+   "se": [],
+   "fai": [
+    {
+     "tipo": "CRONOMETRO",
+     "p": {
+      "cosa": "avvia",
+      "crono": "z",
+      "nome": ""
+     }
+    },
+    {
+     "tipo": "NOTIFICA_PULSANTI",
+     "p": {
+      "titolo": "Prova",
+      "testo": "Scegli",
+      "p1": "Vai",
+      "p2": "",
+      "p3": "",
+      "come": "normale"
+     }
+    },
+    {
+     "tipo": "LUCE_BORDO",
+     "p": {
+      "colore": "viola",
+      "secondi": "3"
+     }
+    },
+    {
+     "tipo": "OSCURA",
+     "p": {
+      "cosa": "scurisci",
+      "percento": "40"
+     }
+    },
+    {
+     "tipo": "ATTENDI",
+     "p": {
+      "secondi": "2"
+     }
+    },
+    {
+     "tipo": "OSCURA",
+     "p": {
+      "cosa": "togli",
+      "percento": "40"
+     }
+    },
+    {
+     "tipo": "SCANSIONE_WIFI",
+     "p": {
+      "nome": "reti"
+     }
+    },
+    {
+     "tipo": "ROTAZIONE_BLOCCA",
+     "p": {
+      "verso": "verticale"
+     }
+    },
+    {
+     "tipo": "TESTO_FLUTTUANTE",
+     "p": {
+      "testo": "Toccami qui",
+      "secondi": "60"
+     }
+    },
+    {
+     "tipo": "REGISTRO",
+     "p": {
+      "testo": "g-fatto-{v:reti}"
+     }
+    }
+   ]
+  },
+  {
+   "id": "p2",
+   "nome": "P2",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "NOTIFICA_PULSANTE",
+     "p": {
+      "pulsante": "vai"
+     }
+    }
+   ],
+   "se": [],
+   "fai": [
+    {
+     "tipo": "REGISTRO",
+     "p": {
+      "testo": "g-pulsante"
+     }
+    }
+   ]
+  },
+  {
+   "id": "p3",
+   "nome": "P3",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "TESTO_TOCCATO",
+     "p": {
+      "contiene": "toccami"
+     }
+    }
+   ],
+   "se": [],
+   "fai": [
+    {
+     "tipo": "REGISTRO",
+     "p": {
+      "testo": "g-toccato"
+     }
+    }
+   ]
+  },
+  {
+   "id": "p4",
+   "nome": "P4",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "IMPOSTAZIONE_CAMBIATA",
+     "p": {
+      "tabella": "system",
+      "nome": "screen_off_timeout"
+     }
+    }
+   ],
+   "se": [
+    {
+     "tipo": "S_IMPOSTAZIONE",
+     "p": {
+      "tabella": "system",
+      "nome": "screen_off_timeout",
+      "confronto": "uguale a",
+      "valore": "120000"
+     }
+    }
+   ],
+   "fai": [
+    {
+     "tipo": "REGISTRO",
+     "p": {
+      "testo": "g-impostazione {testo}"
+     }
+    }
+   ]
+  },
+  {
+   "id": "p5",
+   "nome": "P5",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "CRONO_SUPERA",
+     "p": {
+      "crono": "z",
+      "secondi": "15"
+     }
+    }
+   ],
+   "se": [],
+   "fai": [
+    {
+     "tipo": "REGISTRO",
+     "p": {
+      "testo": "g-crono"
+     }
+    }
+   ]
+  },
+  {
+   "id": "p6",
+   "nome": "P6",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "WIFIRADIO_OFF",
+     "p": {}
+    }
+   ],
+   "se": [],
+   "fai": [
+    {
+     "tipo": "SOLO_UNO",
+     "p": {}
+    },
+    {
+     "tipo": "REGISTRO",
+     "p": {
+      "testo": "g-solo"
+     }
+    },
+    {
+     "tipo": "ATTENDI",
+     "p": {
+      "secondi": "30"
+     }
+    }
+   ]
+  }
+ ]
+}
