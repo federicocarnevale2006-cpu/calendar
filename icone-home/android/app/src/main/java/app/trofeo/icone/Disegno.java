@@ -15,7 +15,8 @@ import android.os.Build;
 final class Disegno {
     private Disegno() {}
 
-    static Bitmap icona(Drawable originale, Colore colore, int lato) {
+    /** «trasparenza» (da 0 a 100) rende di vetro il riquadro dietro al simbolo. */
+    static Bitmap icona(Drawable originale, Colore colore, int lato, int trasparenza) {
         Bitmap esito = Bitmap.createBitmap(lato, lato, Bitmap.Config.ARGB_8888);
         Canvas tela = new Canvas(esito);
         Path forma = new Path();
@@ -35,7 +36,15 @@ final class Disegno {
         Paint sfumatura = new Paint(Paint.DITHER_FLAG);
         sfumatura.setShader(new LinearGradient(0, 0, 0, lato, Tinta.mescola(colore.fondo, 0xFFFFFFFF, 0.07f),
                 colore.sfondo, Shader.TileMode.CLAMP));
+        sfumatura.setAlpha(255 - trasparenza * 200 / 100);
         tela.drawRect(0, 0, lato, lato, sfumatura);
+        if (trasparenza > 0) {
+            Paint filo = new Paint(Paint.ANTI_ALIAS_FLAG);
+            filo.setStyle(Paint.Style.STROKE);
+            filo.setStrokeWidth(3);
+            filo.setColor((trasparenza * 140 / 100) << 24 | 0xFFFFFF);
+            tela.drawPath(forma, filo);
+        }
 
         // 1) l'app ha gia' il suo simbolo a un colore (Android 13+): il risultato migliore
         if (a != null && Build.VERSION.SDK_INT >= 33 && a.getMonochrome() != null) {

@@ -48,45 +48,53 @@ PY
 }
 # il permesso per i widget lo da' l'utente con una finestra; nel telefono finto si da' da qui
 adb shell appwidget grantbind --package $P --user 0 || true
-vedo "Cerca"; vedo "Phone"; foto 1-home
-# tocco lungo sullo sfondo = menu della home
-premi() { leggi; xy=$(python3 -c "
+# centro di cio' che ha quella scritta o descrizione
+punto() { leggi; python3 -c "
 import re,sys,xml.etree.ElementTree as E
 for n in E.parse('/tmp/u.xml').iter('node'):
     if sys.argv[1] in (n.get('text'), n.get('content-desc')):
-        a=list(map(int,re.findall(r'\\d+',n.get('bounds')))); print((a[0]+a[2])//2,(a[1]+a[3])//2); break
-else: sys.exit('non trovo '+sys.argv[1])" "$1"); adb shell input swipe $xy $xy 900; sleep 2; }
-vuoto() { adb shell input swipe 540 500 540 500 900; sleep 2; }
+        a=list(map(int,re.findall(r'\d+',n.get('bounds')))); print((a[0]+a[2])//2,(a[1]+a[3])//2); break
+else: sys.exit('non trovo '+sys.argv[1])" "$1"; }
+non_vedo() { leggi; if grep -qF "\"$1\"" /tmp/u.xml; then echo "::error::vedo ancora «$1»"; foto errore; exit 1; fi; }
+premi() { xy=$(punto "$1"); adb shell input swipe $xy $xy 900; sleep 2; }
+porta() { da=$(punto "$1"); a="$2"; adb shell input draganddrop $da $a 2000; sleep 2; }
+# tutte le app sono gia' sulla home
+vedo "Cerca"; vedo "Phone"; vedo "Settings"; vedo "Chrome"; vedo "Maps"; foto 1-home
+# un'app lasciata sopra un'altra fa una cartella
+porta "Chrome" "$(punto Drive)"; vedo "Cartella"; foto 2-cartella
+tocca "Cartella"; sleep 1; vedo "Chrome"; vedo "Drive"; foto 3-cartella-aperta; adb shell input keyevent BACK; sleep 1
+# spostare in un posto vuoto (in basso nella pagina)
+prima=$(punto Gmail); porta "Gmail" "900 1650"; dopo=$(punto Gmail); [ "$prima" != "$dopo" ] || { echo "::error::non si sposta"; foto errore; exit 1; }
+# tenendo premuto e lasciando compare il menu
+premi "Contacts"; vedo "Togli dalla home"; vedo "Informazioni app"; foto 4-menu; adb shell input keyevent BACK; sleep 1
+# trascinata in alto si toglie, e non torna
+porta "Maps" "540 215"; non_vedo "Maps"
+adb shell am force-stop $P; adb shell input keyevent HOME; sleep 6; non_vedo "Maps"; vedo "Cartella"; foto 5-tolta
 # widget
-vuoto; tocca "Aggiungi un widget"; sleep 2; foto 2-elenco-widget
-# un widget con la sua finestra di impostazione: si deve aprire (poi si annulla)
-tocca "Clock · Analog"; sleep 5; foto 3a-impostazione
+premi "⌕  Cerca"; tocca "Aggiungi un widget"; sleep 2; tocca "Calendar · Calendar month view"; sleep 6
 adb logcat -d -s IconeHome:I
-if adb shell dumpsys activity activities | grep -m1 -i resumed | grep -q $P; then echo "Nessuna finestra di impostazione"; else adb shell input keyevent BACK; sleep 3; fi
-adb shell input keyevent HOME; sleep 2
-# un widget normale: deve restare sulla home
-if ! adb shell dumpsys appwidget | grep -A6 'pkg:app.trofeo.icone' | grep -q 'widgets.size=[1-9]'; then
-  vuoto; tocca "Aggiungi un widget"; sleep 2; tocca "Calendar · Calendar month view"; sleep 6
-fi
-foto 3-widget
-adb logcat -d -s IconeHome:I
-adb shell dumpsys appwidget | grep -A3 'pkg:app.trofeo.icone'
 adb shell dumpsys appwidget | grep -A6 'pkg:app.trofeo.icone' | grep -q 'widgets.size=[1-9]' || { echo "::error::il widget non si aggancia"; foto errore; exit 1; }
-# cartella in un posto vuoto
-premi "Posto 0"; tocca "Una cartella"; sleep 1; adb shell input text Google; sleep 4; tocca "AVANTI"; sleep 3; tocca "Chrome"; tocca "Drive"; tocca "Gmail"; tocca "Maps"; tocca "FATTO"; vedo "Google"
-foto 4-cartella
-tocca "Google"; sleep 2; vedo "Gmail"; foto 5-cartella-aperta; adb shell input keyevent BACK; sleep 1
+foto 6-widget
 # elenco delle app con ricerca
-tocca "⌕  Cerca"; sleep 2; vedo "Settings"; foto 6-elenco
-tocca "Settings"; sleep 3
+tocca "⌕  Cerca"; sleep 2; vedo "Maps"; tocca "Settings"; sleep 3
 adb shell dumpsys activity activities | grep -m1 -i resumed | grep -q com.android.settings || { echo "::error::l'app non si apre"; exit 1; }
-adb shell input keyevent HOME; sleep 3; vedo "Google"
+adb shell input keyevent HOME; sleep 3; vedo "Cartella"
+# sfondo scelto = vetro sfocato (qui la foto si copia da fuori: un disegno a fasce colorate)
+python3 - > /tmp/sfondo.png <<'PY'
+import struct, sys, zlib
+L, A = 540, 1200
+righe = b''.join(b'\0' + bytes(v for x in range(L) for v in (((x + y) // 60 % 3) * 110, (x // 90 % 2) * 180, (y // 70 % 4) * 70)) for y in range(A))
+def pezzo(t, d): return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
+sys.stdout.buffer.write(b'\x89PNG\r\n\x1a\n' + pezzo(b'IHDR', struct.pack('>IIBBBBB', L, A, 8, 2, 0, 0, 0)) + pezzo(b'IDAT', zlib.compress(righe)) + pezzo(b'IEND', b''))
+PY
+adb push /tmp/sfondo.png /data/local/tmp/s.png >/dev/null
+adb shell "cat /data/local/tmp/s.png | run-as $P sh -c 'mkdir -p files && cat > files/sfondo.jpg'"
+adb shell am force-stop $P; adb shell input keyevent HOME; sleep 6; vedo "Cartella"; foto 7-vetro
+premi "⌕  Cerca"; tocca "Effetto vetro"; sleep 1; vedo "Sfocatura"; foto 8-regolazioni; tocca "FATTO"; sleep 1
 # colore
-premi "⌕  Cerca"; tocca "Colore delle icone"; ruota -50 80; tocca "APPLICA"; foto 7-verde
-cmp -s "$OUT/4-cartella.png" "$OUT/7-verde.png" && { echo "::error::il colore non cambia"; exit 1; }
-# la home resta dopo essere stata chiusa
-adb shell am force-stop $P; adb shell input keyevent HOME; sleep 6; vedo "Google"
-adb shell input keyevent BACK; sleep 1; vedo "Google"
+premi "⌕  Cerca"; tocca "Colore delle icone"; ruota -50 80; tocca "APPLICA"; foto 9-verde
+cmp -s "$OUT/7-vetro.png" "$OUT/9-verde.png" && { echo "::error::il colore non cambia"; exit 1; }
+adb shell input keyevent BACK; sleep 1; vedo "Cartella"
 if adb logcat -d | grep -A8 "FATAL EXCEPTION" | grep -q $P; then adb logcat -d | grep -A20 "FATAL EXCEPTION"; exit 1; fi
 # non predefinita: si apre come una normale app, «indietro» e il tasto Home devono portare fuori
 altra=$(adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tr -d '\r' | grep / | grep -v $P | grep -vi fallback | head -1 | xargs)

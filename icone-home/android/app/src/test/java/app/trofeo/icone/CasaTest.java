@@ -2,52 +2,138 @@ package app.trofeo.icone;
 
 import org.junit.Test;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
 import static org.junit.Assert.*;
 
 public class CasaTest {
-    @Test public void scriveERilegge() {
-        Casa c = new Casa();
-        c.posti[0] = Casa.singola("p/.A#0");
-        Casa.Posto cartella = new Casa.Posto("Si|cu\nrezza");
-        cartella.app.add("p/.B#0");
-        cartella.app.add("p/.C#10");
-        c.posti[12] = cartella;
-        c.riquadri.add(new Casa.Riquadro(7, 200, true));
-
-        Casa d = Casa.leggi(c.scrivi());
-        assertEquals("p/.A#0", d.posti[0].app.get(0));
-        assertFalse(d.posti[0].cartella());
-        assertEquals("Si cu rezza", d.posti[12].nome);
-        assertEquals(2, d.posti[12].app.size());
-        assertEquals(7, d.riquadri.get(0).id);
-        assertEquals(200, d.riquadri.get(0).alto);
-        assertTrue(d.riquadri.get(0).meta);
+    private static List<String> app(int n) {
+        List<String> l = new ArrayList<>();
+        for (int i = 0; i < n; i++) l.add("p/.A" + i + "#0");
+        return l;
     }
 
-    @Test public void cartellaVuota() {
+    @Test public void tutteLeAppSullaHomeSuPiuPagine() {
         Casa c = new Casa();
-        c.posti[3] = new Casa.Posto("Vuota");
-        assertTrue(Casa.leggi(c.scrivi()).posti[3].cartella());
+        assertTrue(c.completa(app(80)));
+        assertEquals(80, c.cose.size());
+        assertEquals(3, c.pagine());
+        assertFalse(c.completa(app(80)));
+    }
+
+    @Test public void leTolteNonTornano() {
+        Casa c = new Casa();
+        c.completa(app(3));
+        c.togliDallaHome("p/.A1#0");
+        Casa d = Casa.leggi(c.scrivi());
+        assertFalse(d.completa(app(3)));
+        assertNull(d.trova("p/.A1#0"));
+    }
+
+    @Test public void unAppSuUnAltraFaUnaCartella() {
+        Casa c = new Casa();
+        c.completa(app(3));
+        assertTrue(c.lascia(c.trova("p/.A0#0"), 0, 1, 0, true));
+        Casa.Cosa cartella = c.in(0, 1, 0);
+        assertEquals(Casa.CARTELLA, cartella.tipo);
+        assertEquals(2, cartella.app.size());
+        assertTrue(c.lascia(c.trova("p/.A2#0"), 0, 1, 0, true));
+        assertEquals(3, cartella.app.size());
+        assertEquals(1, c.cose.size());
+    }
+
+    @Test public void sulBordoSiScambiano() {
+        Casa c = new Casa();
+        c.completa(app(2));
+        Casa.Cosa a = c.trova("p/.A0#0"), b = c.trova("p/.A1#0");
+        assertTrue(c.lascia(a, 0, 1, 0, false));
+        assertEquals(1, a.x);
+        assertEquals(0, b.x);
+    }
+
+    @Test public void daFuoriSopraUnIconaChiCeraSiSposta() {
+        Casa c = new Casa();
+        c.completa(app(1));
+        assertTrue(c.lascia(Casa.Cosa.app("n/.N#0"), 0, 0, 0, false));
+        assertEquals("n/.N#0", c.in(0, 0, 0).app.get(0));
+        assertNotNull(c.trova("p/.A0#0"));
+        assertEquals(1, c.trova("p/.A0#0").x);
+    }
+
+    @Test public void cartellaConUnaSolaTornaApp() {
+        Casa c = new Casa();
+        c.completa(app(2));
+        c.lascia(c.trova("p/.A0#0"), 0, 1, 0, true);
+        c.stacca("p/.A0#0");
+        assertEquals(Casa.APP, c.in(0, 1, 0).tipo);
+    }
+
+    @Test public void sciogliRimetteLeApp() {
+        Casa c = new Casa();
+        c.completa(app(2));
+        c.lascia(c.trova("p/.A0#0"), 0, 1, 0, true);
+        c.sciogli(c.in(0, 1, 0));
+        assertEquals(2, c.cose.size());
+    }
+
+    @Test public void widgetSoloDoveCePosto() {
+        Casa c = new Casa();
+        c.completa(app(1));
+        Casa.Cosa w = Casa.Cosa.widget(9, 5, 3);
+        assertFalse(c.lascia(w, 0, 0, 0, false));
+        assertFalse(c.lascia(w, Casa.BARRA, 0, 0, false));
+        assertFalse(c.lascia(w, 0, 1, 1, false));
+        assertTrue(c.lascia(w, 0, 0, 1, false));
+        assertFalse(c.lascia(c.trova("p/.A0#0"), 0, 2, 2, true));
+    }
+
+    @Test public void barraInBasso() {
+        Casa c = new Casa();
+        c.completa(app(1));
+        assertTrue(c.lascia(c.trova("p/.A0#0"), Casa.BARRA, 4, 0, false));
+        assertEquals(Casa.BARRA, c.trova("p/.A0#0").pagina);
+        assertFalse(c.completa(app(1)));
+    }
+
+    @Test public void compattaLePagineVuote() {
+        Casa c = new Casa();
+        c.completa(app(1));
+        c.lascia(c.trova("p/.A0#0"), 3, 0, 0, false);
+        c.compatta();
+        assertEquals(1, c.pagine());
+        assertEquals(0, c.trova("p/.A0#0").pagina);
+    }
+
+    @Test public void scriveERilegge() {
+        Casa c = new Casa();
+        c.completa(app(4));
+        c.lascia(c.trova("p/.A0#0"), 0, 1, 0, true);
+        c.in(0, 1, 0).nome = "Si|cu\nrezza";
+        c.lascia(Casa.Cosa.widget(7, 2, 3), 1, 3, 2, false);
+        Casa d = Casa.leggi(c.scrivi());
+        assertEquals(c.scrivi(), d.scrivi());
+        assertEquals("Si cu rezza", d.in(0, 1, 0).nome);
+        assertEquals(7, d.in(1, 4, 4).widget);
     }
 
     @Test public void righeRotteSiSaltano() {
-        Casa c = Casa.leggi("a|99|x\nboh\nw|x|1|0\na|1|p/.A#0\n\n");
-        assertEquals("p/.A#0", c.posti[1].app.get(0));
-        assertTrue(c.riquadri.isEmpty());
-        assertNull(Casa.leggi(null).posti[0]);
+        Casa c = Casa.leggi("v2\na|0|0|0|p/.A0#0\nboh\nw|x\na|999|0|0|z\na|0|0|0|p/.A1#0\n");
+        assertEquals(Arrays.asList("p/.A0#0"), c.in(0, 0, 0).app);
+        assertEquals(1, c.trova("p/.A1#0").x);
+        assertEquals(2, c.cose.size());
+        assertTrue(Casa.leggi(null).cose.isEmpty());
     }
 
-    @Test public void scambiaEPrimoLibero() {
-        Casa c = new Casa();
-        c.posti[0] = Casa.singola("a");
-        assertEquals(1, c.primoLibero());
-        c.scambia(0, 11);
-        assertNull(c.posti[0]);
-        assertEquals("a", c.posti[11].app.get(0));
-    }
-
-    @Test public void altezzaNeiLimiti() {
-        assertEquals(60, new Casa.Riquadro(1, 1, false).alto);
-        assertEquals(520, new Casa.Riquadro(1, 9999, false).alto);
+    @Test public void conservaLaDisposizioneDiPrima() {
+        Casa c = Casa.leggi("a|0|p/.A0#0\nc|8|Shopping|p/.B#0|p/.C#0\na|12|p/.D#0\nw|5|180|1\nw|6|180|1\nw|7|270|0\n");
+        assertEquals(5, c.trova("p/.A0#0").y);
+        assertEquals(Casa.CARTELLA, c.in(0, 3, 6).tipo);
+        assertEquals(Casa.BARRA, c.trova("p/.D#0").pagina);
+        assertEquals(2, c.trova("p/.D#0").x);
+        assertEquals(5, c.in(0, 0, 0).widget);
+        assertEquals(6, c.in(0, 2, 0).widget);
+        assertEquals(7, c.in(0, 0, 2).widget);
     }
 }

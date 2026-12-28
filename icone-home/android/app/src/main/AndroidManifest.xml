@@ -3,6 +3,8 @@
     <!-- internet SOLO per gli aggiornamenti (vedi Controlli: solo https verso GitHub). Nessun dato viene inviato -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- «Disinstalla» dal menu di un'app: la conferma la chiede sempre Android -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <queries>
         <!-- solo per mettere telefono, messaggi, foto e fotocamera al loro posto la prima volta -->
         <intent><action android:name="android.intent.action.DIAL" /></intent>
