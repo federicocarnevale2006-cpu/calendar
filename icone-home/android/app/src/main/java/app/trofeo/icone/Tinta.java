@@ -27,7 +27,13 @@ final class Tinta {
                 }
         if (dx < 0 || Math.abs((dx - sx) - (giu - su)) > lato * 0.04f) return 0;
         int m = Math.max(0, Math.min(Math.min(sx, su), Math.min(lato - 1 - dx, lato - 1 - giu)));
-        return m > lato * 0.15f ? 0 : m;
+        if (m > lato * 0.15f) return 0;
+        // solo i quadrati, anche stondati: un'icona tonda ingrandita diventerebbe tutta «fondo» e perderebbe il disegno
+        int dentro = Math.round((dx - sx) * 0.1f);
+        for (int y : new int[]{su + dentro, giu - dentro})
+            for (int x : new int[]{sx + dentro, dx - dentro})
+                if ((px[y * lato + x] >>> 24) <= 128) return 0;
+        return m;
     }
 
     static final class Strati {

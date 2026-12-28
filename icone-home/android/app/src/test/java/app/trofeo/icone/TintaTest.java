@@ -84,5 +84,10 @@ public class TintaTest {
         org.junit.Assert.assertEquals(5, Tinta.margine(quadrato(100, 5, 95), 100));
         org.junit.Assert.assertEquals(0, Tinta.margine(quadrato(100, 30, 70), 100));
         org.junit.Assert.assertEquals(0, Tinta.margine(new int[100], 10));
+        int[] tonda = new int[100 * 100];
+        for (int y = 0; y < 100; y++)
+            for (int x = 0; x < 100; x++)
+                if (Math.hypot(x - 49.5, y - 49.5) <= 45) tonda[y * 100 + x] = 0xFFFFFFFF;
+        org.junit.Assert.assertEquals(0, Tinta.margine(tonda, 100));
     }
 }
