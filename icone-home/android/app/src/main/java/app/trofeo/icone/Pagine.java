@@ -13,6 +13,8 @@ final class Pagine extends ViewGroup {
     static final class Foglio extends ViewGroup {
         /** Se maggiori di zero la griglia sta qui dentro (scheda in modifica: la home intera in piccolo). */
         int sopra, grigliaAlta;
+        /** Spazio libero a destra e a sinistra della griglia. */
+        int fianco;
 
         private int alta(int tutta) {
             return grigliaAlta > 0 ? grigliaAlta : tutta;
@@ -38,7 +40,7 @@ final class Pagine extends ViewGroup {
             setMeasuredDimension(larga, alta);
             for (int i = 0; i < getChildCount(); i++) {
                 Casella c = (Casella) getChildAt(i).getLayoutParams();
-                getChildAt(i).measure(MeasureSpec.makeMeasureSpec(larga * c.l / Casa.COLONNE, MeasureSpec.EXACTLY),
+                getChildAt(i).measure(MeasureSpec.makeMeasureSpec((larga - 2 * fianco) * c.l / Casa.COLONNE, MeasureSpec.EXACTLY),
                         MeasureSpec.makeMeasureSpec(alta(alta) * c.a / Casa.RIGHE, MeasureSpec.EXACTLY));
             }
         }
@@ -47,7 +49,7 @@ final class Pagine extends ViewGroup {
             for (int i = 0; i < getChildCount(); i++) {
                 View v = getChildAt(i);
                 Casella c = (Casella) v.getLayoutParams();
-                int x = (dx - sx) * c.x / Casa.COLONNE, y = sopra + alta(giu - su) * c.y / Casa.RIGHE;
+                int x = fianco + (dx - sx - 2 * fianco) * c.x / Casa.COLONNE, y = sopra + alta(giu - su) * c.y / Casa.RIGHE;
                 v.layout(x, y, x + v.getMeasuredWidth(), y + v.getMeasuredHeight());
             }
         }

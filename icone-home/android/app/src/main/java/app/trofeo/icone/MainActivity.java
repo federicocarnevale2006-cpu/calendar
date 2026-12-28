@@ -669,6 +669,7 @@ public class MainActivity extends Activity {
     private Pagine.Foglio foglio(int n) {
         Pagine.Foglio f = new Pagine.Foglio(this);
         f.setClipChildren(false);
+        f.fianco = fiancoGriglia();
         if (modifica) {   // ogni pagina diventa una scheda di vetro
             GradientDrawable scheda = forma(0x1CFFFFFF, 0);
             scheda.setCornerRadius(getResources().getDisplayMetrics().widthPixels * 0.135f);
@@ -928,8 +929,8 @@ public class MainActivity extends Activity {
             t.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NORMAL);
             t.setEllipsize(TextUtils.TruncateAt.END);
             t.setIncludeFontPadding(false);
-            t.setPadding(0, dp(3), 0, 0);
-            cella.addView(t, new LinearLayout.LayoutParams(-1, 2 * t.getLineHeight() + dp(4)));
+            t.setPadding(0, dp(5), 0, 0);
+            cella.addView(t, new LinearLayout.LayoutParams(-1, 2 * t.getLineHeight() + dp(6)));
         }
         cella.setContentDescription(nome);
         cella.setOnClickListener(x -> {
@@ -1294,8 +1295,9 @@ public class MainActivity extends Activity {
         int[] dove = new int[2];
         pagine.getLocationOnScreen(dove);
         float scala = pagine.getScaleX();   // in modifica le pagine sono rimpicciolite
-        float cellaL = pagine.getWidth() * scala / Casa.COLONNE, cellaA = altaGriglia() * scala / Casa.RIGHE;
+        float cellaL = (pagine.getWidth() - 2 * fiancoGriglia()) * scala / Casa.COLONNE, cellaA = altaGriglia() * scala / Casa.RIGHE;
         dove[1] += Math.round(sopraScheda * scala);
+        dove[0] += Math.round(fiancoGriglia() * scala);
         float px = (ditoX - dove[0]) / cellaL, py = (ditoY - dove[1]) / cellaA;
         int x, y;
         if (c.tipo == Casa.WIDGET) {       // per i widget conta l'angolo in alto a sinistra
@@ -1434,6 +1436,11 @@ public class MainActivity extends Activity {
     }
 
     /** Dove stanno le caselle sullo schermo, rispetto alla cornice: sinistra, sopra, larghezza e altezza di una. */
+    /** Come su Honor: le colonne stanno un filo piu' strette dello schermo. */
+    private int fiancoGriglia() {
+        return Math.round(getResources().getDisplayMetrics().widthPixels * 0.016f);
+    }
+
     private int altaGriglia() {
         return altaNormale > 0 ? altaNormale : pagine.getHeight();
     }
@@ -1442,8 +1449,8 @@ public class MainActivity extends Activity {
         int[] p = new int[2], qui = new int[2];
         pagine.getLocationOnScreen(p);
         rispetto.getLocationOnScreen(qui);
-        float l = pagine.getWidth() * pagine.getScaleX() / Casa.COLONNE, a = altaGriglia() * pagine.getScaleY() / Casa.RIGHE;
-        return new float[]{p[0] - qui[0], p[1] - qui[1] + sopraScheda * pagine.getScaleY(), l, a};
+        float l = (pagine.getWidth() - 2 * fiancoGriglia()) * pagine.getScaleX() / Casa.COLONNE, a = altaGriglia() * pagine.getScaleY() / Casa.RIGHE;
+        return new float[]{p[0] - qui[0] + fiancoGriglia() * pagine.getScaleX(), p[1] - qui[1] + sopraScheda * pagine.getScaleY(), l, a};
     }
 
     private void attorno(Cornice k, Casa.Cosa c) {
@@ -1517,7 +1524,7 @@ public class MainActivity extends Activity {
             if (dx - sx != c2 - a || giu - su != d2 - b) v.post(() -> diMisura(vista));
         });
         // come su Honor: un margine ai lati pari a quello della barra, niente sopra e sotto (se no si taglia)
-        int fianco = Math.round(getResources().getDisplayMetrics().widthPixels * 0.03f);
+        int fianco = Math.round(getResources().getDisplayMetrics().widthPixels * 0.0135f);
         vista.setPadding(fianco, 0, fianco, 0);
         tingi(vista);
         vista.setOnLongClickListener(x -> {
