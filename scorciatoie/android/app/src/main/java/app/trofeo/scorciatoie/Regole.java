@@ -13,7 +13,7 @@ final class Regole {
     /** Lo stato del telefono nel momento dell'evento. */
     interface Stato {
         int batteria(); boolean inCarica(); boolean bluetooth(String indirizzo); boolean wifi(); boolean schermo();
-        int volumeMusica(); boolean musica(); boolean pausataDaNoi(); int minuti(); /** 0 = lunedi' */ int giorno();
+        int volumeMusica(); boolean musica(); boolean pausataDaNoi(); /** Quella app sta suonando adesso? */ default boolean musicaDi(String app) { return false; } int minuti(); /** 0 = lunedi' */ int giorno();
         /** Altre informazioni per nome; "" se non si sa. */ String info(String cosa);
     }
 
@@ -172,7 +172,7 @@ final class Regole {
             case "S_WIFI": return s.wifi() == "collegato".equals(b.s("stato"));
             case "S_SCHERMO": return s.schermo() == "acceso".equals(b.s("stato"));
             case "S_VOLUME": return (s.volumeMusica() == 0) == "a zero".equals(b.s("stato"));
-            case "S_MUSICA": return s.musica() == "in riproduzione".equals(b.s("stato"));
+            case "S_MUSICA": return (b.s("app").isEmpty() ? s.musica() : s.musicaDi(b.s("app"))) == "in riproduzione".equals(b.s("stato"));
             case "S_PAUSATA": return s.pausataDaNoi();
             case "S_GIORNO_MESE": {
                 int oggi = numero(s.info("giornoMese")), da = b.n("da", -1), a = b.n("a", -1);

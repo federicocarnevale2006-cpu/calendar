@@ -124,7 +124,7 @@ final class Catalogo {
         s("S_WIFI", "Connettività", "📶", "Wi-Fi", "", scelta("stato", "Deve essere", "collegato", "scollegato"));
         s("S_SCHERMO", "Schermo", "📱", "Schermo", "", scelta("stato", "Deve essere", "acceso", "spento"));
         s("S_VOLUME", "Volume", "🔇", "Volume musica", "", scelta("stato", "Deve essere", "a zero", "sopra zero"));
-        s("S_MUSICA", "Media", "🎵", "Musica", "", scelta("stato", "Deve essere", "in riproduzione", "ferma"));
+        s("S_MUSICA", "Media", "🎵", "Musica", "", scelta("stato", "Deve essere", "in riproduzione", "ferma"), di("app", "Di quale app", Come.APP_O_TUTTE, ""));
         s("S_PAUSATA", "Media", "⏸️", "Messa in pausa da Scorciatoie", "");
 
         s("S_GIORNO_MESE", "Data/Orario", "🗓️", "Giorni del mese", "", numero("da", "Dal giorno", 1, 1, 31), numero("a", "Al giorno", 31, 1, 31));
@@ -146,8 +146,7 @@ final class Catalogo {
         f("VOLUME_PASSO", "Volume", "🎚️", "Volume di un passo", "", canale, scelta("verso", "Verso", "su", "giù"));
         f("SUONERIA", "Volume", "📳", "Suona, vibra o silenzioso", "dnd", scelta("modo", "Modo", "silenzioso", "vibrazione", "suona"));
         f("DND", "Volume", "⛔", "Non disturbare", "dnd", scelta("stato", "Stato", "acceso", "spento"));
-        f("MUSICA", "Media", "🎵", "Comanda la musica", "ascolto", scelta("comando", "Cosa fare", "pausa", "riprendi", "play/pausa", "avanti", "indietro", "non riprendere più"),
-                scelta("dove", "Quali app", "solo app di musica", "anche video e siti"));
+        f("MUSICA", "Media", "🎵", "Comanda la musica", "", scelta("comando", "Cosa fare", "pausa", "riprendi", "play/pausa", "avanti", "indietro", "non riprendere più"));
         f("APRI_APP", "Applicazioni", "📦", "Apri un'app", "sopra", di("app", "Quale app", Come.APP, ""));
         f("APRI_SITO", "Applicazioni", "🌐", "Apri un sito", "sopra", testo("url", "Indirizzo (https://…)", "https://"));
         f("DNS", "Connettività", "🛡️", "VPN senza pubblicità", "vpn", scelta("stato", "Cosa fare", "accendi", "spegni", "inverti"), testo("server", "Indirizzo del DNS", "dns.adguard-dns.com"));

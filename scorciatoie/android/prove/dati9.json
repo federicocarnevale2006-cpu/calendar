@@ -84,30 +84,6 @@
      "p": {
       "testo": "g-appunti-{v:app}"
      }
-    },
-    {
-     "tipo": "MUSICA",
-     "p": {
-      "comando": "pausa"
-     }
-    },
-    {
-     "tipo": "MUSICA",
-     "p": {
-      "comando": "riprendi"
-     }
-    },
-    {
-     "tipo": "MUSICA",
-     "p": {
-      "comando": "avanti"
-     }
-    },
-    {
-     "tipo": "REGISTRO",
-     "p": {
-      "testo": "g-musica"
-     }
     }
    ]
   },
@@ -239,6 +215,64 @@
      "tipo": "REGISTRO",
      "p": {
       "testo": "g-rete"
+     }
+    }
+   ]
+  },
+  {
+   "id": "v10",
+   "nome": "V10",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "WIFIRADIO_OFF",
+     "p": {}
+    }
+   ],
+   "se": [
+    {
+     "tipo": "S_MUSICA",
+     "p": {
+      "stato": "ferma",
+      "app": "com.maxrave.simpmusic",
+      "app_nome": "SimpMusic"
+     }
+    }
+   ],
+   "fai": [
+    {
+     "tipo": "REGISTRO",
+     "p": {
+      "testo": "g-simp-ferma"
+     }
+    }
+   ]
+  },
+  {
+   "id": "v11",
+   "nome": "V11",
+   "attiva": true,
+   "quando": [
+    {
+     "tipo": "WIFIRADIO_OFF",
+     "p": {}
+    }
+   ],
+   "se": [
+    {
+     "tipo": "S_MUSICA",
+     "p": {
+      "stato": "in riproduzione",
+      "app": "com.maxrave.simpmusic",
+      "app_nome": "SimpMusic"
+     }
+    }
+   ],
+   "fai": [
+    {
+     "tipo": "REGISTRO",
+     "p": {
+      "testo": "g-simp-suona"
      }
     }
    ]

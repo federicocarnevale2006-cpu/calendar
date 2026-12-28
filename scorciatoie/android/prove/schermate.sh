@@ -384,8 +384,8 @@ curl -sS --max-time 10 http://127.0.0.1:8723/0123456789abcdef01234567 | tee /tmp
 grep -q g-web /tmp/web.txt || { echo "::error::la risposta al comando di rete non arriva"; exit 1; }
 adb shell am start -W -n $P/.MainActivity >/dev/null; sleep 3
 tocca "Diario" || { indietro; tocca "Diario"; }; sleep 2; foto 34-diario
-for v in g-musica "g-java-42-ok" "manca la posta" g-appunti-parola-copiata g-bolla g-pulsante g-internet-ciao g-rete; do vedo "$v"; done
-if adb exec-out cat /sdcard/u.xml | grep -qF "Comanda la musica: "; then echo "::error::il comando della musica è fallito"; exit 1; fi
+for v in g-simp-ferma "g-java-42-ok" "manca la posta" g-appunti-parola-copiata g-bolla g-pulsante g-internet-ciao g-rete; do vedo "$v"; done
+if adb exec-out cat /sdcard/u.xml | grep -qF "g-simp-suona"; then echo "::error::la condizione sulla musica di una app è sbagliata"; exit 1; fi
 
 # popup dell'aggiornamento: app vecchia, senza rete all'apertura, e poi la rete torna mentre si è in un'altra schermata
 adb shell am force-stop $P

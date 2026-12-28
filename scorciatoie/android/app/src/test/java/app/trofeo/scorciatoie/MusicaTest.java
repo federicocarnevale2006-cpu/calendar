@@ -6,12 +6,25 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public class MusicaTest {
-    @Test public void soloLeAppDiMusica() {
-        for (String a : new String[]{"com.spotify.music", "com.google.android.apps.youtube.music", "com.apple.android.music", "com.hihonor.music", "com.amazon.mp3"})
-            assertTrue(a, Musica.diMusica(a, false));
-        assertTrue(Musica.diMusica("app.sconosciuta", true));
-        for (String a : new String[]{"com.google.android.youtube", "app.revanced.android.youtube", "com.android.chrome", "com.brave.browser",
-                "org.mozilla.firefox", "com.netflix.mediaclient", "com.instagram.android", "com.zhiliaoapp.musically", "com.whatsapp"})
-            assertFalse(a, Musica.diMusica(a, false));
+    /** Suona solo un video: la condizione sulla musica di SimpMusic non deve essere vera. */
+    @Test public void musicaDiUnaSolaApp() {
+        Regole.Stato video = new Regole.Stato() {
+            public int batteria() { return 50; } public boolean inCarica() { return false; } public boolean bluetooth(String i) { return false; }
+            public boolean wifi() { return false; } public boolean schermo() { return true; } public int volumeMusica() { return 0; }
+            public boolean musica() { return true; } public boolean pausataDaNoi() { return false; } public int minuti() { return 0; }
+            public int giorno() { return 0; } public String info(String c) { return ""; }
+            @Override public boolean musicaDi(String app) { return app.equals("video"); }
+        };
+        assertTrue(Regole.vale(blocco("in riproduzione", ""), video));
+        assertFalse(Regole.vale(blocco("in riproduzione", "com.maxrave.simpmusic"), video));
+        assertTrue(Regole.vale(blocco("ferma", "com.maxrave.simpmusic"), video));
+        assertTrue(Regole.vale(blocco("in riproduzione", "video"), video));
+    }
+
+    private static Blocco blocco(String stato, String app) {
+        Blocco b = new Blocco("S_MUSICA");
+        b.p.put("stato", stato);
+        b.p.put("app", app);
+        return b;
     }
 }

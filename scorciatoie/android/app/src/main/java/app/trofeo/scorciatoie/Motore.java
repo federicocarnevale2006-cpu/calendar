@@ -49,8 +49,6 @@ public final class Motore extends Service implements Regole.Stato {
     static final String EVENTO = "evento", ESEGUI = "esegui";
     private static final Set<String> btCollegati = new HashSet<>();
     static volatile boolean pausataDaNoi;
-    /** Le app di musica che abbiamo messo in pausa noi: la ripresa riparte solo da lì. */
-    static final java.util.Set<String> pausate = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private static final java.util.Map<String, Integer> inCorso = new java.util.concurrent.ConcurrentHashMap<>();
     private final java.util.Map<String, Boolean> accese = new java.util.HashMap<>();
@@ -793,6 +791,18 @@ public final class Motore extends Service implements Regole.Stato {
     @Override public int volumeMusica() { return audio.getStreamVolume(AudioManager.STREAM_MUSIC); }
     @Override public boolean musica() { return audio.isMusicActive(); }
     @Override public boolean pausataDaNoi() { return pausataDaNoi; }
+    /** Serve l'accesso alle notifiche: senza, risulta «non suona». */
+    @Override public boolean musicaDi(String app) {
+        try {
+            for (android.media.session.MediaController m : getSystemService(android.media.session.MediaSessionManager.class)
+                    .getActiveSessions(new android.content.ComponentName(this, Notifiche.class))) {
+                android.media.session.PlaybackState s = m.getPlaybackState();
+                if (m.getPackageName().equals(app) && s != null && (s.getState() == android.media.session.PlaybackState.STATE_PLAYING
+                        || s.getState() == android.media.session.PlaybackState.STATE_BUFFERING)) return true;
+            }
+        } catch (SecurityException e) { /* accesso non dato */ }
+        return false;
+    }
     @Override public int minuti() { Calendar c = Calendar.getInstance(); return c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE); }
     @Override public int giorno() { return (Calendar.getInstance().get(Calendar.DAY_OF_WEEK) + 5) % 7; }
 

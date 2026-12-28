@@ -820,6 +820,8 @@ public final class MainActivity extends Activity {
             for (int g = 0; g < 3; g++) for (Blocco b : parti[g]) {
                 String p = Catalogo.tipo(g, b.tipo).permesso;
                 if (!p.isEmpty()) s.add(p);
+                // «musica di un'app»: per saperlo serve l'accesso alle notifiche
+                if (b.tipo.equals("S_MUSICA") && !b.s("app").isEmpty() || b.s("c_tipo").equals("S_MUSICA") && !b.s("c_app").isEmpty()) s.add("ascolto");
                 Catalogo.Tipo dentro = Catalogo.tipo(Catalogo.SE, b.s("c_tipo"));
                 if (dentro != null && !dentro.permesso.isEmpty()) s.add(dentro.permesso);
             }
