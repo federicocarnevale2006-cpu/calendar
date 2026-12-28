@@ -4,6 +4,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <queries>
+        <!-- solo per mettere telefono, messaggi, foto e fotocamera al loro posto la prima volta -->
+        <intent><action android:name="android.intent.action.DIAL" /></intent>
+        <intent><action android:name="android.intent.action.SENDTO" /><data android:scheme="smsto" /></intent>
+        <intent><action android:name="android.media.action.STILL_IMAGE_CAMERA" /></intent>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -17,7 +21,7 @@
         android:label="Icone Home"
         android:theme="@style/Casa">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
-            android:stateNotNeeded="true" android:enableOnBackInvokedCallback="false"
+            android:stateNotNeeded="true" android:windowSoftInputMode="adjustResize|stateHidden" android:enableOnBackInvokedCallback="false"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

@@ -2,9 +2,11 @@ package app.trofeo.icone;
 
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PorterDuff;
+import android.graphics.Shader;
 import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
@@ -30,7 +32,10 @@ final class Disegno {
             }
             return esito;
         }
-        tela.drawColor(colore.fondo);
+        Paint sfumatura = new Paint(Paint.DITHER_FLAG);
+        sfumatura.setShader(new LinearGradient(0, 0, 0, lato, Tinta.mescola(colore.fondo, 0xFFFFFFFF, 0.07f),
+                colore.sfondo, Shader.TileMode.CLAMP));
+        tela.drawRect(0, 0, lato, lato, sfumatura);
 
         // 1) l'app ha gia' il suo simbolo a un colore (Android 13+): il risultato migliore
         if (a != null && Build.VERSION.SDK_INT >= 33 && a.getMonochrome() != null) {
@@ -63,6 +68,9 @@ final class Disegno {
         }
         int[] px = pixel(intera);
         Tinta.dueToni(px, colore.fondo, colore.tinta);
+        for (int i = 0; i < px.length; i++) {
+            if ((px[i] & 0x00FFFFFF) == (colore.fondo & 0x00FFFFFF)) px[i] = 0;
+        }
         stendi(tela, px, lato);
         return esito;
     }
