@@ -80,9 +80,9 @@ foto 9c-ridotto; adb shell input keyevent BACK; sleep 1
 # un widget puo' tenere i suoi colori, e poi tornare colorato
 premi "December"; tocca "Lascia i suoi colori"; sleep 3; adb shell run-as $P cat shared_prefs/home.xml | grep -q 'widget_originali' || { echo "::error::la scelta del widget non si salva"; foto errore; exit 1; }
 foto 9d-suoi-colori; cmp -s "$OUT/9-widget.png" "$OUT/9d-suoi-colori.png" && { echo "::error::il widget non cambia colore"; exit 1; }
-premi "December"; vedo "Colora come le icone"; foto 9e-cornice-scelta; adb shell input keyevent BACK; sleep 1
-# con sei righe il widget grande va nella seconda pagina: si torna alla prima
-adb shell input swipe 150 1200 950 1200 200; sleep 2; vedo "Clock"
+premi "December"; vedo "Colora come le icone"; foto 9e-cornice-scelta
+# con sei righe il widget grande sta nella seconda pagina: si toglie, e la pagina rimasta vuota sparisce
+tocca "✕  Togli il widget"; sleep 2; vedo "Clock"
 # un'app portata nella barra in basso
 porta "Clock" "$(punto Phone)"; adb shell run-as $P cat shared_prefs/home.xml | grep -q 'a|-1|[0-9]|0|com.google.android.deskclock\|c|-1|.*deskclock' || { echo "::error::non entra nella barra"; foto errore; exit 1; }
 # app portata sul bordo destro: si apre una seconda pagina
