@@ -34,6 +34,7 @@ android {
 
 // stampa e controlla l'impronta di ogni libreria esterna: se ne cambia una, la compilazione si ferma
 def IMPRONTE = [
+        "bsh-2.0b6.jar": "a17955976070c0573235ee662f2794a78082758b61accffce8d3f8aedcd91047",
         "aidl-13.1.5.aar": "33fe7191cdd69fcb66d649264f3b0c47acb2f3d6343afc05b98dbbff6f221963",
         "annotation-1.3.0.jar": "97dc45afefe3a1e421da42b8b6e9f90491477c45fc6178203e3a5e8a05ee8553",
         "api-13.1.5.aar": "4def9bde498ef8626614c2fc5db9af4749c86f16f6c33e3f5658d35e70bab59b",
