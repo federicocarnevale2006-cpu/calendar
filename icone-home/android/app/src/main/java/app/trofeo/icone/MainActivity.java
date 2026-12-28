@@ -88,6 +88,9 @@ public class MainActivity extends Activity {
     private AppWidgetManager widget;
     private Ospite ospite;
     private Casa casa;
+    private View alone;                  // il riquadro che dice «qui nasce una cartella»
+    private Casa.Cosa sottoAlDito;       // l'app o la cartella che l'alone sta segnando
+    private static final android.animation.TimeInterpolator MORBIDO = new android.view.animation.PathInterpolator(0.2f, 0.8f, 0.2f, 1);
     private Colore colore;
     private boolean grandi, scurisci;
     private View ombra;                                        // lo sfondo scurito a richiesta
@@ -409,15 +412,23 @@ public class MainActivity extends Activity {
     private void apriCassetto() {
         cerca.setText("");
         filtra();
+        cassetto.animate().cancel();
         cassetto.setVisibility(View.VISIBLE);
+        cassetto.setAlpha(0);
+        cassetto.setTranslationY(radice.getHeight() * 0.12f);
+        cassetto.animate().alpha(1).translationY(0).setDuration(300).setInterpolator(MORBIDO);
         pagina.setVisibility(View.INVISIBLE);   // sotto l'elenco non si tocca niente
     }
 
     private void chiudiCassetto() {
         if (cassetto.getVisibility() != View.VISIBLE) return;
         getSystemService(InputMethodManager.class).hideSoftInputFromWindow(cerca.getWindowToken(), 0);
-        cassetto.setVisibility(View.GONE);
         pagina.setVisibility(View.VISIBLE);
+        pagina.setAlpha(0);
+        pagina.animate().alpha(1).setDuration(220);
+        cassetto.animate().cancel();
+        cassetto.animate().alpha(0).translationY(radice.getHeight() * 0.12f).setDuration(200)
+                .withEndAction(() -> cassetto.setVisibility(View.GONE));
     }
 
     private void filtra() {
@@ -718,8 +729,10 @@ public class MainActivity extends Activity {
             java.util.Iterator<Casa.Cosa> i = scelte.iterator();
             Casa.Cosa prima = i.next();
             int pag = prima.pagina, x = prima.x, y = prima.y;
+            String nata = prima.app.isEmpty() ? null : prima.app.get(0);
             while (i.hasNext()) casa.lascia(i.next(), pag, x, y, true);
             fatte();
+            if (nata != null) festeggia(nata);
         });
         azione("Annulla", Simbolo.CHIUDI, this::fatte);
     }
@@ -852,7 +865,7 @@ public class MainActivity extends Activity {
                 if (!scelte.remove(c)) scelte.add(c);
                 segna(pallino, scelte.contains(c));
                 azioni();
-            } else if (c.tipo == Casa.CARTELLA) apriCartella(c);
+            } else if (c.tipo == Casa.CARTELLA) apriCartella(c, cella);
             else apri(v);
         });
         cella.setOnLongClickListener(x -> {
@@ -872,11 +885,11 @@ public class MainActivity extends Activity {
     }
 
     /** La cartella aperta come su Honor: niente riquadro, tutto lo sfondo sfocato e le app sopra. */
-    private void apriCartella(Casa.Cosa c) {
+    private void apriCartella(Casa.Cosa c, View da) {
         chiudiCartella();
         int largo = getResources().getDisplayMetrics().widthPixels;
         velo = new FrameLayout(this);
-        pagina.setAlpha(0);   // le icone si nascondono, resta lo sfondo
+        pagina.animate().alpha(0).setDuration(160);   // le icone si nascondono, resta lo sfondo
         ImageView dietroVelo = new ImageView(this);
         dietroVelo.setScaleType(ImageView.ScaleType.CENTER_CROP);
         dietroVelo.setImageBitmap(vetro.sfocata());
@@ -937,6 +950,20 @@ public class MainActivity extends Activity {
         p.setMargins(0, dp(72), 0, dp(56));
         velo.addView(scheda, p);
         radice.addView(velo, radice.indexOfChild(cestino));
+
+        // il contenuto cresce partendo dall'icona della cartella, lo sfondo si scurisce insieme
+        int[] icona = new int[2], base = new int[2];
+        da.getLocationOnScreen(icona);
+        radice.getLocationOnScreen(base);
+        float dx = icona[0] - base[0] + da.getWidth() / 2f - radice.getWidth() / 2f;
+        float dy = icona[1] - base[1] + da.getHeight() / 2f - radice.getHeight() / 2f;
+        velo.setAlpha(0);
+        velo.animate().alpha(1).setDuration(200);
+        scheda.setScaleX(0.35f);
+        scheda.setScaleY(0.35f);
+        scheda.setTranslationX(dx);
+        scheda.setTranslationY(dy);
+        scheda.animate().scaleX(1).scaleY(1).translationX(0).translationY(0).setDuration(320).setInterpolator(MORBIDO);
     }
 
     /** Con lo sfondo del telefono la sfocatura la puo' fare solo Android, e non tutti i telefoni la permettono. */
@@ -952,9 +979,14 @@ public class MainActivity extends Activity {
     private void chiudiCartella() {
         if (velo == null) return;
         sfocaDietro(false);
-        radice.removeView(velo);
-        pagina.setAlpha(1);
+        FrameLayout vecchio = velo;
         velo = null;
+        vecchio.setOnClickListener(null);
+        vecchio.setClickable(false);
+        View scheda = vecchio.getChildAt(vecchio.getChildCount() - 1);
+        scheda.animate().scaleX(0.8f).scaleY(0.8f).setDuration(170);
+        vecchio.animate().alpha(0).setDuration(170).withEndAction(() -> radice.removeView(vecchio));
+        pagina.animate().alpha(1).setDuration(220);
     }
 
     private void rinomina(Casa.Cosa c) {
@@ -1033,6 +1065,7 @@ public class MainActivity extends Activity {
                     : presa.tipo == Casa.WIDGET ? "✕  Togli il widget" : "✕  Togli dalla home");
             cestino.setVisibility(View.VISIBLE);
         }
+        segnala(mosso && presa.tipo == Casa.APP ? bersaglio() : null);
         float grande = mosso && inAlto() ? 1.15f : 1;   // si vede che lasciando qui si toglie
         cestino.setScaleX(grande);
         cestino.setScaleY(grande);
@@ -1061,6 +1094,8 @@ public class MainActivity extends Activity {
         String id = daCartella;
         View da = vistaPresa;
         boolean spostato = mosso;
+        // si guarda subito: dopo non si sa piu' che cosa si aveva in mano
+        Casa.Cosa sotto = spostato && c.tipo == Casa.APP ? bersaglio() : null;
         fineTrascinamento();
         if (!spostato) {
             cestino.setVisibility(View.GONE);
@@ -1070,6 +1105,7 @@ public class MainActivity extends Activity {
             return;
         }
         String prima = casa.scrivi();
+        String nata = sotto == null ? null : c.app.get(0);
         boolean via = inAlto();
         traccia("lasciato a " + (int) ditoY + (via ? " (tolto)" : ""));
         if (via) {
@@ -1080,6 +1116,7 @@ public class MainActivity extends Activity {
                 casa.nascoste.remove(id);
             }
             if (!posa(c)) {
+                nata = null;
                 casa = Casa.leggi(prima);
                 dillo("Li' non ci sta");
             }
@@ -1090,6 +1127,88 @@ public class MainActivity extends Activity {
         salva();
         cestino.setVisibility(View.GONE);
         mostra();
+        if (nata != null && !via) festeggia(nata);
+    }
+
+    /** La cartella o l'app che, lasciando ora, farebbe una cartella con quella in mano; null se non succede. */
+    private Casa.Cosa bersaglio() {
+        if (presa == null || inAlto()) return null;
+        int[] dove = new int[2];
+        Casa.Cosa sotto = null;
+        if (barra.getVisibility() != View.GONE) {
+            barra.getLocationOnScreen(dove);
+            if (ditoY >= dove[1] - dp(12)) {
+                float posto = (ditoX - dove[0] - barra.getPaddingLeft()) / postoBarra();
+                int i = (int) Math.floor(posto);
+                List<Casa.Cosa> fila = casa.barra();
+                if (i >= 0 && i < fila.size() && centro(posto - i)) sotto = fila.get(i);
+                return sotto == presa || (daCartella != null && sotto != null && sotto.app.contains(daCartella)) ? null : sotto;
+            }
+        }
+        pagine.getLocationOnScreen(dove);
+        float cellaL = pagine.getWidth() * pagine.getScaleX() / Casa.COLONNE;
+        float cellaA = pagine.getHeight() * pagine.getScaleX() / Casa.RIGHE;
+        float px = (ditoX - dove[0]) / cellaL, py = (ditoY - dove[1]) / cellaA;
+        if (px < 0 || py < 0 || px >= Casa.COLONNE || py >= Casa.RIGHE || !centro(px - (int) px) || !centro(py - (int) py))
+            return null;
+        sotto = casa.in(pagine.pagina, (int) px, (int) py);
+        if (sotto == null || sotto == presa || sotto.tipo == Casa.WIDGET) return null;
+        return daCartella != null && sotto.app.contains(daCartella) ? null : sotto;
+    }
+
+    /** L'icona (l'immagine) di una app o cartella nella pagina davanti o nella barra. */
+    private View iconaDi(Casa.Cosa cosa) {
+        Object segno = cosa.tipo == Casa.CARTELLA ? cosa : cercaVoce(cosa.app.get(0));
+        if (segno == null) return null;
+        View v = cosa.pagina == Casa.BARRA ? barra.findViewWithTag(segno) : null;
+        if (v == null && pagine.pagina < pagine.getChildCount()) v = pagine.getChildAt(pagine.pagina).findViewWithTag(segno);
+        return v;
+    }
+
+    private void segnala(Casa.Cosa sotto) {
+        if (sotto == sottoAlDito) return;
+        sottoAlDito = sotto;
+        if (alone != null) {
+            View vecchio = alone;
+            alone = null;
+            vecchio.animate().alpha(0).scaleX(0.7f).scaleY(0.7f).setDuration(130).withEndAction(() -> radice.removeView(vecchio));
+        }
+        View icona = sotto == null ? null : iconaDi(sotto);
+        if (icona == null) return;
+        int lato = Math.round(latoIcona() * 1.36f);
+        android.graphics.drawable.GradientDrawable g = forma(0x59FFFFFF, 1);
+        g.setCornerRadius(lato * 0.28f);
+        g.setStroke(dp(1), 0xB3FFFFFF);
+        alone = new View(this);
+        alone.setBackground(g);
+        int[] dove = new int[2], base = new int[2];
+        icona.getLocationOnScreen(dove);
+        radice.getLocationOnScreen(base);
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(lato, lato);
+        radice.addView(alone, radice.indexOfChild(fantasma), p);
+        float scala = pagine.getScaleX();
+        alone.setTranslationX(dove[0] - base[0] + icona.getWidth() * scala / 2 - lato / 2f - radice.getPaddingLeft());
+        alone.setTranslationY(dove[1] - base[1] + icona.getHeight() * scala / 2 - lato / 2f - radice.getPaddingTop());
+        alone.setAlpha(0);
+        alone.setScaleX(0.7f);
+        alone.setScaleY(0.7f);
+        alone.animate().alpha(1).scaleX(1).scaleY(1).setDuration(220).setInterpolator(MORBIDO);
+        icona.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+    }
+
+    /** La cartella appena fatta (o appena riempita) fa un piccolo balzo. */
+    private void festeggia(String id) {
+        radice.post(() -> {
+            Casa.Cosa cartella = casa.trova(id);
+            if (cartella == null || cartella.tipo != Casa.CARTELLA) return;
+            View icona = iconaDi(cartella);
+            if (icona == null) return;
+            icona.setScaleX(0.5f);
+            icona.setScaleY(0.5f);
+            icona.animate().scaleX(1).scaleY(1).setDuration(420)
+                    .setInterpolator(new android.view.animation.OvershootInterpolator(2.6f));
+            icona.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK);
+        });
     }
 
     private boolean posa(Casa.Cosa c) {
@@ -1140,6 +1259,7 @@ public class MainActivity extends Activity {
 
     private void fineTrascinamento() {
         davanti.removeCallbacks(volta);
+        segnala(null);
         versoPagina = 0;
         fantasma.setVisibility(View.GONE);
         if (vistaPresa != null) vistaPresa.setAlpha(1);
