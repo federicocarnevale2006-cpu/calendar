@@ -8,6 +8,7 @@ import { disegna } from "./disegna";
 import * as T from "./telefono";
 import { Modifica, SETTIMANA } from "./Giorno";
 import { Anteprima } from "./Anteprima";
+import { DisegnaFirma, VediFirma } from "./Firma";
 import { Mese, n } from "./ui";
 
 export function Foglio({ mese, cambia, avviso }: { mese: string; cambia: (m: string) => void; avviso: string }) {
@@ -17,17 +18,18 @@ export function Foglio({ mese, cambia, avviso }: { mese: string; cambia: (m: str
   const [pdf, setPdf] = useState<{ mese: string; dati: Uint8Array } | null>(null);
   const [grande, setGrande] = useState(false);
   const tela = useRef<HTMLCanvasElement>(null);
+  const [firmo, setFirmo] = useState(false);
   const dubbi = daControllare(giorni, S.chiedi.value ? S.chiediDal.value : "9999", Date.now(), S.oreGiorno.value);
   const nome = `Rapportino ${nomeMese(mese)}.pdf`;
   // l'anteprima si rifa' quando cambia qualcosa che finisce nel foglio
-  const impronta = S.modulo.value ? JSON.stringify([mese, giorni, S.anagrafica.value, S.paga.value.percDomenica, S.paga.value.percNotte, S.modulo.value.length]) : "";
+  const impronta = S.modulo.value ? JSON.stringify([mese, giorni, S.anagrafica.value, S.paga.value.percDomenica, S.paga.value.percNotte, S.modulo.value.length, S.firmaMia.value]) : "";
   useEffect(() => {
     let vivo = true;
     setPdf(null); setErr("");
     if (!impronta) return;
     void (async () => {
       try {
-        const dati = await compila(T.daB64(S.modulo.value), mese, giorni, S.anagrafica.value, S.paga.value.percDomenica, S.paga.value.percNotte);
+        const dati = await compila(T.daB64(S.modulo.value), mese, giorni, S.anagrafica.value, S.paga.value.percDomenica, S.paga.value.percNotte, S.firmaMia.value);
         if (!vivo) return;
         setPdf({ mese, dati });
         const prima = document.createElement("canvas");
@@ -47,7 +49,12 @@ export function Foglio({ mese, cambia, avviso }: { mese: string; cambia: (m: str
       <button class="miniatura" aria-label="Apri l'anteprima del foglio" disabled={!pronto} onClick={() => setGrande(true)}><canvas ref={tela} /><span>{pronto ? "Tocca per ingrandire" : "Preparo l'anteprima…"}</span></button>
       <button class="pieno" disabled={!pronto} onClick={() => T.salva(nome, pronto!)}>Scarica PDF</button>
       <button disabled={!pronto} onClick={() => T.condividi(nome, pronto!)}>Condividi</button>
-      <p class="nota">Il PDF va in Download. La firma la metti tu.</p></>
+      <p class="nota">Il PDF va in Download{S.firmaMia.value ? ", già firmato" : ""}.</p>
+      <section class="carta" aria-label="La tua firma"><span class="eti">La tua firma</span>
+        {S.firmaMia.value ? <><VediFirma png={S.firmaMia.value} />
+          <div class="due-tasti"><button onClick={() => setFirmo(true)}>Rifai</button><button onClick={() => { S.firmaMia.value = ""; }}>Togli</button></div></>
+          : <><p class="nota">Falla una volta: poi la trovi su ogni rapportino.</p><button onClick={() => setFirmo(true)}>Metti la tua firma</button></>}
+      </section></>
       : <><button class="pieno" onClick={() => T.scegliPdf("modulo")}>Carica il modulo vuoto</button><p class="nota">Si fa una volta sola, con il PDF vuoto del rapportino.</p></>}
     {(err || avviso) && <p class="nota" role="status">{err || avviso}</p>}
     {dubbi.length > 0 && <section id="controlli" class="carta conferme" aria-label="Da controllare"><span class="eti">Da controllare prima di mandarlo</span>
@@ -56,6 +63,7 @@ export function Foglio({ mese, cambia, avviso }: { mese: string; cambia: (m: str
     <section class="carta tabella" aria-label="Totali del foglio">
       {([["Ore ordinarie", t.ord], ["Straordinari", t.str], ["Straordinari festivi", t.fest], ["Assenze", t.ass], ["Malattia", t.mal], ["Notturne", t.notte]] as [string, number][]).map(([a, b]) => <p><span>{a}</span><b>{n(b)}</b></p>)}
     </section>
+    {firmo && <DisegnaFirma salva={(f) => { S.firmaMia.value = f; setFirmo(false); }} chiudi={() => setFirmo(false)} />}
     {apri && <Modifica key={apri} g={giorni.find((g) => g.day === apri)!} chiudi={() => setApri("")} />}
     {grande && pronto && <Anteprima pdf={pronto} salva={() => T.salva(nome, pronto)} condividi={() => T.condividi(nome, pronto)} chiudi={() => setGrande(false)} />}
   </>;

@@ -28,6 +28,7 @@ export const oreGiorno = salvato<number>("ore-giorno", 4);
 export const anagrafica = salvato<Anagrafica>("anagrafica", { dipendente: "", azienda: "", matr: "", contratto: "", telefono: "", riferimento: "", assunzione: "", ccnl: "", sede: "" });
 export const buste = salvato<Busta[]>("buste", []);
 export const modulo = salvato<string>("modulo", "");
+export const firmaMia = salvato<string>("firma", "");                        // PNG disegnato dall'utente; fuori dalle copie di sicurezza
 export const promemoria = salvato<boolean>("promemoria", true);
 export const chiedi = salvato<boolean>("chiedi", true);                       // notifica giornaliera
 export const chiediRiposi = salvato<boolean>("chiedi-riposi", true);
