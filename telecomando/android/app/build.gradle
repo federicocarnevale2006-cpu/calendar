@@ -19,7 +19,7 @@ android {
             keyPassword System.getenv("CAL_KS_PASS")
         }
     }
-    testOptions { unitTests { includeAndroidResources = true } }
+    testOptions { unitTests { includeAndroidResources = true; all { testLogging { events "passed", "skipped", "failed"; exceptionFormat "full" } } } } }
     buildTypes { release { signingConfig signingConfigs.release; minifyEnabled false } }
 }
 
