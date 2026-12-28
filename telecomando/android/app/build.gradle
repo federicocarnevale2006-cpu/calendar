@@ -19,6 +19,7 @@ android {
             keyPassword System.getenv("CAL_KS_PASS")
         }
     }
+    testOptions { unitTests { includeAndroidResources = true } }
     buildTypes { release { signingConfig signingConfigs.release; minifyEnabled false } }
 }
 
@@ -26,4 +27,5 @@ dependencies {
     implementation "androidx.core:core:1.15.0"
     implementation "com.google.zxing:core:3.5.3"
     testImplementation "junit:junit:4.13.2"
+    testImplementation "org.robolectric:robolectric:4.14.1"   // solo per le prove: disegna la schermata senza telefono
 }

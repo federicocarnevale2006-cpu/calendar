@@ -29,6 +29,9 @@ var (
 	ole32    = dll("ole32.dll")
 
 	sendInput           = user32.NewProc("SendInput")
+	getCursorPos        = user32.NewProc("GetCursorPos")
+	getSystemMetrics    = user32.NewProc("GetSystemMetrics")
+	dpiFilo             = user32.NewProc("SetThreadDpiAwarenessContext")
 	lockWorkStation     = user32.NewProc("LockWorkStation")
 	getForegroundWindow = user32.NewProc("GetForegroundWindow")
 	getWindowText       = user32.NewProc("GetWindowTextW")
@@ -105,7 +108,27 @@ func (pcWindows) Tasto(n string) {
 	}
 }
 
-func (pcWindows) Mouse(dx, dy int) { mouse(0x0001, int32(dx), int32(dy), 0) }
+func (pcWindows) Mouse(dx, dy int) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	// coordinate in pixel veri anche con schermi ingranditi diversamente (solo per questo filo)
+	if dpiFilo.Find() == nil {
+		if prima, _, _ := dpiFilo.Call(^uintptr(3)); prima != 0 { // -4: per ogni schermo
+			defer dpiFilo.Call(prima)
+		}
+	}
+	var p struct{ x, y int32 }
+	if r, _, _ := getCursorPos.Call(uintptr(unsafe.Pointer(&p))); r == 0 {
+		return
+	}
+	misura := func(i uintptr) int { v, _, _ := getSystemMetrics.Call(i); return int(int32(v)) }
+	a := Area{misura(76), misura(77), misura(78), misura(79)} // tutti gli schermi
+	if a.W <= 0 || a.H <= 0 {
+		return
+	}
+	nx, ny := assoluto(a, int(p.x), int(p.y), dx, dy)
+	mouse(0x0001|0x8000|0x4000, nx, ny, 0) // sposta, posizione assoluta, su tutti gli schermi
+}
 
 func (pcWindows) Clic(destro bool) {
 	if destro {

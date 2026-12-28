@@ -27,4 +27,25 @@ public class RegoleTest {
         assertFalse(Controlli.consentito("http://github.com/x"));
         assertFalse(Controlli.consentito("https://github.com.male.it/x"));
     }
+
+    @Test public void tastieraInTempoReale() {
+        assertEquals("[testo a]", Gesti.differenza("", "a").toString());
+        assertEquals("[testo o]", Gesti.differenza("cia", "ciao").toString());
+        assertEquals("[tasto cancella]", Gesti.differenza("ciao", "cia").toString());
+        // il correttore cambia una parola
+        assertEquals("[tasto cancella, tasto cancella, testo \u00e8 ]", Gesti.differenza("che e'", "che \u00e8 ").toString());
+        // emoji: una sola cancellazione, mai mezzo carattere
+        assertEquals("[tasto cancella]", Gesti.differenza("a\uD83D\uDE00", "a").toString());
+        assertEquals("[tasto cancella, testo \uD83D\uDE01]", Gesti.differenza("\uD83D\uDE00", "\uD83D\uDE01").toString());
+        assertEquals("[testo a, tasto invio, testo b]", Gesti.differenza("", "a\nb").toString());
+        assertEquals("[testo a b]", Gesti.differenza("", "a\tb\u202E").toString());
+        assertEquals("[]", Gesti.differenza("x", "x").toString());
+        assertEquals(2, Gesti.differenza("", new String(new char[501]).replace('\0', 'z')).size());
+    }
+
+    @Test public void velocitaDelMouse() {
+        assertTrue(Gesti.guadagno(1, 16) < 1.5f);
+        assertTrue(Gesti.guadagno(30, 16) > 4f);
+        assertEquals(4.5f, Gesti.guadagno(10000, 1), 0.001f);
+    }
 }
