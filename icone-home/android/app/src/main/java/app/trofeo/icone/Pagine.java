@@ -60,6 +60,10 @@ final class Pagine extends ViewGroup {
     }
 
     void vai(int p, boolean animata) {
+        if (getChildCount() == 0) {   // pagine non ancora pronte: ci si va quando arrivano
+            pagina = Math.max(0, p);
+            return;
+        }
         pagina = Math.max(0, Math.min(getChildCount() - 1, p));
         int meta = pagina * getWidth();
         if (animata) scorri.startScroll(getScrollX(), 0, meta - getScrollX(), 0, 280);
