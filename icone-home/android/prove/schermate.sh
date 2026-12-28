@@ -68,7 +68,7 @@ prima=$(punto Gmail); porta "Gmail" "900 1650"; dopo=$(punto Gmail); [ "$prima" 
 # tenendo premuto e lasciando compare il menu
 premi "Contacts"; vedo "Togli dalla home"; vedo "Informazioni app"; foto 4-menu; adb shell input keyevent BACK; sleep 1
 # trascinata in alto si toglie, e non torna
-porta "Maps" "540 215"; non_vedo "Maps"
+porta "Maps" "540 120"; non_vedo "Maps"
 adb logcat -d -s IconeHome:I
 adb shell run-as $P cat shared_prefs/home.xml | grep -q 'n|com.google.android.apps.maps' || { echo "::error::trascinata in alto non si toglie"; foto errore; exit 1; }
 adb shell am force-stop $P; adb shell input keyevent HOME; sleep 6; non_vedo "Maps"; vedo "Cartella"; foto 5-tolta

@@ -358,7 +358,7 @@ public class MainActivity extends Activity {
         cassetto.addView(griglia, new LinearLayout.LayoutParams(-1, 0, 1));
         radice.addView(cassetto);
         FrameLayout.LayoutParams sopra = new FrameLayout.LayoutParams(-2, dp(48), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        sopra.topMargin = dp(48);
+        sopra.topMargin = dp(36);
         cestino.setPadding(dp(28), 0, dp(28), 0);
         radice.addView(cestino, sopra);
         fantasma = new ImageView(this);
@@ -370,7 +370,6 @@ public class MainActivity extends Activity {
                     | WindowInsets.Type.ime());
             pagina.setPadding(s.left, s.top, s.right, s.bottom);
             cassetto.setPadding(s.left + dp(8), s.top, s.right + dp(8), s.bottom);
-            ((FrameLayout.LayoutParams) cestino.getLayoutParams()).topMargin = s.top + dp(8);
             altoSicuro = s.top;
             bassoSicuro = s.bottom;
             if (aperto != null) aperto.setPadding(0, altoSicuro, 0, bassoSicuro);
@@ -920,6 +919,9 @@ public class MainActivity extends Activity {
                     : presa.tipo == Casa.WIDGET ? "✕  Togli il widget" : "✕  Togli dalla home");
             cestino.setVisibility(View.VISIBLE);
         }
+        float grande = mosso && inAlto() ? 1.15f : 1;   // si vede che lasciando qui si toglie
+        cestino.setScaleX(grande);
+        cestino.setScaleY(grande);
         int verso = ditoX < dp(28) ? -1 : ditoX > radice.getWidth() - dp(28) ? 1 : 0;
         if (verso != versoPagina) {
             versoPagina = verso;
@@ -951,12 +953,10 @@ public class MainActivity extends Activity {
             if (id == null) menuCosa(c, da);
             return;
         }
-        int[] dove = new int[2];
-        cestino.getLocationOnScreen(dove);
-        traccia("lascio " + (int) ditoX + "," + (int) ditoY + " cestino " + dove[0] + "," + dove[1] + " " + cestino.getWidth() + "x"
-                + cestino.getHeight() + " " + cestino.getVisibility());
         String prima = casa.scrivi();
-        if (suVista(cestino)) {
+        boolean via = inAlto();
+        traccia("lasciato a " + (int) ditoY + (via ? " (tolto)" : ""));
+        if (via) {
             togli(c, id);
         } else {
             if (id != null) {                       // viene da una cartella o dall'elenco
@@ -1001,6 +1001,14 @@ public class MainActivity extends Activity {
 
     private static boolean centro(float parte) {
         return parte > 0.22f && parte < 0.78f;
+    }
+
+    /** Portata in cima allo schermo, sopra la prima riga: si toglie. */
+    private boolean inAlto() {
+        int[] dove = new int[2];
+        pagine.getLocationOnScreen(dove);
+        float cella = pagine.getHeight() * pagine.getScaleY() / Casa.RIGHE;
+        return ditoY < dove[1] + cella * 0.3f;
     }
 
     private boolean suVista(View v) {
