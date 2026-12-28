@@ -226,7 +226,7 @@ public class MainActivity extends Activity {
         radice.addView(pagina);
 
         cassetto = colonna();
-        cassetto.setBackgroundColor(0xF2101014);
+        cassetto.setBackgroundColor(0xFF101014);
         cassetto.setClickable(true);
         cassetto.setVisibility(View.GONE);
         cerca = new EditText(this);
@@ -400,7 +400,13 @@ public class MainActivity extends Activity {
     private void mostraPosti() {
         righe.removeAllViews();
         barra.removeAllViews();
+        boolean occupata = false;
+        for (int i = 0; i < Casa.GRIGLIA; i++) occupata |= casa.posti[i] != null;
         for (int r = 0; r < Casa.GRIGLIA / Casa.COLONNE; r++) {
+            // una riga vuota si nasconde (se l'altra ha qualcosa), cosi' le icone stanno in basso come su Honor
+            boolean vuota = true;
+            for (int c = 0; c < Casa.COLONNE; c++) vuota &= casa.posti[r * Casa.COLONNE + c] == null;
+            if (vuota && occupata && !sistema && daSpostare < 0) continue;
             LinearLayout riga = new LinearLayout(this);
             riga.setPadding(dp(8), dp(8), dp(8), 0);
             for (int c = 0; c < Casa.COLONNE; c++)
