@@ -5,6 +5,7 @@ P=app.trofeo.icone
 OUT=${1:?cartella}; mkdir -p "$OUT"
 adb install app/build/outputs/apk/debug/app-debug.apk
 adb logcat -c
+adb logcat > /tmp/lc.log 2>&1 &
 adb shell cmd package set-home-activity $P/.MainActivity
 adb shell input keyevent HOME
 foto() { sleep 4; adb exec-out screencap -p > "$OUT/$1.png"; }
@@ -103,7 +104,7 @@ adb shell "cat /data/local/tmp/s.png | run-as $P sh -c 'mkdir -p files && cat > 
 adb shell am force-stop $P; adb shell input keyevent HOME; sleep 6; vedo "Cartella"; foto 10-vetro
 premi "⌕  Cerca"; tocca_d "Trasparenza"; vedo "Sfocatura"; foto 11-regolazioni; tocca "Fatto"; sleep 1
 # il foglio «Personalizza»: i quattro aspetti e le barre del colore
-entra_stile() { adb shell input swipe 540 1500 540 1500 900; sleep 3; tocca_d "Sfondo e stile"; sleep 2; vedo "Colorate"; }
+entra_stile() { echo "STILE modifica"; adb shell input swipe 540 1500 540 1500 900; sleep 3; vedo "Sfondo e stile"; echo "STILE foglio"; tocca_d "Sfondo e stile"; sleep 4; echo "STILE aperto"; vedo "Colorate"; }
 entra_stile; foto 12-colorate
 barra() { leggi; xy=$(python3 -c "
 import re,sys,xml.etree.ElementTree as E

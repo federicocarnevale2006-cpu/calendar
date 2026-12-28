@@ -86,7 +86,12 @@ jobs:
         run: ./prove/schermate.sh "$GITHUB_WORKSPACE/schermate"
       - name: Registro del telefono finto se qualcosa va storto
         if: failure()
-        run: tail -60 /tmp/emu.log
+        run: |
+          tail -8 /tmp/emu.log
+          echo '--- processo'; pgrep -a qemu-system | cut -c1-80 || echo 'emulatore morto'
+          echo '--- kernel'; sudo dmesg | grep -iE 'oom|killed|segfault|qemu' | tail -8 || true
+          free -m
+          echo '--- telefono'; grep -E 'IconeHome|FATAL|AndroidRuntime|Fatal signal|DEBUG   :|lowmemory|Watchdog|am_anr|ANR in' /tmp/lc.log | tail -60
       # Le foto (solo dati inventati) anche nel registro della prova, per guardarle senza scaricare l'archivio.
       - name: Foto in piccolo
         if: always()
