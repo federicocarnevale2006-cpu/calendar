@@ -75,12 +75,20 @@ adb shell am force-stop $P; adb shell input keyevent HOME; sleep 6; non_vedo "Ma
 # tenendo premuto su un punto vuoto si entra in modifica; si scelgono due app e si fa una cartella
 vuoto="540 1500"; adb shell input swipe $vuoto $vuoto 900; sleep 3; vedo "Sfondo e stile"; vedo "Pagina principale"; foto 6-modifica
 tocca_d() { xy=$(punto "$1"); adb shell input tap $xy; sleep 1; }
-tocca_d "Files"; tocca_d "Google"; vedo "Crea cartella"; foto 7-scelte; tocca_d "Crea cartella"; non_vedo "Files"; vedo "Sfondo e stile"
+tocca_d "Files"; tocca_d "Google"; vedo "✓"; vedo "Crea cartella"; foto 7-scelte; tocca_d "Crea cartella"; non_vedo "Files"; vedo "Sfondo e stile"
 # nuova pagina e widget dal pulsante in basso
 tocca_d "Widget"; sleep 2; foto 8-elenco-widget; tocca "Calendar · Calendar month view"; sleep 6
 adb logcat -d -s IconeHome:I
 adb shell dumpsys appwidget | grep -A6 'pkg:app.trofeo.icone' | grep -q 'widgets.size=[1-9]' || { echo "::error::il widget non si aggancia"; foto errore; exit 1; }
 adb shell input keyevent BACK; sleep 2; vedo "Cerca"; foto 9-widget
+# app portata sul bordo destro: si apre una seconda pagina
+disposizione() { adb shell run-as $P cat shared_prefs/home.xml > /tmp/casa.xml; }
+in_pagina() { disposizione; grep -q "a|$2|[0-9]|[0-9]|$1" /tmp/casa.xml || { echo "::error::«$1» non e' nella pagina $2"; cat /tmp/casa.xml; foto errore; exit 1; }; }
+adb shell input draganddrop $(punto Gmail) 1070 1200 4000; sleep 3; in_pagina com.google.android.gm 1; foto 15-pagina-due
+# in modifica si trascina la pagina a sinistra: cambia l'ordine, e la casetta segue la principale
+adb shell input swipe 540 1600 540 1600 900; sleep 3; vedo "Sfondo e stile"; foto 16-due-schede
+adb shell input draganddrop 540 1600 30 1600 1500; sleep 3; in_pagina com.google.android.gm 0; grep -q 'p|1' /tmp/casa.xml || { echo "::error::la pagina principale non segue"; cat /tmp/casa.xml; exit 1; }
+adb shell input keyevent HOME; sleep 2; adb shell input keyevent HOME; sleep 3; vedo "Cartella"
 # elenco delle app con ricerca
 tocca "⌕  Cerca"; sleep 2; vedo "Maps"; tocca "Settings"; sleep 3
 adb shell dumpsys activity activities | grep -m1 -i resumed | grep -q com.android.settings || { echo "::error::l'app non si apre"; exit 1; }

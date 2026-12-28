@@ -747,9 +747,9 @@ public class MainActivity extends Activity {
         TextView pallino = testo("", 12);
         if (scegliibile) {
             segna(pallino, scelte.contains(c));
-            FrameLayout.LayoutParams angolo = new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER);
-            angolo.leftMargin = latoIcona() - dp(10);
-            angolo.bottomMargin = latoIcona() - dp(10);
+            // nell'angolo in alto a destra dell'icona
+            FrameLayout.LayoutParams angolo = new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            angolo.leftMargin = latoIcona() - dp(8);
             quadro.addView(pallino, angolo);
         }
         cella.addView(quadro, new LinearLayout.LayoutParams(-1, latoIcona() + dp(8)));
