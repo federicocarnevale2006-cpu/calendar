@@ -1987,7 +1987,6 @@ public class MainActivity extends Activity {
         int id = vista instanceof AppWidgetHostView ? ((AppWidgetHostView) vista).getAppWidgetId() : -1;
         if (modo() != Colore.COLORATE || originale(id)) {
             vista.setLayerType(View.LAYER_TYPE_NONE, null);
-            if (android.os.Build.VERSION.SDK_INT >= 31) vista.setRenderEffect(null);
             return;
         }
         velaDiColore(vista, false);
@@ -2028,36 +2027,19 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Si colora quello che e' disegnato sopra; il nero e i grigi scuri dei fondi restano neri. */
-    private static final String VELA = "uniform shader disegno; uniform float3 tinta; uniform float inverti;"
-            + "half4 main(float2 p) {"
-            + "  half4 c = disegno.eval(p);"
-            + "  if (c.a <= 0.0) return c;"
-            + "  half3 v = c.rgb / c.a;"
-            + "  float luce = dot(v, half3(0.2126, 0.7152, 0.0722));"
-            + "  float alto = max(v.r, max(v.g, v.b)), basso = min(v.r, min(v.g, v.b));"
-            + "  float forza = inverti > 0.5 ? 1.0 - luce : max(luce, 0.6 * (alto - basso));"
-            + "  float quanto = smoothstep(0.26, 0.40, forza);"
-            + "  float fondo = inverti > 0.5 ? 0.0 : luce;"
-            + "  half3 esito = mix(half3(fondo), half3(tinta) * min(1.0, forza * 1.1), quanto);"
-            + "  return half4(esito * c.a, c.a);"
-            + "}";
-
+    /**
+     * Si colora quello che e' disegnato sopra (scritte, simboli); il nero e i grigi scuri dei fondi restano neri:
+     * sotto circa un quarto di luce il colore e' zero.
+     */
     private void velaDiColore(View vista, boolean inverti) {
         int t = colore.tinta();
-        if (android.os.Build.VERSION.SDK_INT >= 33) {
-            android.graphics.RuntimeShader vela = new android.graphics.RuntimeShader(VELA);
-            vela.setFloatUniform("tinta", ((t >> 16) & 255) / 255f, ((t >> 8) & 255) / 255f, (t & 255) / 255f);
-            vela.setFloatUniform("inverti", inverti ? 1f : 0f);
-            vista.setRenderEffect(android.graphics.RenderEffect.createRuntimeShaderEffect(vela, "disegno"));
-            return;
-        }
         float[] m = new float[20];
         float[] luce = {.2126f, .7152f, .0722f};
+        float forza = 1.5f, soglia = 0.35f;
         for (int canale = 0; canale < 3; canale++) {
-            float acceso = ((t >> (16 - 8 * canale)) & 255) / 255f * 1.3f;
-            for (int k = 0; k < 3; k++) m[canale * 5 + k] = luce[k] * (inverti ? -acceso : acceso);
-            m[canale * 5 + 4] = (inverti ? acceso * 0.8f : -acceso * 0.2f) * 255;
+            float acceso = ((t >> (16 - 8 * canale)) & 255) / 255f;
+            for (int k = 0; k < 3; k++) m[canale * 5 + k] = luce[k] * acceso * (inverti ? -forza : forza);
+            m[canale * 5 + 4] = acceso * (inverti ? forza - soglia : -soglia) * 255;
         }
         m[18] = 1;
         Paint p = new Paint();
