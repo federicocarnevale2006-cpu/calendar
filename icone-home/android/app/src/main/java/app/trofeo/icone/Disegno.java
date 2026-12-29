@@ -73,7 +73,12 @@ final class Disegno {
             return esito;
         }
         Paint fondo = new Paint(Paint.DITHER_FLAG);
-        fondo.setShader(new LinearGradient(0, 0, 0, lato, 0xFF313131, 0xFF141414, Shader.TileMode.CLAMP));
+        int alto = 0xFF313131, basso = 0xFF141414;
+        if (modo == Colore.COLORATE) {
+            alto = Tinta.fondoColorato(tinta);
+            basso = Tinta.mescola(alto, 0xFF000000, 0.22f);
+        }
+        fondo.setShader(new LinearGradient(0, 0, 0, lato, alto, basso, Shader.TileMode.CLAMP));
         fondo.setAlpha(255 - trasparenza * 200 / 100);
         tela.drawRect(0, 0, lato, lato, fondo);
         if (trasparenza > 0) {

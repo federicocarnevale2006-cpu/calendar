@@ -274,13 +274,23 @@ final class Tinta {
         return px;
     }
 
-    /** Il disegno per le icone «colorate»: grigio moltiplicato per il colore, un po' piu' acceso in alto. */
+    /** Il riquadro delle «colorate»: il colore scelto, scurito quanto basta perche' il bianco sopra si legga. */
+    static int fondoColorato(int tinta) {
+        float l = luce(tinta);
+        return l <= 0.5f ? tinta : mescola(tinta, 0xFF000000, 1 - 0.5f / l);
+    }
+
+    /**
+     * Il disegno per le icone «colorate», come su iPhone: bianco sul riquadro colorato. Le sfumature restano (un po'
+     * del colore del fondo) e le parti nere restano nere.
+     */
     static int[] colorata(Strati s, int tinta) {
+        int fondo = fondoColorato(tinta), ombra = mescola(fondo, 0xFFFFFFFF, 0.55f);
         int[] px = new int[s.copre.length];
         for (int i = 0; i < px.length; i++) {
-            float t = s.tono[i] * (1 - 0.16f * (i / s.lato) / s.lato);
-            int c = mescola(0xFF000000, tinta, t / 0.84f);
-            if (t > 0.84f) c = mescola(c, 0xFFFFFFFF, (t - 0.84f) / 0.16f * 0.4f);
+            float t = s.tono[i];
+            int c = t < 0.5f ? mescola(0xFF000000, ombra, t / 0.5f)
+                    : mescola(ombra, 0xFFFFFFFF, (t - 0.52f) / 0.42f);
             px[i] = Math.round(255 * s.copre[i]) << 24 | (c & 0xFFFFFF);
         }
         return px;

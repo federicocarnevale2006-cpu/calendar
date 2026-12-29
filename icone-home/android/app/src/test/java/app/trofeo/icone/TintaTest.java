@@ -50,6 +50,13 @@ public class TintaTest {
         }
     }
 
+    @Test public void colorateSonoBianchePienoEIlFondoSiScurisce() {
+        int[] esito = Tinta.colorata(Tinta.separa(icona(BLU, 0xFFFFFFFF), null, L), 0xFFFF9040);
+        assertTrue(Tinta.luce(esito[CENTRO]) > 0.9f);
+        assertTrue(Tinta.luce(Tinta.fondoColorato(0xFFF5F7FF)) <= 0.51f);
+        assertEquals(BLU, Tinta.fondoColorato(BLU));
+    }
+
     @Test public void neroSuBiancoSiInverte() {
         Tinta.Strati s = Tinta.separa(icona(0xFFFFFFFF, 0xFF000000), null, L);
         assertTrue(Tinta.luce(Tinta.scura(s)[CENTRO]) > 0.8f);

@@ -2027,19 +2027,17 @@ public class MainActivity extends Activity {
         }
     }
 
-    /**
-     * Si colora quello che e' disegnato sopra (scritte, simboli); il nero e i grigi scuri dei fondi restano neri:
-     * sotto circa un quarto di luce il colore e' zero.
-     */
+    /** Come le icone: il fondo del widget prende il colore, scritte e simboli diventano bianchi. */
     private void velaDiColore(View vista, boolean inverti) {
-        int t = colore.tinta();
+        int fondo = Tinta.mescola(Tinta.fondoColorato(colore.tinta()), 0xFF000000, 0.2f);
         float[] m = new float[20];
         float[] luce = {.2126f, .7152f, .0722f};
-        float forza = 1.5f, soglia = 0.35f;
+        float forza = 1.45f, soglia = inverti ? 0.02f : 0.11f;   // quanto e' chiaro il fondo del widget
         for (int canale = 0; canale < 3; canale++) {
-            float acceso = ((t >> (16 - 8 * canale)) & 255) / 255f;
-            for (int k = 0; k < 3; k++) m[canale * 5 + k] = luce[k] * acceso * (inverti ? -forza : forza);
-            m[canale * 5 + 4] = acceso * (inverti ? forza - soglia : -soglia) * 255;
+            float base = (fondo >> (16 - 8 * canale)) & 255;
+            float salto = (255 - base) / 255f * forza;
+            for (int k = 0; k < 3; k++) m[canale * 5 + k] = luce[k] * (inverti ? -salto : salto);
+            m[canale * 5 + 4] = base + salto * (inverti ? 1 - soglia : -soglia) * 255;
         }
         m[18] = 1;
         Paint p = new Paint();
