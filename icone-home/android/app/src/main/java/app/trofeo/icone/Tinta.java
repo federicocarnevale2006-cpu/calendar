@@ -79,6 +79,10 @@ final class Tinta {
         return (float) Math.sqrt((r * r + g * g + bl * bl) / (3f * 255 * 255));
     }
 
+    private static int massimo(int c) {
+        return Math.max((c >> 16) & 255, Math.max((c >> 8) & 255, c & 255));
+    }
+
     private static float pieno(int c) {
         int r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
         return (Math.max(r, Math.max(g, b)) - Math.min(r, Math.min(g, b))) / 255f;
@@ -226,6 +230,16 @@ final class Tinta {
         boolean fondoColorato = fondo != null && pieno(fondo[n / 2]) > 0.25f;
         boolean inverti = grigio && fondoChiaro;                       // disegno scuro nato su bianco
         boolean prendeFondo = grigio && fondoColorato && alto > 0.75f; // disegno bianco su fondo colorato
+        int chiari = 0, neri = 0;
+        for (int i = 0; i < n; i++) {
+            if (s.copre[i] <= 0.6f) continue;
+            if (massimo(s.rgb[i]) >= 96) chiari++;
+            else if (massimo(s.rgb[i]) < 48) neri++;
+        }
+        // un disegno con parti nere e parti chiare (un obiettivo, una foto) non e' un simbolo da rovesciare
+        boolean conNeri = chiari > q * 0.35f && neri > q * 0.1f;
+        if (conNeri) inverti = false;
+        boolean neroResta = !inverti && chiari > q * 0.25f && (!fondoChiaro || conNeri);
         float forte = q == 0 ? 1 : Math.max(0.05f, stacco[q * 9 / 10]);
         for (int i = 0; i < n; i++) {
             float l = luce(s.rgb[i]), t;
@@ -239,6 +253,7 @@ final class Tinta {
                         : Math.max(0, Math.min(1, 0.52f + 0.48f * (l - basso) / Math.max(ampio, 0.35f)
                         + Math.max(0, 0.35f - ampio)));
             }
+            if (neroResta) t *= Math.max(0, Math.min(1, (massimo(s.rgb[i]) - 40) / 48f));
             s.tono[i] = t;
             if (inverti) {
                 int v = Math.round(60 + 185 * t);

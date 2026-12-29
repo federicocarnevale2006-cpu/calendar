@@ -39,6 +39,17 @@ public class TintaTest {
         assertTrue((c & 255) > ((c >> 16) & 255) + 40);   // e' diventato blu
     }
 
+    @Test public void ilNeroDentroIlDisegnoRestaNero() {
+        for (int fondo : new int[]{0xFFFFFFFF, BLU}) {
+            int[] px = icona(fondo, 0xFFC8C8C8);
+            for (int y = 17; y < 23; y++)
+                for (int x = 17; x < 23; x++) px[y * L + x] = 0xFF050505;
+            int[] esito = Tinta.colorata(Tinta.separa(px, null, L), 0xFFFF9040);
+            assertTrue("nero", Tinta.luce(esito[CENTRO]) < 0.05f);
+            assertTrue("chiaro", Tinta.luce(esito[20 * L + 15]) > 0.3f);
+        }
+    }
+
     @Test public void neroSuBiancoSiInverte() {
         Tinta.Strati s = Tinta.separa(icona(0xFFFFFFFF, 0xFF000000), null, L);
         assertTrue(Tinta.luce(Tinta.scura(s)[CENTRO]) > 0.8f);
