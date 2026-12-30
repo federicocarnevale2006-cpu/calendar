@@ -48,6 +48,9 @@ jobs:
 
   # Telefono finto: l'app si installa, si apre e si fotografa. Nessun segreto qui (APK di prova).
   schermate:
+    # Si salta solo se Federico chiede di provare lui: «[senza-emulatore]» nel messaggio del commit.
+    # Le prove automatiche del job «apk» si fanno sempre.
+    if: ${{ !contains(github.event.head_commit.message, '[senza-emulatore]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -119,6 +122,7 @@ jobs:
 
   pubblica:
     needs: [apk, schermate]
+    if: ${{ !cancelled() && needs.apk.result == 'success' && (needs.schermate.result == 'success' || needs.schermate.result == 'skipped') }}
     permissions:
       contents: write
     runs-on: ubuntu-latest
