@@ -5,8 +5,8 @@ import java.util.Arrays;
 /**
  * Le icone «colorate», come su iPhone: il riquadro prende il colore scelto e il logo diventa bianco. Vale per
  * qualunque icona, senza elenchi di app: se c'e' un fondo (di qualsiasi colore) sparisce e quello che ci sta sopra
- * diventa bianco; se e' una foto o un disegno pieno di dettagli (un gioco), tiene i suoi colori con solo un velo del
- * colore scelto: ridisegnarla la rovinerebbe.
+ * diventa bianco; se e' una foto o un disegno pieno di dettagli (un gioco), prende lo stesso colore con tutte le sue
+ * ombre e luci, e i contorni rinforzati per non impastarsi.
  * Senza Android, cosi' si prova in automatico. Pixel in formato ARGB.
  */
 final class Colorate {
@@ -18,7 +18,7 @@ final class Colorate {
      */
     static int[] disegna(int[] intera, int[] disegno, int lato, int tinta) {
         if (Tinta.copertura(intera) < 0.72f) return sagoma(intera, lato, tinta);
-        if (piena(intera, lato)) return velo(intera, tinta);
+        if (piena(intera, lato)) return monocroma(intera, lato, tinta);
         int[] fondo = Tinta.fondo(intera, lato);
         if (fondo == null) {
             int[] piatto = dueColori(intera, lato);
@@ -33,7 +33,7 @@ final class Colorate {
             float quanto = Tinta.copertura(disegno);
             if (quanto > 0.03f && quanto < 0.45f) return pieno(disegno);
         }
-        return velo(intera, tinta);
+        return monocroma(intera, lato, tinta);
     }
 
     /** Il disegno e' gia' una sagoma: bianca. Se invece e' un bollo col suo fondo, il fondo sparisce. */
@@ -233,15 +233,43 @@ final class Colorate {
         return primi < tutti * 0.4f;
     }
 
-    /** L'immagine com'e', con un quarto di colore sopra (alle stesse luci e ombre). */
-    private static int[] velo(int[] px, int tinta) {
+    /**
+     * L'immagine nel colore scelto: ombre scure, mezzi toni del colore, luci chiare. Due colori diversi ma ugualmente
+     * luminosi diventerebbero uguali: per questo ogni punto si stacca un po' dai suoi vicini (nitidezza).
+     */
+    private static int[] monocroma(int[] px, int lato, int tinta) {
         int medio = Tinta.fondoColorato(tinta);
-        int ombra = Tinta.mescola(medio, 0xFF000000, 0.6f), luce = Tinta.mescola(medio, 0xFFFFFFFF, 0.9f);
+        int ombra = Tinta.mescola(medio, 0xFF000000, 0.72f), chiaro = Tinta.mescola(medio, 0xFFFFFFFF, 0.88f);
+        float[] l = new float[px.length];
+        for (int i = 0; i < px.length; i++) l[i] = Tinta.luce(px[i]);
+        float[] ordinate = l.clone();
+        Arrays.sort(ordinate);
+        float basso = ordinate[px.length / 50], ampio = Math.max(0.5f, ordinate[px.length - 1 - px.length / 50] - basso);
+        float[] intorno = media(l, lato, Math.max(1, lato / 40));
         int[] esito = new int[px.length];
         for (int i = 0; i < px.length; i++) {
-            float t = Tinta.luce(px[i]);
-            int c = t < 0.5f ? Tinta.mescola(ombra, medio, t * 2) : Tinta.mescola(medio, luce, t * 2 - 1);
-            esito[i] = (px[i] & 0xFF000000) | (Tinta.mescola(px[i], c, 0.25f) & 0xFFFFFF);
+            float t = Math.max(0, Math.min(1, (l[i] + 0.8f * (l[i] - intorno[i]) - basso) / ampio));
+            int c = t < 0.5f ? Tinta.mescola(ombra, medio, t * 2) : Tinta.mescola(medio, chiaro, t * 2 - 1);
+            esito[i] = (px[i] & 0xFF000000) | (c & 0xFFFFFF);
+        }
+        return esito;
+    }
+
+    /** La media di ogni punto coi vicini entro «raggio»: prima per righe, poi per colonne. */
+    private static float[] media(float[] l, int lato, int raggio) {
+        float[] righe = new float[l.length], esito = new float[l.length];
+        for (int giro = 0; giro < 2; giro++) {
+            float[] da = giro == 0 ? l : righe, a = giro == 0 ? righe : esito;
+            for (int y = 0; y < lato; y++)
+                for (int x = 0; x < lato; x++) {
+                    float somma = 0;
+                    for (int k = -raggio; k <= raggio; k++) {
+                        int u = giro == 0 ? Math.max(0, Math.min(lato - 1, x + k)) : x;
+                        int v = giro == 0 ? y : Math.max(0, Math.min(lato - 1, y + k));
+                        somma += da[v * lato + u];
+                    }
+                    a[y * lato + x] = somma / (2 * raggio + 1);
+                }
         }
         return esito;
     }

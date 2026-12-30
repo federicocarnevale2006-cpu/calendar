@@ -60,18 +60,19 @@ public class ColorateTest {
         assertEquals(0, copre(esito, 40, 40));
     }
 
-    @Test public void unaFotoTieneISuoiColoriConUnVelo() {
+    @Test public void ancheUnaFotoPrendeIlColoreScelto() {
         java.util.Random caso = new java.util.Random(7);
         int[] px = new int[L * L];
         for (int i = 0; i < px.length; i++) px[i] = 0xFF000000 | caso.nextInt(0x1000000);
         int[] esito = Colorate.disegna(px, null, L, ARANCIO);
-        float cambio = 0;
-        for (int i = 0; i < px.length; i++) {
-            assertEquals(255, esito[i] >>> 24);
-            cambio += Tinta.distanza(px[i], esito[i]);
+        float minimo = 1, massimo = 0;
+        for (int p : esito) {
+            assertEquals(255, p >>> 24);
+            assertTrue(((p >> 16) & 255) >= (p & 255));       // tutto nei toni dell'arancio
+            minimo = Math.min(minimo, Tinta.luce(p));
+            massimo = Math.max(massimo, Tinta.luce(p));
         }
-        cambio /= px.length;
-        assertTrue(cambio > 0.02f && cambio < 0.2f);
+        assertTrue(minimo > 0.05f && massimo - minimo > 0.5f);
     }
 
     @Test public void ancheUnFondoSfumatoInDiagonaleSparisce() {
