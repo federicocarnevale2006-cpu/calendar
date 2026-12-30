@@ -22,13 +22,13 @@ final class Colorate {
         int[] fondo = Tinta.fondo(intera, lato);
         if (fondo == null) {
             int[] piatto = dueColori(intera, lato);
-            if (piatto != null) return simbolo(intera, piatto, lato);
+            if (piatto != null) return simbolo(intera, piatto, lato, tinta);
             fondo = dominante(intera, lato);
         }
         if (fondo == null) fondo = sfumato(intera, lato);
-        if (fondo != null && !foto(intera, fondo, lato)) return simbolo(intera, fondo, lato);
+        if (fondo != null && !foto(intera, fondo, lato)) return simbolo(intera, fondo, lato, tinta);
         int[] piatto = dueColori(intera, lato);                   // un logo a tinte piatte non e' mai una foto
-        if (piatto != null) return simbolo(intera, piatto, lato);
+        if (piatto != null) return simbolo(intera, piatto, lato, tinta);
         if (fondo == null && disegno != null) {
             float quanto = Tinta.copertura(disegno);
             if (quanto > 0.03f && quanto < 0.45f) return pieno(disegno);
@@ -48,7 +48,7 @@ final class Colorate {
                     pieni++;
                     if (Tinta.distanza(p, colore[0]) > 0.2f) diversi++;
                 }
-            if (diversi > pieni * 0.05f) return simbolo(intera, fondo, lato);
+            if (diversi > pieni * 0.05f) return simbolo(intera, fondo, lato, tinta);
         }
         return pieno(intera);
     }
@@ -184,20 +184,29 @@ final class Colorate {
      * Il logo bianco. Quanto e' diverso dal fondo decide quanto e' pieno (le sfumature restano); un nero o un bianco
      * che va «al contrario» del resto del logo (la scritta su una tessera chiara) lascia vedere il colore sotto.
      */
-    private static int[] simbolo(int[] px, int[] fondo, int lato) {
-        float[] stacco = new float[px.length];
+    private static int[] simbolo(int[] px, int[] fondo, int lato, int tinta) {
+        float[] stacco = new float[px.length], luci = new float[px.length], l = new float[px.length];
+        for (int i = 0; i < px.length; i++) l[i] = Tinta.luce(px[i]);
+        float[] intorno = media(l, lato, Math.max(1, lato / 40));
         float chiari = 0, scuri = 0;
         int q = 0;
         for (int i = 0; i < px.length; i++) {
             float d = Tinta.distanza(px[i], fondo[i]);
             if ((px[i] >>> 24) < 200 || d < 0.2f) continue;
+            luci[q] = l[i];
             stacco[q++] = d;
             if (Tinta.luce(px[i]) > Tinta.luce(fondo[i])) chiari++;
             else scuri++;
         }
         Arrays.sort(stacco, 0, q);
+        Arrays.sort(luci, 0, q);
+        float buio = q == 0 ? 0 : luci[q / 25], luminoso = q == 0 ? 1 : luci[q - 1 - q / 25];
+        float ampio = Math.max(0.22f, luminoso - buio);        // un logo di una tinta sola resta tutto bianco
+        int ombra = Tinta.mescola(Tinta.fondoColorato(tinta), 0xFFFFFFFF, 0.3f);
         float forte = q == 0 ? 0.3f : Math.max(0.2f, stacco[q * 3 / 4]);
         boolean logoChiaro = chiari > scuri, netto = Math.max(chiari, scuri) > q * 0.6f;
+        // la tinta principale del logo resta bianca piena: almeno un quarto del disegno arriva al bianco
+        float marcato = q == 0 ? 0.5f : luci[logoChiaro ? q * 2 / 3 : q / 3];
         int[] esito = new int[px.length];
         int margine = Math.max(1, lato * 3 / 100);
         for (int y = margine; y < lato - margine; y++)
@@ -205,14 +214,19 @@ final class Colorate {
                 int i = y * lato + x, c = px[i];
                 float d = Tinta.distanza(c, fondo[i]);
                 float bordo = Math.max(0, Math.min(1, (d - 0.05f) / 0.15f));
-                float a = bordo * (0.55f + 0.45f * Math.min(1, d / forte));
+                float a = bordo * (0.7f + 0.3f * Math.min(1, d / forte));
                 int r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
                 int alto = Math.max(r, Math.max(g, b)), basso = Math.min(r, Math.min(g, b));
                 boolean contrario = logoChiaro
                         ? alto < 70 && Tinta.luce(c) < Tinta.luce(fondo[i])
                         : basso > 205 && Tinta.luce(c) > Tinta.luce(fondo[i]);
                 if (netto && contrario) a = 0;
-                esito[i] = Math.round(a * (c >>> 24)) << 24 | 0xFFFFFF;
+                // le sfumature e i dettagli dentro il logo: la parte piu' marcata e' bianca, le altre prendono un po'
+                // del colore; i contorni interni sono rinforzati
+                float luce = l[i] + 0.8f * (l[i] - intorno[i]);
+                float forza = 1 - (logoChiaro ? marcato - luce : luce - marcato) / ampio;
+                int tono = Tinta.mescola(ombra, 0xFFFFFFFF, Math.max(0, Math.min(1, forza)));
+                esito[i] = Math.round(a * (c >>> 24)) << 24 | (tono & 0xFFFFFF);
             }
         return esito;
     }

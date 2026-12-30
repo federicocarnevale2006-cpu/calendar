@@ -85,6 +85,17 @@ public class ColorateTest {
         assertTrue(copre(esito, 40, 40) > 240);
     }
 
+    @Test public void leSfumatureDentroIlLogoRestano() {
+        for (int[] c : new int[][]{{BIANCO, 0xFF101040, 0xFF4060E0}, {NERO, 0xFFF0F0F0, 0xFF808080}}) {
+            int[] px = tinta(c[0]);
+            quadrato(px, 20, 60, c[1]);
+            quadrato(px, 32, 48, c[2]);
+            int[] esito = Colorate.disegna(px, null, L, ARANCIO);
+            assertTrue(Tinta.luce(punto(esito, 25, 25)) > Tinta.luce(punto(esito, 40, 40)) + 0.1f);
+            assertTrue(Tinta.luce(punto(esito, 25, 25)) > 0.9f);
+        }
+    }
+
     @Test public void unaSagomaDiventaBianca() {
         int[] px = tinta(0);
         quadrato(px, 20, 60, 0xFF2244AA);
