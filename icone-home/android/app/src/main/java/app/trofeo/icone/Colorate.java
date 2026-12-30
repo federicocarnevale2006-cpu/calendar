@@ -5,7 +5,8 @@ import java.util.Arrays;
 /**
  * Le icone «colorate», come su iPhone: il riquadro prende il colore scelto e il logo diventa bianco. Vale per
  * qualunque icona, senza elenchi di app: se c'e' un fondo (di qualsiasi colore) sparisce e quello che ci sta sopra
- * diventa bianco; se e' una foto o un disegno pieno, resta riconoscibile ma tutto nei toni del colore scelto.
+ * diventa bianco; se e' una foto o un disegno pieno di dettagli (un gioco), tiene i suoi colori con solo un velo del
+ * colore scelto: ridisegnarla la rovinerebbe.
  * Senza Android, cosi' si prova in automatico. Pixel in formato ARGB.
  */
 final class Colorate {
@@ -17,6 +18,7 @@ final class Colorate {
      */
     static int[] disegna(int[] intera, int[] disegno, int lato, int tinta) {
         if (Tinta.copertura(intera) < 0.72f) return sagoma(intera, lato, tinta);
+        if (piena(intera, lato)) return velo(intera, tinta);
         int[] fondo = Tinta.fondo(intera, lato);
         if (fondo == null) {
             int[] piatto = dueColori(intera, lato);
@@ -31,7 +33,7 @@ final class Colorate {
             float quanto = Tinta.copertura(disegno);
             if (quanto > 0.03f && quanto < 0.45f) return pieno(disegno);
         }
-        return duetoni(intera, tinta);
+        return velo(intera, tinta);
     }
 
     /** Il disegno e' gia' una sagoma: bianca. Se invece e' un bollo col suo fondo, il fondo sparisce. */
@@ -215,19 +217,31 @@ final class Colorate {
         return esito;
     }
 
-    /** Ombre nel colore scurito, mezzi toni nel colore, luci quasi bianche: niente neri e bianchi puri. */
-    private static int[] duetoni(int[] px, int tinta) {
+    /** Tanti colori diversi e nessuno che domina: i cinque piu' presenti non arrivano a quattro punti su dieci. */
+    private static boolean piena(int[] px, int lato) {
+        int[] quanti = new int[512];
+        int tutti = 0;
+        for (int y = lato / 10; y < lato - lato / 10; y++)
+            for (int x = lato / 10; x < lato - lato / 10; x++) {
+                int p = px[y * lato + x];
+                quanti[((p >> 21) & 7) * 64 + ((p >> 13) & 7) * 8 + ((p >> 5) & 7)]++;
+                tutti++;
+            }
+        Arrays.sort(quanti);
+        int primi = 0;
+        for (int i = 511; i > 506; i--) primi += quanti[i];
+        return primi < tutti * 0.4f;
+    }
+
+    /** L'immagine com'e', con un quarto di colore sopra (alle stesse luci e ombre). */
+    private static int[] velo(int[] px, int tinta) {
         int medio = Tinta.fondoColorato(tinta);
         int ombra = Tinta.mescola(medio, 0xFF000000, 0.6f), luce = Tinta.mescola(medio, 0xFFFFFFFF, 0.9f);
-        float[] ordinate = new float[px.length];
-        for (int i = 0; i < px.length; i++) ordinate[i] = Tinta.luce(px[i]);
-        Arrays.sort(ordinate);
-        float basso = ordinate[px.length / 50], ampio = Math.max(0.3f, ordinate[px.length - 1 - px.length / 50] - basso);
         int[] esito = new int[px.length];
         for (int i = 0; i < px.length; i++) {
-            float t = Math.max(0, Math.min(1, (Tinta.luce(px[i]) - basso) / ampio));
+            float t = Tinta.luce(px[i]);
             int c = t < 0.5f ? Tinta.mescola(ombra, medio, t * 2) : Tinta.mescola(medio, luce, t * 2 - 1);
-            esito[i] = (px[i] & 0xFF000000) | (c & 0xFFFFFF);
+            esito[i] = (px[i] & 0xFF000000) | (Tinta.mescola(px[i], c, 0.25f) & 0xFFFFFF);
         }
         return esito;
     }
