@@ -38,13 +38,13 @@ final class Tinta {
 
     static final class Strati {
         final int lato;
-        final float[] copre, tono;
+        final float[] copre;
+        int[] intera, disegno;    // l'icona com'e', per le «colorate»
         final int[] rgb, scuro;   // colore originale, e colore per le icone «scure»
 
         Strati(int lato) {
             this.lato = lato;
             copre = new float[lato * lato];
-            tono = new float[lato * lato];
             rgb = new int[lato * lato];
             scuro = new int[lato * lato];
         }
@@ -94,6 +94,8 @@ final class Tinta {
      */
     static Strati separa(int[] intera, int[] disegno, int lato) {
         Strati s = new Strati(lato);
+        s.intera = intera;
+        s.disegno = disegno;
         int n = lato * lato;
         int[] fondo = null;            // il colore di fondo sotto ogni punto, se c'e' un fondo
         float quanto = disegno == null ? 0 : copertura(disegno);
@@ -175,7 +177,7 @@ final class Tinta {
      * Il fondo di un'icona tutta d'un pezzo, stimato dai lati alto e basso (anche sfumato dall'alto in basso).
      * Null se il bordo non e' uniforme: allora e' un disegno pieno.
      */
-    private static int[] fondo(int[] px, int lato) {
+    static int[] fondo(int[] px, int lato) {
         int dentro = Math.max(1, lato / 10), da = lato / 4, a = lato - lato / 4;
         int sopra = mediana(px, da, a, dentro * lato), sotto = mediana(px, da, a, (lato - 1 - dentro) * lato);
         int vicini = 0, tutti = 0;
@@ -239,7 +241,6 @@ final class Tinta {
         // un disegno con parti nere e parti chiare (un obiettivo, una foto) non e' un simbolo da rovesciare
         boolean conNeri = chiari > q * 0.35f && neri > q * 0.1f;
         if (conNeri) inverti = false;
-        boolean neroResta = !inverti && chiari > q * 0.25f && (!fondoChiaro || conNeri);
         float forte = q == 0 ? 1 : Math.max(0.05f, stacco[q * 9 / 10]);
         for (int i = 0; i < n; i++) {
             float l = luce(s.rgb[i]), t;
@@ -253,8 +254,6 @@ final class Tinta {
                         : Math.max(0, Math.min(1, 0.52f + 0.48f * (l - basso) / Math.max(ampio, 0.35f)
                         + Math.max(0, 0.35f - ampio)));
             }
-            if (neroResta) t *= Math.max(0, Math.min(1, (massimo(s.rgb[i]) - 40) / 48f));
-            s.tono[i] = t;
             if (inverti) {
                 int v = Math.round(60 + 185 * t);
                 s.scuro[i] = 0xFF000000 | v << 16 | v << 8 | v;
@@ -278,21 +277,5 @@ final class Tinta {
     static int fondoColorato(int tinta) {
         float l = luce(tinta);
         return l <= 0.5f ? tinta : mescola(tinta, 0xFF000000, 1 - 0.5f / l);
-    }
-
-    /**
-     * Il disegno per le icone «colorate», come su iPhone: bianco sul riquadro colorato. Le sfumature restano (un po'
-     * del colore del fondo) e le parti nere restano nere.
-     */
-    static int[] colorata(Strati s, int tinta) {
-        int fondo = fondoColorato(tinta), ombra = mescola(fondo, 0xFFFFFFFF, 0.55f);
-        int[] px = new int[s.copre.length];
-        for (int i = 0; i < px.length; i++) {
-            float t = s.tono[i];
-            int c = t < 0.5f ? mescola(0xFF000000, ombra, t / 0.5f)
-                    : mescola(ombra, 0xFFFFFFFF, (t - 0.52f) / 0.42f);
-            px[i] = Math.round(255 * s.copre[i]) << 24 | (c & 0xFFFFFF);
-        }
-        return px;
     }
 }

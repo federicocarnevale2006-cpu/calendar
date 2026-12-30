@@ -1,0 +1,102 @@
+package app.trofeo.icone;
+
+import org.junit.Test;
+
+import static org.junit.Assert.*;
+
+public class ColorateTest {
+    private static final int L = 80, ARANCIO = 0xFFE0663C, BIANCO = 0xFFFFFFFF, NERO = 0xFF050505;
+
+    private static int[] tinta(int colore) {
+        int[] px = new int[L * L];
+        java.util.Arrays.fill(px, colore);
+        return px;
+    }
+
+    private static void quadrato(int[] px, int da, int a, int colore) {
+        for (int y = da; y < a; y++)
+            for (int x = da; x < a; x++) px[y * L + x] = colore;
+    }
+
+    private static int punto(int[] px, int x, int y) {
+        return px[y * L + x];
+    }
+
+    private static int copre(int[] esito, int x, int y) {
+        return punto(esito, x, y) >>> 24;
+    }
+
+    /** Qualunque siano fondo e logo, il fondo lascia vedere il colore e il logo e' bianco. */
+    @Test public void ogniFondoSparisceEIlLogoDiventaBianco() {
+        int[][] coppie = {{BIANCO, NERO}, {NERO, BIANCO}, {BIANCO, 0xFF5522AA}, {0xFFC62828, BIANCO}};
+        for (int[] c : coppie) {
+            int[] px = tinta(c[0]);
+            quadrato(px, 24, 56, c[1]);
+            int[] esito = Colorate.disegna(px, null, L, ARANCIO);
+            assertEquals(0, copre(esito, 10, 40));
+            assertTrue(copre(esito, 40, 40) > 240);
+            assertEquals(0xFFFFFF, punto(esito, 40, 40) & 0xFFFFFF);
+        }
+    }
+
+    @Test public void unLogoCheArrivaAiLatiNonDiventaUnaFoto() {
+        int[] px = tinta(BIANCO);
+        for (int i = 0; i < L; i++)
+            for (int k = 36; k < 44; k++) {
+                px[i * L + k] = NERO;
+                px[k * L + i] = NERO;
+            }
+        int[] esito = Colorate.disegna(px, null, L, ARANCIO);
+        assertEquals(0, copre(esito, 15, 15));
+        assertTrue(copre(esito, 40, 20) > 240);
+    }
+
+    @Test public void laScrittaNeraDentroUnaTesseraBiancaSiLegge() {
+        int[] px = tinta(0xFF7030C0);
+        quadrato(px, 20, 60, BIANCO);
+        quadrato(px, 36, 44, NERO);
+        int[] esito = Colorate.disegna(px, null, L, ARANCIO);
+        assertTrue(copre(esito, 25, 25) > 240);
+        assertEquals(0, copre(esito, 40, 40));
+    }
+
+    @Test public void unaFotoRestaRiconoscibileMaSenzaNeriEBianchiPuri() {
+        int[] px = new int[L * L];
+        for (int y = 0; y < L; y++)
+            for (int x = 0; x < L; x++) {
+                int v = (x * 7 + y * 3) % 256;
+                px[y * L + x] = 0xFF000000 | v << 16 | ((v + 90) % 256) << 8 | (255 - v);
+            }
+        int[] esito = Colorate.disegna(px, null, L, ARANCIO);
+        float minimo = 1, massimo = 0;
+        for (int p : esito) {
+            assertEquals(255, p >>> 24);
+            assertTrue(((p >> 16) & 255) >= (p & 255));       // tutto nei toni dell'arancio
+            minimo = Math.min(minimo, Tinta.luce(p));
+            massimo = Math.max(massimo, Tinta.luce(p));
+        }
+        assertTrue(minimo > 0.1f && massimo < 0.99f && massimo - minimo > 0.4f);
+    }
+
+    @Test public void ancheUnFondoSfumatoInDiagonaleSparisce() {
+        int[] px = new int[L * L];
+        for (int y = 0; y < L; y++)
+            for (int x = 0; x < L; x++) px[y * L + x] = Tinta.mescola(0xFFE0309A, 0xFF4020C0, (x + y) / (2f * L));
+        quadrato(px, 24, 56, BIANCO);
+        int[] esito = Colorate.disegna(px, null, L, ARANCIO);
+        assertTrue(copre(esito, 14, 14) < 20 && copre(esito, 66, 40) < 20);
+        assertTrue(copre(esito, 40, 40) > 240);
+    }
+
+    @Test public void unaSagomaDiventaBianca() {
+        int[] px = tinta(0);
+        quadrato(px, 20, 60, 0xFF2244AA);
+        int[] esito = Colorate.disegna(px, null, L, ARANCIO);
+        assertTrue(copre(esito, 40, 40) == 255 && copre(esito, 5, 5) == 0);
+    }
+
+    @Test public void ilColoreChiarissimoSiScurisceQuantoBasta() {
+        assertTrue(Tinta.luce(Tinta.fondoColorato(0xFFF5F7FF)) <= 0.51f);
+        assertEquals(0xFF1A73E8, Tinta.fondoColorato(0xFF1A73E8));
+    }
+}

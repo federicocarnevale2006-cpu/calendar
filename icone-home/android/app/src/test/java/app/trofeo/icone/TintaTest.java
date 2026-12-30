@@ -39,42 +39,14 @@ public class TintaTest {
         assertTrue((c & 255) > ((c >> 16) & 255) + 40);   // e' diventato blu
     }
 
-    @Test public void ilNeroDentroIlDisegnoRestaNero() {
-        for (int fondo : new int[]{0xFFFFFFFF, BLU}) {
-            int[] px = icona(fondo, 0xFFC8C8C8);
-            for (int y = 17; y < 23; y++)
-                for (int x = 17; x < 23; x++) px[y * L + x] = 0xFF050505;
-            int[] esito = Tinta.colorata(Tinta.separa(px, null, L), 0xFFFF9040);
-            assertTrue("nero", Tinta.luce(esito[CENTRO]) < 0.05f);
-            assertTrue("chiaro", Tinta.luce(esito[20 * L + 15]) > 0.3f);
-        }
-    }
-
-    @Test public void colorateSonoBianchePienoEIlFondoSiScurisce() {
-        int[] esito = Tinta.colorata(Tinta.separa(icona(BLU, 0xFFFFFFFF), null, L), 0xFFFF9040);
-        assertTrue(Tinta.luce(esito[CENTRO]) > 0.9f);
-        assertTrue(Tinta.luce(Tinta.fondoColorato(0xFFF5F7FF)) <= 0.51f);
-        assertEquals(BLU, Tinta.fondoColorato(BLU));
-    }
-
     @Test public void neroSuBiancoSiInverte() {
         Tinta.Strati s = Tinta.separa(icona(0xFFFFFFFF, 0xFF000000), null, L);
         assertTrue(Tinta.luce(Tinta.scura(s)[CENTRO]) > 0.8f);
-        assertTrue(Tinta.luce(Tinta.colorata(s, 0xFFA9BCFF)[CENTRO]) > 0.5f);
     }
 
     @Test public void iColoriRestanoNelleScure() {
         Tinta.Strati s = Tinta.separa(icona(0xFFFFFFFF, 0xFFE53935), null, L);
         assertEquals(0xFFE53935, Tinta.scura(s)[CENTRO]);
-    }
-
-    @Test public void leSfumatureRestanoNelleColorate() {
-        int[] px = icona(0xFFFFFFFF, 0xFF2040C0);
-        for (int y = 14; y < 26; y++)
-            for (int x = 20; x < 26; x++) px[y * L + x] = 0xFF60B0F0;
-        int[] esito = Tinta.colorata(Tinta.separa(px, null, L), 0xFFFF9040);
-        float a = Tinta.luce(esito[20 * L + 16]), b = Tinta.luce(esito[20 * L + 23]);
-        assertTrue(b > a + 0.08f);
     }
 
     @Test public void loStratoSeparatoDaLaForma() {

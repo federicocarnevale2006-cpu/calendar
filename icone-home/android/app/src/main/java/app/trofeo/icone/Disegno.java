@@ -88,7 +88,8 @@ final class Disegno {
             filo.setColor((trasparenza * 140 / 100) << 24 | 0xFFFFFF);
             tela.drawPath(forma, filo);
         }
-        int[] px = modo == Colore.SCURE ? Tinta.scura(strati) : Tinta.colorata(strati, tinta);
+        int[] px = modo == Colore.SCURE ? Tinta.scura(strati)
+                : Colorate.disegna(strati.intera, strati.disegno, strati.lato, tinta);
         Bitmap sopra = Bitmap.createBitmap(px, strati.lato, strati.lato, Bitmap.Config.ARGB_8888);
         tela.drawBitmap(sopra, null, new android.graphics.Rect(0, 0, lato, lato), new Paint(Paint.FILTER_BITMAP_FLAG));
         return esito;
