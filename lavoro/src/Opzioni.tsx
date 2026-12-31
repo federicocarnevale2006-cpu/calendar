@@ -9,6 +9,22 @@ import { CartaNuvola } from "./Nuvola";
 import { agg, rimandato, controllaAggiornamento, testoStato } from "./aggiorna";
 import { Riquadro, n, useIndietro } from "./ui";
 
+/** Perche' la domanda arriva o no: letto dal telefono ogni volta che si guarda questa pagina. */
+function StatoNotifiche() {
+  const s = T.statoAvvisi();
+  if (!s) return null;
+  const quando = (t: number) => t ? new Date(t).toLocaleString("it-IT", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "nessuna";
+  const riga = (ok: boolean, si: string, no: string) => <p class={ok ? "nota" : "errore"}>{ok ? "✓ " + si : "✗ " + no}</p>;
+  return <section class="carta" aria-label="Stato delle notifiche"><span class="eti">Stato delle notifiche</span>
+    {riga(s.notifiche, "Notifiche permesse", "Notifiche bloccate")}
+    {riga(s.esatta, "Sveglia all'ora esatta permessa", "Sveglia all'ora esatta non permessa")}
+    {riga(s.batteria, "Batteria senza restrizioni", "La batteria può fermare l'app: metti «Nessuna restrizione»")}
+    <p class="nota">Prossima domanda: {quando(s.prossima)}</p>
+    <p class="nota">Ultima sveglia arrivata: {quando(s.arrivata)}</p>
+    <button onClick={T.impostazioniApp}>Apri le impostazioni dell'app</button>
+  </section>;
+}
+
 export type Sezione = "" | "calendario" | "paga" | "dati" | "notifiche" | "copie" | "aggiornamenti";
 const TITOLO: Record<Sezione, string> = { "": "Opzioni", calendario: "Calendario", paga: "La mia paga", dati: "Dati del foglio", notifiche: "Notifiche", copie: "Copie di sicurezza", aggiornamenti: "Aggiornamenti" };
 
@@ -109,8 +125,9 @@ export function Opzioni({ sezione, apri, chiudi, mese, avviso, copia, lascia }: 
         {S.chiedi.value && <label class="spunta"><input type="checkbox" checked={S.chiediRiposi.value} onChange={(e) => { S.chiediRiposi.value = (e.target as HTMLInputElement).checked; }} /> Anche nei giorni di riposo (alle 20)</label>}
         {S.chiedi.value && <label class="spunta"><input type="checkbox" checked={S.mostraOre.value} onChange={(e) => { S.mostraOre.value = (e.target as HTMLInputElement).checked; }} /> Scrivi l'orario nella notifica (si può leggere anche a telefono bloccato)</label>}
         <button onClick={() => { if (!T.notificheOk()) T.chiediNotifiche(); S.prova.value = true; T.provaNotifica(); }}>Prova la notifica</button>
-        {S.prova.value && <p class="nota" role="status">Arriva tra 5 secondi. Torna alla schermata Home del telefono, poi toccala.</p>}
+        {S.prova.value && <p class="nota" role="status">Arriva tra circa un minuto. Chiudi l'app come fai di solito, anche dalle app recenti.</p>}
       </section>
+      <StatoNotifiche />
       <section class="carta"><span class="eti">Promemoria di fine mese</span>
         <label class="spunta"><input type="checkbox" checked={S.promemoria.value} onChange={(e) => { const si = (e.target as HTMLInputElement).checked; S.promemoria.value = si; if (si && !T.notificheOk()) T.chiediNotifiche(); T.impostaPromemoria(si); }} /> Avvisami di mandare il foglio</label>
       </section>

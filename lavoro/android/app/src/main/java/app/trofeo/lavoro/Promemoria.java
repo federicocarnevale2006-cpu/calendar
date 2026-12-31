@@ -10,6 +10,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.os.PowerManager;
 import android.widget.Toast;
 
 import androidx.core.app.NotificationCompat;
@@ -22,6 +23,7 @@ public final class Promemoria extends BroadcastReceiver {
     private static final String AVVISA = "app.trofeo.lavoro.AVVISA";
     private static final String GIORNO = "app.trofeo.lavoro.GIORNO";
     private static final String COINCIDE = "app.trofeo.lavoro.COINCIDE";
+    private static final String PROVA = "app.trofeo.lavoro.PROVA";
     private static final String CANALE = "promemoria";
 
     static void imposta(Context c, boolean si) {
@@ -75,6 +77,24 @@ public final class Promemoria extends BroadcastReceiver {
         if (voce != null) sveglia(am, Regole.istante(voce), p);
     }
 
+    /** La prova passa dalla stessa sveglia delle domande vere: deve arrivare anche con l'app chiusa. */
+    static void prova(Context c) {
+        sveglia(c.getSystemService(AlarmManager.class), System.currentTimeMillis() + 60_000, PendingIntent.getBroadcast(c, 4,
+                new Intent(c, Promemoria.class).setAction(PROVA), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+    }
+
+    /** Cosa permette (o blocca) le notifiche, la prossima domanda e l'ultima sveglia arrivata. Solo si'/no e orari. */
+    static String stato(Context c) {
+        SharedPreferences s = c.getSharedPreferences(CANALE, Context.MODE_PRIVATE);
+        NotificationChannel canale = c.getSystemService(NotificationManager.class).getNotificationChannel(CANALE);
+        boolean notifiche = NotificationManagerCompat.from(c).areNotificationsEnabled() && (canale == null || canale.getImportance() != NotificationManager.IMPORTANCE_NONE);
+        boolean esatta = Build.VERSION.SDK_INT < 31 || c.getSystemService(AlarmManager.class).canScheduleExactAlarms();
+        boolean batteria = c.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(c.getPackageName());
+        String voce = Regole.prossima(Regole.voci(s.getString("giorni", "")), System.currentTimeMillis());
+        return "{\"notifiche\":" + notifiche + ",\"esatta\":" + esatta + ",\"batteria\":" + batteria
+                + ",\"prossima\":" + (voce == null ? 0 : Regole.istante(voce)) + ",\"arrivata\":" + s.getLong("arrivata", 0) + "}";
+    }
+
     static synchronized String presi(Context c) {
         SharedPreferences p = c.getSharedPreferences(CANALE, Context.MODE_PRIVATE);
         String s = p.getString("confermati", "");
@@ -92,6 +112,9 @@ public final class Promemoria extends BroadcastReceiver {
     public void onReceive(Context c, Intent i) {
         String azione = i.getAction();
         boolean avvisa = AVVISA.equals(azione);
+        if (GIORNO.equals(azione) || PROVA.equals(azione))
+            c.getSharedPreferences(CANALE, Context.MODE_PRIVATE).edit().putLong("arrivata", System.currentTimeMillis()).apply();
+        if (PROVA.equals(azione)) { domanda(c, null); return; }
         if (GIORNO.equals(azione)) {
             String voce = i.getStringExtra("voce");
             chiedi(c, i.getLongExtra("istante", 0), voce);

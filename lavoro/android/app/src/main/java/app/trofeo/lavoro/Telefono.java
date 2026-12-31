@@ -108,11 +108,19 @@ public final class Telefono {
     @JavascriptInterface
     public String confermati() { return Promemoria.presi(app.getApplicationContext()); }
 
-    /** La notifica di prova, dopo 5 secondi. */
+    /** La notifica di prova, tra un minuto, con la sveglia vera. */
     @JavascriptInterface
     public void prova() {
-        android.content.Context c = app.getApplicationContext();
-        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> Promemoria.domanda(c, null), 5000);
+        Promemoria.prova(app.getApplicationContext());
+    }
+
+    @JavascriptInterface
+    public String statoAvvisi() { return Promemoria.stato(app.getApplicationContext()); }
+
+    /** La pagina di Android di questa sola app, per batteria e notifiche: decide l'utente. */
+    @JavascriptInterface
+    public void impostazioniApp() {
+        app.runOnUiThread(() -> app.startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.getPackageName(), null))));
     }
 
     /** Schermo di lato mentre si firma, poi torna libero. L'app non riparte (configChanges nel manifest). */

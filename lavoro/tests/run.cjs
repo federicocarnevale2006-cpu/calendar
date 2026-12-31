@@ -50,7 +50,7 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
     window.Aggiorna = { controlla: () => { window.controlli = (window.controlli || 0) + 1; }, installa: () => { window.installato = true; } };
     window.tel = { scelti: [], salvati: [], aperti: 0, condivisi: [], promemoria: [], avvisi: [] };
     window.Telefono = { apri: () => window.tel.aperti++, scegliPdf: (t) => window.tel.scelti.push(t), salva: (n, b) => window.tel.salvati.push([n, b]), condividi: (n, b) => window.tel.condivisi.push([n, b]),
-      promemoria: (s) => window.tel.promemoria.push(s), avvisi: (s, o) => { window.tel.avvisi.push(s); window.tel.mostra = o; }, confermati: () => { const v = localStorage.getItem("finti-confermati") || ""; localStorage.removeItem("finti-confermati"); return v; }, prova: () => { window.tel.prove = (window.tel.prove || 0) + 1; }, notificheOk: () => true, chiediNotifiche: () => {}, tema: () => {}, orizzontale: (s) => (window.tel.girato ||= []).push(s) };
+      promemoria: (s) => window.tel.promemoria.push(s), avvisi: (s, o) => { window.tel.avvisi.push(s); window.tel.mostra = o; }, confermati: () => { const v = localStorage.getItem("finti-confermati") || ""; localStorage.removeItem("finti-confermati"); return v; }, prova: () => { window.tel.prove = (window.tel.prove || 0) + 1; }, notificheOk: () => true, chiediNotifiche: () => {}, tema: () => {}, orizzontale: (s) => (window.tel.girato ||= []).push(s), statoAvvisi: () => JSON.stringify({ notifiche: true, esatta: true, batteria: false, prossima: 1798758600000, arrivata: 0 }), impostazioniApp: () => { window.tel.impostazioni = true; } };
   });
   const pg = await ctx.newPage();
   pg.on("pageerror", (e) => errori.push(String(e)));
@@ -147,6 +147,10 @@ const ok = (c, n) => { fatte++; if (!c) { fallite++; console.log("ERR " + n); } 
   await opzioni("Notifiche");
   await pg.getByRole("button", { name: "Prova la notifica" }).click();
   ok(await pg.evaluate(() => window.tel.prove) === 1, "chiede la notifica di prova");
+  const stato = pg.getByRole("region", { name: "Stato delle notifiche" });
+  ok(await stato.getByText("✓ Notifiche permesse").count() === 1 && await stato.getByText(/La batteria può fermare/).count() === 1 && await stato.getByText("Ultima sveglia arrivata: nessuna").count() === 1, "stato delle notifiche letto dal telefono");
+  await stato.getByRole("button", { name: "Apri le impostazioni dell'app" }).click();
+  ok(await pg.evaluate(() => window.tel.impostazioni), "apre le impostazioni dell'app");
   await pg.evaluate(() => window.__oggi());
   await attesa.getByText("Prova: non salva niente").waitFor();
   await attesa.getByRole("button").first().click();
