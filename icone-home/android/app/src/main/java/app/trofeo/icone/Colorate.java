@@ -261,13 +261,17 @@ final class Colorate {
         Arrays.sort(ordinate);
         float basso = ordinate[px.length / 50], ampio = Math.max(0.5f, ordinate[px.length - 1 - px.length / 50] - basso);
         float[] intorno = media(l, lato, Math.max(1, lato / 40));
-        // col fondo chiaro (una fotocamera argento, un gioco su bianco) si fa il contrario: il fondo prende il
-        // colore scelto e il disegno scuro diventa chiaro
+        // col fondo chiaro il fondo prende il colore scelto. Se l'icona e' senza colori (una fotocamera argento) il
+        // disegno scuro diventa chiaro; se e' un disegno colorato cambia solo il fondo, e il soggetto tiene le sue
+        // ombre (al contrario si slaverebbe)
         float fondo = bordoChiaro(l, lato, basso, ampio);
+        boolean neutra = neutra(px);
+        boolean[] dietro = fondo > 0 && !neutra ? sfondoChiaro(l, lato, basso, ampio, fondo) : null;
         int[] esito = new int[px.length];
         for (int i = 0; i < px.length; i++) {
             float t = Math.max(0, Math.min(1, (l[i] + 0.8f * (l[i] - intorno[i]) - basso) / ampio));
-            if (fondo > 0) t = 0.5f + 0.5f * Math.max(0, fondo - t) / fondo;
+            if (dietro != null && dietro[i]) t = 0.5f + 0.3f * (t - fondo);
+            else if (neutra && fondo > 0) t = 0.5f + 0.5f * Math.max(0, fondo - t) / fondo;
             // mai un bordo bianco: vicino al bordo non si va oltre il colore scelto
             int x = i % lato, y = i / lato;
             float dentro = Math.min(Math.min(x, lato - 1 - x), Math.min(y, lato - 1 - y)) / (float) lato;
@@ -292,6 +296,41 @@ final class Colorate {
         if (chiari < n * 0.7f) return 0;
         Arrays.sort(giro, 0, n);
         return giro[n / 2];
+    }
+
+    /** Quasi senza colori: grigi, bianco, nero. */
+    private static boolean neutra(int[] px) {
+        long somma = 0;
+        for (int p : px) {
+            int r = (p >> 16) & 255, g = (p >> 8) & 255, b = p & 255;
+            somma += Math.max(r, Math.max(g, b)) - Math.min(r, Math.min(g, b));
+        }
+        return somma < 0.14f * 255 * px.length;
+    }
+
+    /** Lo sfondo chiaro: si parte dai lati e ci si allarga sui punti chiari, fermandosi ai contorni. */
+    private static boolean[] sfondoChiaro(float[] l, int lato, float basso, float ampio, float fondo) {
+        float soglia = basso + (fondo - 0.25f) * ampio;
+        boolean[] si = new boolean[l.length];
+        int[] coda = new int[l.length];
+        int a = 0;
+        for (int i = 0; i < l.length; i++) {
+            int x = i % lato, y = i / lato;
+            if ((x == 0 || y == 0 || x == lato - 1 || y == lato - 1) && l[i] > soglia) {
+                si[i] = true;
+                coda[a++] = i;
+            }
+        }
+        for (int da = 0; da < a; da++) {
+            int i = coda[da], x = i % lato, y = i / lato;
+            for (int v : new int[]{x > 0 ? i - 1 : i, x < lato - 1 ? i + 1 : i,
+                    y > 0 ? i - lato : i, y < lato - 1 ? i + lato : i})
+                if (!si[v] && l[v] > soglia && Math.abs(l[v] - l[i]) < 0.12f) {
+                    si[v] = true;
+                    coda[a++] = v;
+                }
+        }
+        return si;
     }
 
     /**

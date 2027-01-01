@@ -107,6 +107,20 @@ public class ColorateTest {
         assertTrue(obiettivo > fondo + 0.3f);
     }
 
+    /** Un disegno colorato su fondo chiaro: cambia il fondo, le ombre del soggetto non si rovesciano. */
+    @Test public void unDisegnoColoratoSuFondoChiaroNonSiRovescia() {
+        java.util.Random caso = new java.util.Random(5);
+        int[] px = tinta(0xFFFFE9A0);
+        for (int y = 10; y < 70; y++)
+            for (int x = 10; x < 70; x++)                      // soggetto colorato e pieno di dettagli
+                px[y * L + x] = 0xFF000000 | (60 + caso.nextInt(120)) << 16 | caso.nextInt(60) << 8 | caso.nextInt(90);
+        quadrato(px, 30, 40, 0xFF200000);
+        quadrato(px, 44, 54, 0xFFFFD0D0);
+        int[] esito = Colorate.disegna(px, null, L, ARANCIO);
+        assertTrue(luceSulRiquadro(esito, 4, 40) < 0.6f);
+        assertTrue(luceSulRiquadro(esito, 49, 49) > luceSulRiquadro(esito, 35, 35) + 0.3f);
+    }
+
     @Test public void nessunBordoBianco() {
         java.util.Random caso = new java.util.Random(3);
         int[] px = new int[L * L];
