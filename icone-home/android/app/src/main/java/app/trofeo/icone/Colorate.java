@@ -228,6 +228,7 @@ final class Colorate {
                 int tono = Tinta.mescola(ombra, 0xFFFFFFFF, Math.max(0, Math.min(1, forza)));
                 esito[i] = Math.round(a * (c >>> 24)) << 24 | (tono & 0xFFFFFF);
             }
+        senzaCornice(esito, lato);
         return esito;
     }
 
@@ -260,13 +261,68 @@ final class Colorate {
         Arrays.sort(ordinate);
         float basso = ordinate[px.length / 50], ampio = Math.max(0.5f, ordinate[px.length - 1 - px.length / 50] - basso);
         float[] intorno = media(l, lato, Math.max(1, lato / 40));
+        // col fondo chiaro (una fotocamera argento, un gioco su bianco) si fa il contrario: il fondo prende il
+        // colore scelto e il disegno scuro diventa chiaro
+        float fondo = bordoChiaro(l, lato, basso, ampio);
         int[] esito = new int[px.length];
         for (int i = 0; i < px.length; i++) {
             float t = Math.max(0, Math.min(1, (l[i] + 0.8f * (l[i] - intorno[i]) - basso) / ampio));
+            if (fondo > 0) t = 0.5f + 0.5f * Math.max(0, fondo - t) / fondo;
+            // mai un bordo bianco: vicino al bordo non si va oltre il colore scelto
+            int x = i % lato, y = i / lato;
+            float dentro = Math.min(Math.min(x, lato - 1 - x), Math.min(y, lato - 1 - y)) / (float) lato;
+            float libero = Math.max(0, Math.min(1, (dentro - 0.06f) / 0.07f));
+            if (t > 0.5f) t = 0.5f + (t - 0.5f) * libero;
             int c = t < 0.5f ? Tinta.mescola(ombra, medio, t * 2) : Tinta.mescola(medio, chiaro, t * 2 - 1);
             esito[i] = (px[i] & 0xFF000000) | (c & 0xFFFFFF);
         }
         return esito;
+    }
+
+    /** Quanto e' chiaro il fondo, se quasi tutto il giro vicino al bordo e' chiaro; altrimenti 0. */
+    private static float bordoChiaro(float[] l, int lato, float basso, float ampio) {
+        int d = lato / 16, n = 0, chiari = 0;
+        float[] giro = new float[lato * 4];
+        for (int i = lato / 5; i < lato - lato / 5; i++)
+            for (int k : new int[]{d * lato + i, (lato - 1 - d) * lato + i, i * lato + d, i * lato + lato - 1 - d}) {
+                float t = Math.max(0, Math.min(1, (l[k] - basso) / ampio));
+                giro[n++] = t;
+                if (t > 0.66f) chiari++;
+            }
+        if (chiari < n * 0.7f) return 0;
+        Arrays.sort(giro, 0, n);
+        return giro[n / 2];
+    }
+
+    /**
+     * Toglie le cornici: le macchie che toccano il bordo e stanno quasi tutte nella fascia esterna (un riflesso, un
+     * orlo lucido). Un logo che arriva ai lati ha il grosso piu' all'interno, e resta.
+     */
+    private static void senzaCornice(int[] esito, int lato) {
+        int fascia = lato * 15 / 100, vicino = lato * 6 / 100;
+        boolean[] visto = new boolean[esito.length];
+        int[] coda = new int[esito.length];
+        for (int inizio = 0; inizio < esito.length; inizio++) {
+            if (visto[inizio] || (esito[inizio] >>> 24) < 40) continue;
+            int da = 0, a = 0, fuori = 0;
+            boolean tocca = false;
+            coda[a++] = inizio;
+            visto[inizio] = true;
+            while (da < a) {
+                int i = coda[da++], x = i % lato, y = i / lato;
+                int dentro = Math.min(Math.min(x, lato - 1 - x), Math.min(y, lato - 1 - y));
+                if (dentro < fascia) fuori++;
+                if (dentro <= vicino) tocca = true;
+                for (int v : new int[]{x > 0 ? i - 1 : i, x < lato - 1 ? i + 1 : i,
+                        y > 0 ? i - lato : i, y < lato - 1 ? i + lato : i})
+                    if (!visto[v] && (esito[v] >>> 24) >= 40) {
+                        visto[v] = true;
+                        coda[a++] = v;
+                    }
+            }
+            if (tocca && fuori > a * 0.75f)
+                for (int k = 0; k < a; k++) esito[coda[k]] = 0;
+        }
     }
 
     /** La media di ogni punto coi vicini entro «raggio»: prima per righe, poi per colonne. */

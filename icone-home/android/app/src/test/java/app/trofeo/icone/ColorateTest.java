@@ -96,6 +96,49 @@ public class ColorateTest {
         }
     }
 
+    /** La fotocamera: riquadro argento e obiettivo scuro. Il riquadro prende il colore, l'obiettivo e' chiaro. */
+    @Test public void colFondoChiaroSiFaIlContrario() {
+        int[] px = tinta(0xFFE8E8EC);
+        quadrato(px, 14, 66, 0xFF404048);
+        quadrato(px, 28, 52, 0xFF101014);
+        int[] esito = Colorate.disegna(px, null, L, ARANCIO);
+        float fondo = luceSulRiquadro(esito, 4, 40), obiettivo = luceSulRiquadro(esito, 40, 40);
+        assertTrue(fondo < 0.55f);
+        assertTrue(obiettivo > fondo + 0.3f);
+    }
+
+    @Test public void nessunBordoBianco() {
+        java.util.Random caso = new java.util.Random(3);
+        int[] px = new int[L * L];
+        for (int i = 0; i < px.length; i++) px[i] = 0xFF000000 | caso.nextInt(0x1000000);
+        for (int i = 0; i < L; i++)
+            for (int k = 0; k < 6; k++)
+                px[k * L + i] = px[(L - 1 - k) * L + i] = px[i * L + k] = px[i * L + L - 1 - k] = BIANCO;
+        int[] esito = Colorate.disegna(px, null, L, ARANCIO);
+        for (int i = 4; i < L - 4; i++)
+            for (int[] p : new int[][]{{i, 2}, {i, L - 3}, {2, i}, {L - 3, i}})
+                assertTrue(luceSulRiquadro(esito, p[0], p[1]) < 0.55f);
+    }
+
+    @Test public void unOrloLucidoAttornoSparisceMaIlLogoResta() {
+        int[] px = tinta(0xFF3050C0);
+        for (int i = 0; i < L; i++)
+            for (int k = 2; k < 7; k++)
+                if (i >= 2 && i < L - 2)
+                    px[k * L + i] = px[(L - 1 - k) * L + i] = px[i * L + k] = px[i * L + L - 1 - k] = BIANCO;
+        quadrato(px, 28, 52, BIANCO);
+        int[] esito = Colorate.disegna(px, null, L, ARANCIO);
+        assertEquals(0, copre(esito, 40, 4));
+        assertEquals(0, copre(esito, 4, 40));
+        assertTrue(copre(esito, 40, 40) > 240);
+    }
+
+    /** La luce di un punto come si vede, posato sul riquadro colorato. */
+    private static float luceSulRiquadro(int[] esito, int x, int y) {
+        int p = punto(esito, x, y);
+        return Tinta.luce(Tinta.mescola(Tinta.fondoColorato(ARANCIO), p | 0xFF000000, (p >>> 24) / 255f));
+    }
+
     @Test public void unaSagomaDiventaBianca() {
         int[] px = tinta(0);
         quadrato(px, 20, 60, 0xFF2244AA);
