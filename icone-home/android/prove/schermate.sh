@@ -67,9 +67,11 @@ tocca_d "Widget"; sleep 2; foto 8-elenco-widget; tocca "Calendar · Calendar mon
 adb logcat -d -s IconeHome:I
 adb shell dumpsys appwidget | grep -A6 'pkg:app.trofeo.icone' | grep -q 'widgets.size=[1-9]' || { echo "::error::il widget non si aggancia"; foto errore; exit 1; }
 adb shell input keyevent BACK; sleep 2; vedo "Cerca"; foto 9-widget
+# il widget del calendario mostra il mese in corso: il nome si chiede al telefono finto
+MESE=$(adb shell date +%B | tr -d "\r")
 # widget tenuto premuto: cornice; si tira su la maniglia di sotto e diventa piu' basso
 riga_w() { adb shell run-as $P cat shared_prefs/home.xml | grep -o 'w|[0-9|-]*' | head -1; }
-prima=$(riga_w); premi "December"; vedo "Cornice del widget"; foto 9b-cornice
+prima=$(riga_w); premi "$MESE"; vedo "Cornice del widget"; foto 9b-cornice
 leggi; maniglia=$(python3 -c "
 import re,xml.etree.ElementTree as E
 for n in E.parse('/tmp/u.xml').iter('node'):
@@ -78,9 +80,9 @@ for n in E.parse('/tmp/u.xml').iter('node'):
 adb shell input swipe $maniglia 800; sleep 3; dopo=$(riga_w); echo "widget: $prima -> $dopo"; [ "$prima" != "$dopo" ] || { echo "::error::il widget non cambia misura"; foto errore; exit 1; }
 foto 9c-ridotto; adb shell input keyevent BACK; sleep 1
 # un widget puo' tenere i suoi colori, e poi tornare colorato
-premi "December"; tocca "Lascia i suoi colori"; sleep 3; adb shell run-as $P cat shared_prefs/home.xml | grep -q 'widget_originali' || { echo "::error::la scelta del widget non si salva"; foto errore; exit 1; }
+premi "$MESE"; tocca "Lascia i suoi colori"; sleep 3; adb shell run-as $P cat shared_prefs/home.xml | grep -q 'widget_originali' || { echo "::error::la scelta del widget non si salva"; foto errore; exit 1; }
 foto 9d-suoi-colori; cmp -s "$OUT/9-widget.png" "$OUT/9d-suoi-colori.png" && { echo "::error::il widget non cambia colore"; exit 1; }
-premi "December"; vedo "Colora come le icone"; foto 9e-cornice-scelta
+premi "$MESE"; vedo "Colora come le icone"; foto 9e-cornice-scelta
 # con sei righe il widget grande sta nella seconda pagina: si toglie, e la pagina rimasta vuota sparisce
 tocca "✕  Togli il widget"; sleep 2; vedo "Clock"
 # un'app portata nella barra in basso
